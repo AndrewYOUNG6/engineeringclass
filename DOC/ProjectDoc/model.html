@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="filename" content="exam_platform.html">
+    <title>研途 - 计算机专业考研辅助平台</title>
+    <!-- 引入Font Awesome图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入ECharts库 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script>
+        // ECharts初始化函数
+        document.addEventListener('DOMContentLoaded', function() {
+            // 进度图表
+            const progressChart = echarts.init(document.getElementById('learning-progress-chart'));
+            progressChart.setOption({
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{a} <br/>{b}: {c} ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: 10,
+                    top: 20,
+                    data: ['数据结构', '操作系统', '计算机网络', '组成原理', '算法'],
+                    textStyle: {
+                        fontSize: 12,
+                    }
+                },
+                series: [{
+                    name: '学习进度',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 10,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: '14',
+                            fontWeight: 'bold'
+                        }
+                    },
+                    labelLine: {
+                        show: false
+                    },
+                    data: [
+                        {value: 45, name: '数据结构'},
+                        {value: 25, name: '操作系统'},
+                        {value: 15, name: '计算机网络'},
+                        {value: 10, name: '组成原理'},
+                        {value: 5, name: '算法'}
+                    ]
+                }]
+            });
+            
+            // 问题统计图表
+            const qaChart = echarts.init(document.getElementById('question-stats-chart'));
+            qaChart.setOption({
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['提问数', '解决数'],
+                    textStyle: {
+                        color: '#1a1a1a'
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    axisLine: {
+                        lineStyle: {
+                            color: '#909399'
+                        }
+                    },
+                    axisLabel: {
+                        color: '#666'
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLine: {
+                        lineStyle: {
+                            color: '#909399'
+                        }
+                    },
+                    axisLabel: {
+                        color: '#666'
+                    },
+                    splitLine: {
+                        lineStyle: {
+                            color: '#f0f2f5'
+                        }
+                    }
+                },
+                series: [
+                    {
+                        name: '提问数',
+                        type: 'line',
+                        data: [12, 15, 8, 20, 18, 25, 30]
+                    },
+                    {
+                        name: '解决数',
+                        type: 'line',
+                        data: [5, 12, 9, 15, 14, 20, 26]
+                    }
+                ]
+            });
+        });
+    </script>
+    <style>
+        :root {
+            font-size: 62.5%; /* 1rem = 10px */
+            --primary-color: #0a84ff;
+            --secondary-color: #0b61a4;
+            --accent-color: #096dd9;
+            --text-dark: #1a1a1a;
+            --text-medium: #4d4d4d;
+            --text-light: #666;
+            --bg-soft: #f0f2f5;
+            --bg-light: #f7f9fa;
+            --border-color: #eaecef;
+            --success-green: #52c41a;
+            --warning-yellow: #faad14;
+            --danger-red: #f5222d;
+            --white: #ffffff;
+            --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-soft);
+            color: var(--text-dark);
+            line-height: 1.6;
+            padding: 2rem;
+            scroll-behavior: smooth;
+        }
+
+        .container {
+            max-width: 144rem;
+            margin: 0 auto;
+        }
+
+        .page-container {
+            margin-bottom: 5rem;
+            border-radius: 1.6rem;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            background-color: var(--white);
+        }
+
+        .page-title {
+            padding: 1.5rem 3rem;
+            background-color: #e6f7ff;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .page-title i {
+            margin-right: 1rem;
+            font-size: 2rem;
+        }
+
+        /* 导航样式 */
+        .navbar {
+            display: flex;
+            align-items: center;
+            padding: 0 3rem;
+            height: 7rem;
+            background-color: var(--white);
+            border-bottom: 1px solid var(--border-color);
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            color: var(--text-dark);
+            font-weight: 700;
+            font-size: 2.2rem;
+        }
+
+        .logo-icon {
+            margin-right: 1.2rem;
+        }
+
+        .logo-icon .book {
+            fill: var(--primary-color);
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            margin-left: 3rem;
+        }
+
+        .nav-links li {
+            margin: 0 1.5rem;
+        }
+
+        .nav-link {
+            text-decoration: none;
+            color: var(--text-dark);
+            font-size: 1.6rem;
+            font-weight: 500;
+            padding: 0.6rem 1rem;
+            border-radius: 0.4rem;
+            transition: var(--transition);
+        }
+
+        .nav-link:hover {
+            color: var(--primary-color);
+            background-color: #e6f7ff;
+        }
+
+        .nav-link.active {
+            color: var(--primary-color);
+            background-color: #e6f7ff;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+        }
+
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: var(--bg-light);
+            border-radius: 2rem;
+            padding: 0.8rem 1.5rem;
+            margin-right: 2rem;
+            width: 30rem;
+        }
+
+        .search-bar input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            padding: 0.5rem;
+            font-size: 1.4rem;
+        }
+
+        .search-icon {
+            color: var(--text-light);
+            margin-right: 0.8rem;
+        }
+
+        .auth-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            padding: 0.8rem 1.6rem;
+            border-radius: 2rem;
+            font-size: 1.4rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            border: 1px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .btn-outline:hover {
+            background: #e6f7ff;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: var(--white);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+
+        /* 首页样式 */
+        .hero {
+            padding: 6rem 3rem;
+            background: linear-gradient(135deg, #006cda 0%, #0a84ff 100%);
+            text-align: center;
+            color: var(--white);
+        }
+
+        .hero-title {
+            font-size: 4rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+        }
+
+        .hero-subtitle {
+            font-size: 2rem;
+            font-weight: 400;
+            max-width: 80rem;
+            margin: 0 auto 3rem;
+            opacity: 0.9;
+        }
+
+        .search-box {
+            max-width: 70rem;
+            margin: 0 auto;
+            display: flex;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 1.6rem 2rem;
+            border: none;
+            border-radius: 0.5rem 0 0 0.5rem;
+            font-size: 1.6rem;
+        }
+
+        .search-box button {
+            padding: 0 3rem;
+            background: #096dd9;
+            color: var(--white);
+            border: none;
+            border-radius: 0 0.5rem 0.5rem 0;
+            cursor: pointer;
+            font-size: 1.6rem;
+            transition: var(--transition);
+        }
+
+        .search-box button:hover {
+            background: #0050b3;
+        }
+
+        .features {
+            padding: 5rem 0;
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 4rem;
+            font-size: 3rem;
+            color: var(--text-dark);
+        }
+
+        .feature-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr));
+            gap: 3rem;
+            padding: 0 3rem;
+        }
+
+        .card {
+            background: var(--white);
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+            transition: var(--transition);
+            border: 1px solid var(--border-color);
+        }
+
+        .card:hover {
+            transform: translateY(-0.5rem);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-img {
+            height: 20rem;
+            overflow: hidden;
+        }
+
+        .card-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: var(--transition);
+        }
+
+        .card:hover .card-img img {
+            transform: scale(1.05);
+        }
+
+        .card-body {
+            padding: 2.5rem;
+        }
+
+        .card-title {
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-dark);
+        }
+
+        .card-text {
+            font-size: 1.4rem;
+            color: var(--text-medium);
+            margin-bottom: 2rem;
+        }
+
+        .card-icon {
+            display: block;
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+            font-size: 3rem;
+        }
+
+        /* 学习资源页面样式 */
+        .three-column-layout {
+            display: flex;
+            min-height: 70rem;
+        }
+
+        .sidebar {
+            width: 30rem;
+            background: var(--bg-light);
+            border-right: 1px solid var(--border-color);
+            padding: 2.5rem 0;
+        }
+
+        .sidebar-header {
+            font-size: 1.6rem;
+            padding: 1rem 2.5rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 1rem;
+        }
+
+        .tree-nav {
+            padding: 0 2rem;
+        }
+
+        .tree-node {
+            padding: 0.8rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.3rem;
+        }
+
+        .tree-node:hover {
+            background: #e6f7ff;
+        }
+
+        .tree-node i {
+            margin-right: 0.8rem;
+            color: var(--text-light);
+            font-size: 1.6rem;
+        }
+
+        .tree-node.active {
+            background: #e6f7ff;
+            color: var(--primary-color);
+            font-weight: 500;
+        }
+
+        .tree-node.active i {
+            color: var(--primary-color);
+        }
+
+        .tree-node-label {
+            flex: 1;
+            font-size: 1.4rem;
+        }
+
+        .tree-node-count {
+            background: var(--bg-light);
+            color: var(--text-light);
+            padding: 0.2rem 0.8rem;
+            border-radius: 2rem;
+            font-size: 1.2rem;
+        }
+
+        .tree-subnodes {
+            padding-left: 1.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 3rem;
+        }
+
+        .content-header {
+            margin-bottom: 3rem;
+        }
+
+        .section-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .filter-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .filter-btn {
+            padding: 0.7rem 1.6rem;
+            background: var(--bg-light);
+            border-radius: 2rem;
+            font-size: 1.4rem;
+            height: 3.6rem;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .filter-btn:hover {
+            background: #edeff1;
+        }
+
+        .filter-btn.active {
+            background: #e6f7ff;
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .filter-btn i {
+            margin-right: 0.6rem;
+        }
+
+        .sort-select {
+            height: 3.6rem;
+            padding: 0.5rem 1.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.4rem;
+            background: var(--white);
+            color: var(--text-dark);
+            font-size: 1.4rem;
+            outline: none;
+        }
+
+        .resource-list {
+            list-style: none;
+        }
+
+        .no-items {
+            text-align: center;
+            padding: 5rem;
+            font-size: 1.6rem;
+            color: var(--text-light);
+        }
+
+        .item-card {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            transition: var(--transition);
+        }
+
+        .item-card:hover {
+            background-color: #fafafa;
+        }
+
+        .item-prefix {
+            font-size: 3.5rem;
+            margin-right: 1.5rem;
+            font-weight: 700;
+            color: var(--text-light);
+            width: 4rem;
+        }
+
+        .item-main {
+            flex: 1;
+        }
+
+        .item-title {
+            font-size: 1.6rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+            color: var(--text-dark);
+        }
+
+        .item-title a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .item-title a:hover {
+            color: var(--primary-color);
+        }
+
+        .item-meta {
+            display: flex;
+            gap: 1.5rem;
+            font-size: 1.2rem;
+            color: var(--text-light);
+        }
+
+        .tag {
+            background: #f0f2f5;
+            border-radius: 0.3rem;
+            padding: 0.3rem 0.8rem;
+            color: var(--text-dark);
+        }
+
+        .difficulty-easy {
+            color: var(--success-green);
+        }
+
+        .difficulty-medium {
+            color: var(--warning-yellow);
+        }
+
+        .difficulty-hard {
+            color: var(--danger-red);
+        }
+
+        .side-panel {
+            width: 32rem;
+            padding: 3rem 2rem;
+            background: var(--white);
+            border-left: 1px solid var(--border-color);
+        }
+
+        .side-header {
+            font-size: 1.8rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+
+        .chart-container {
+            height: 25rem;
+            margin-bottom: 3rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--bg-light);
+            border-radius: 0.8rem;
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2.4rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 1.2rem;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.1rem;
+        }
+
+        .resource-list-side {
+            list-style: none;
+            margin-top: 2rem;
+        }
+
+        .resource-item {
+            padding: 1rem 0;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .resource-item:last-child {
+            border-bottom: none;
+        }
+
+        .resource-index {
+            background: var(--bg-soft);
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 1rem;
+            font-size: 1.2rem;
+        }
+
+        .resource-name {
+            flex: 1;
+            font-size: 1.4rem;
+            color: var(--text-dark);
+        }
+
+        .resource-difficulty {
+            font-size: 1.1rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.3rem;
+        }
+
+        .difficulty-easy-bg {
+            background: rgba(82, 196, 26, 0.1);
+            color: var(--success-green);
+        }
+
+        .difficulty-medium-bg {
+            background: rgba(250, 173, 20, 0.1);
+            color: var(--warning-yellow);
+        }
+
+        /* Q&A页面样式 */
+        .qa-top {
+            padding: 3rem;
+            background: var(--white);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .qa-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .qa-stats {
+            width: 100%;
+            height: 30rem;
+        }
+
+        .question-list {
+            padding: 0 3rem;
+            background: var(--white);
+        }
+
+        .question-header {
+            padding: 1rem 0;
+            background: var(--bg-light);
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 1.4rem;
+            font-weight: 500;
+        }
+
+        .question-header-cell {
+            padding: 1rem 1.5rem;
+            color: var(--text-medium);
+        }
+
+        .cell-main {
+            flex: 1;
+        }
+
+        .cell-sm {
+            width: 12rem;
+            text-align: center;
+        }
+
+        .cell-xs {
+            width: 8rem;
+            text-align: center;
+        }
+
+        .question-item {
+            display: flex;
+            align-items: center;
+            padding: 1.6rem 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 1.4rem;
+            transition: var(--transition);
+        }
+
+        .question-item:hover {
+            background: #fafafa;
+        }
+
+        .votes {
+            color: var(--text-medium);
+            font-weight: 600;
+            width: 8rem;
+            text-align: center;
+        }
+
+        .question-content {
+            flex: 1;
+            padding: 0 1.5rem;
+        }
+
+        .question-title {
+            font-size: 1.6rem;
+            font-weight: 500;
+            margin-bottom: 0.8rem;
+            color: var(--text-dark);
+        }
+
+        .question-title a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .question-title a:hover {
+            color: var(--primary-color);
+        }
+
+        .question-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        .answers {
+            width: 12rem;
+            text-align: center;
+        }
+
+        .answered-accepted {
+            background: rgba(82, 196, 26, 0.1);
+            color: var(--success-green);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.3rem;
+        }
+
+        .answered {
+            background: var(--bg-light);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.3rem;
+            color: var(--text-medium);
+        }
+
+        .views {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-light);
+            font-size: 1.3rem;
+            gap: 0.5rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            :root {
+                font-size: 58%;
+            }
+            
+            .page-container {
+                max-width: 100%;
+                margin: 0 auto;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .three-column-layout {
+                flex-direction: column;
+            }
+            
+            .sidebar, .side-panel {
+                width: 100%;
+                border: none;
+            }
+            
+            .side-panel {
+                border-top: 1px solid var(--border-color);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 0 2rem;
+                flex-wrap: wrap;
+                height: auto;
+            }
+            
+            .search-bar {
+                width: 100%;
+                margin: 1.5rem 0;
+                order: 3;
+            }
+            
+            .nav-links {
+                margin-left: 0;
+                overflow-x: auto;
+                padding-bottom: 1rem;
+            }
+            
+            .auth-buttons {
+                margin-left: auto;
+            }
+            
+            .hero {
+                padding: 4rem 2rem;
+            }
+            
+            .section-title {
+                font-size: 2.4rem;
+            }
+            
+            .feature-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .page-title, .question-list, .main-content, .qa-top {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 整个应用容器 -->
+    <div class="container">
+        <!-- 首页 -->
+        <div class="page-container">
+            <div class="page-title">
+                <i class="fas fa-home"></i>首页
+            </div>
+            
+            <!-- 顶部导航栏 -->
+            <nav class="navbar">
+                <!-- Logo区域 -->
+                <a class="logo" href="#">
+                    <div class="logo-icon">
+                        <svg width="32" height="32" viewBox="0 0 32 32">
+                            <path d="M16 2L2 10.6667L16 19.3333L30 10.6667L16 2Z" class="book"/>
+                            <path d="M2 10.6667V21.3333L16 30L30 21.3333V10.6667" stroke="#1a1a1a" stroke-width="2" fill="none"/>
+                            <path d="M16 19.3333V30" stroke="#1a1a1a" stroke-width="2" fill="none"/>
+                        </svg>
+                    </div>
+                    <span>研途</span>
+                </a>
+                
+                <!-- 导航链接 -->
+                <ul class="nav-links">
+                    <li><a href="#" class="nav-link active">首页</a></li>
+                    <li><a href="#learning-resources" class="nav-link">学习资源</a></li>
+                    <li><a href="#qa" class="nav-link">疑点解答</a></li>
+                    <li><a href="#" class="nav-link">学习路径</a></li>
+                    <li><a href="#" class="nav-link">模拟考试</a></li>
+                    <li><a href="#" class="nav-link">错题本</a></li>
+                </ul>
+                
+                <!-- 搜索和用户操作区 -->
+                <div class="nav-actions">
+                    <div class="search-bar">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" placeholder="搜索题目、知识点、课程...">
+                    </div>
+                    
+                    <div class="auth-buttons">
+                        <button class="btn btn-outline">登录</button>
+                        <button class="btn btn-primary">注册</button>
+                    </div>
+                </div>
+            </nav>
+            
+            <!-- Hero区域 -->
+            <section class="hero">
+                <h1 class="hero-title">计算机专业考研一站式学习平台</h1>
+                <p class="hero-subtitle">精选408考研核心内容，海量真题与详解，专业学习社区，助你高效备考</p>
+                <div class="search-box">
+                    <input type="text" placeholder="搜索科目、知识点或题目...">
+                    <button><i class="fas fa-search"></i> 搜索</button>
+                </div>
+            </section>
+            
+            <!-- 核心功能区域 -->
+            <section class="features">
+                <h2 class="section-title">核心学习功能</h2>
+                <div class="feature-cards">
+                    <!-- 学习资料 -->
+                    <div class="card">
+                        <div class="card-img">
+                            <img src="https://images.unsplash.com/photo-1546552087-8190891036be?auto=format&fit=crop&w=500" alt="学习资料">
+                        </div>
+                        <div class="card-body">
+                            <i class="fas fa-book-reader card-icon"></i>
+                            <h3 class="card-title">系统性学习资料</h3>
+                            <p class="card-text">数据结构、操作系统、组成原理、计算机网络四大核心科目完整知识体系，覆盖所有考点重难点，层层递进式学习路径。</p>
+                            <button class="btn btn-outline">开始学习</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 真题练习 -->
+                    <div class="card">
+                        <div class="card-img">
+                            <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=500" alt="真题练习">
+                        </div>
+                        <div class="card-body">
+                            <i class="fas fa-file-code card-icon"></i>
+                            <h3 class="card-title">真题严选精练</h3>
+                            <p class="card-text">20年经典考研真题，专业解析与完整答案，智能组卷与模拟考试，考点练习与错题回顾，针对性提升能力。</p>
+                            <button class="btn btn-outline">开始练习</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 难点解析 -->
+                    <div class="card">
+                        <div class="card-img">
+                            <img src="https://images.unsplash.com/photo-1533750349088-cd871a92f312?auto=format&fit=crop&w=500" alt="难点解析">
+                        </div>
+                        <div class="card-body">
+                            <i class="fas fa-graduation-cap card-icon"></i>
+                            <h3 class="card-title">考点难点解析</h3>
+                            <p class="card-text">视频精讲、图文详解、知识图谱，突破学习瓶颈。常见混淆点清晰辨析，易错点深度剖析，提升学习效率。</p>
+                            <button class="btn btn-outline">立即探索</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 学习社区 -->
+                    <div class="card">
+                        <div class="card-img">
+                            <img src="https://images.unsplash.com/photo-1607789382281-e427c937dfde?auto=format&fit=crop&w=500" alt="学习社区">
+                        </div>
+                        <div class="card-body">
+                            <i class="fas fa-comments card-icon"></i>
+                            <h3 class="card-title">学习互助社区</h3>
+                            <p class="card-text">与考友共同讨论学习难题，分享备考经验，获得导师专业解答。组队学习，相互监督，一路同行。</p>
+                            <button class="btn btn-outline">加入讨论</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        
+        <!-- 学习资源模块 -->
+        <div id="learning-resources" class="page-container">
+            <div class="page-title">
+                <i class="fas fa-book"></i>学习资源库
+            </div>
+            
+            <div class="three-column-layout">
+                <!-- 左侧知识体系导航 -->
+                <div class="sidebar">
+                    <div class="sidebar-header">知识体系</div>
+                    <div class="tree-nav">
+                        <!-- 数据结构 -->
+                        <div class="tree-node active">
+                            <i class="fas fa-book"></i>
+                            <span class="tree-node-label">数据结构</span>
+                            <span class="tree-node-count">128</span>
+                        </div>
+                        <div class="tree-subnodes">
+                            <div class="tree-node">
+                                <i class="fas fa-bookmark"></i>
+                                <span class="tree-node-label">线性表</span>
+                                <span class="tree-node-count">36</span>
+                            </div>
+                            <div class="tree-node">
+                                <i class="fas fa-bookmark"></i>
+                                <span class="tree-node-label">树与二叉树</span>
+                                <span class="tree-node-count">42</span>
+                            </div>
+                            <div class="tree-node">
+                                <i class="fas fa-bookmark"></i>
+                                <span class="tree-node-label">图</span>
+                                <span class="tree-node-count">25</span>
+                            </div>
+                            <div class="tree-node">
+                                <i class="fas fa-bookmark"></i>
+                                <span class="tree-node-label">查找</span>
+                                <span class="tree-node-count">15</span>
+                            </div>
+                            <div class="tree-node">
+                                <i class="fas fa-bookmark"></i>
+                                <span class="tree-node-label">排序</span>
+                                <span class="tree-node-count">10</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 操作系统 -->
+                        <div class="tree-node">
+                            <i class="fas fa-desktop"></i>
+                            <span class="tree-node-label">操作系统</span>
+                            <span class="tree-node-count">98</span>
+                        </div>
+                        
+                        <!-- 计算机网络 -->
+                        <div class="tree-node">
+                            <i class="fas fa-network-wired"></i>
+                            <span class="tree-node-label">计算机网络</span>
+                            <span class="tree-node-count">85</span>
+                        </div>
+                        
+                        <!-- 计算机组成原理 -->
+                        <div class="tree-node">
+                            <i class="fas fa-microchip"></i>
+                            <span class="tree-node-label">计算机组成原理</span>
+                            <span class="tree-node-count">76</span>
+                        </div>
+                        
+                        <!-- 算法设计与分析 -->
+                        <div class="tree-node">
+                            <i class="fas fa-code"></i>
+                            <span class="tree-node-label">算法设计与分析</span>
+                            <span class="tree-node-count">105</span>
+                        </div>
+                        
+                        <!-- C/C++程序设计 -->
+                        <div class="tree-node">
+                            <i class="fas fa-terminal"></i>
+                            <span class="tree-node-label">C/C++程序设计</span>
+                            <span class="tree-node-count">67</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 中间资源列表 -->
+                <div class="main-content">
+                    <div class="content-header">
+                        <div class="section-header">
+                            <div class="filter-section">
+                                <div class="filter-btn active">
+                                    <i class="fas fa-book-open"></i>全部
+                                </div>
+                                <div class="filter-btn">
+                                    <i class="fas fa-play-circle"></i>视频课程
+                                </div>
+                                <div class="filter-btn">
+                                    <i class="fas fa-file-alt"></i>讲义资料
+                                </div>
+                                <div class="filter-btn">
+                                    <i class="fas fa-list-ul"></i>习题精讲
+                                </div>
+                                <div class="filter-btn">
+                                    <i class="fas fa-vials"></i>模拟试题
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <select class="sort-select">
+                                    <option>最新添加</option>
+                                    <option>热度排序</option>
+                                    <option>难度从低到高</option>
+                                    <option>难度从高到低</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="resource-list">
+                        <!-- 资源项1 -->
+                        <div class="item-card">
+                            <div class="item-prefix">01</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">数据结构导论 - 基础数据结构总览与核心概念详解</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 1.5小时</div>
+                                    <div class="tag difficulty-easy">初级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 1024次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 2150次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 资源项2 -->
+                        <div class="item-card">
+                            <div class="item-prefix">02</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">线索二叉树与二叉树非递归遍历专题讲解</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 2小时</div>
+                                    <div class="tag difficulty-medium">中级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 864次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 1862次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 资源项3 -->
+                        <div class="item-card">
+                            <div class="item-prefix">03</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">图论算法实战：最短路径、最小生成树解题思路</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 3小时</div>
+                                    <div class="tag difficulty-hard">高级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 726次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 1560次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 资源项4 -->
+                        <div class="item-card">
+                            <div class="item-prefix">04</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">排序算法大比拼：从插入排序到堆排序的全面解析</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 1.8小时</div>
+                                    <div class="tag difficulty-medium">中级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 920次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 1890次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 资源项5 -->
+                        <div class="item-card">
+                            <div class="item-prefix">05</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">2023考研数据结构真题解析 - 清华大学</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 1.2小时</div>
+                                    <div class="tag difficulty-hard">高级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 1054次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 2560次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 资源项6 -->
+                        <div class="item-card">
+                            <div class="item-prefix">06</div>
+                            <div class="item-main">
+                                <h3 class="item-title"><a href="#">内部排序算法的性能比较与应用场景分析</a></h3>
+                                <div class="item-meta">
+                                    <div class="tag"><i class="far fa-clock"></i> 1.5小时</div>
+                                    <div class="tag difficulty-medium">中级</div>
+                                    <div class="tag"><i class="fas fa-download"></i> 832次下载</div>
+                                    <div class="tag"><i class="far fa-eye"></i> 1720次浏览</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 右侧辅助信息 -->
+                <div class="side-panel">
+                    <h3 class="side-header">我的学习进度</h3>
+                    <div class="chart-container" id="learning-progress-chart"></div>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number">42</div>
+                            <div class="stat-label">学习课程</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">128</div>
+                            <div class="stat-label">完成习题</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">39</div>
+                            <div class="stat-label">学习小时数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">82%</div>
+                            <div class="stat-label">完成率</div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 3rem">
+                        <h3 class="side-header">推荐资源</h3>
+                        <ul class="resource-list-side">
+                            <li class="resource-item">
+                                <div class="resource-index">1</div>
+                                <div class="resource-name">经典排序算法动图演示合集</div>
+                                <div class="resource-difficulty difficulty-easy-bg">简单</div>
+                            </li>
+                            <li class="resource-item">
+                                <div class="resource-index">2</div>
+                                <div class="resource-name">红黑树原理与实现专题讲解</div>
+                                <div class="resource-difficulty difficulty-hard-bg">困难</div>
+                            </li>
+                            <li class="resource-item">
+                                <div class="resource-index">3</div>
+                                <div class="resource-name">2022年考研操作系统真题分析</div>
+                                <div class="resource-difficulty difficulty-medium-bg">中等</div>
+                            </li>
+                            <li class="resource-item">
+                                <div class="resource-index">4</div>
+                                <div class="resource-name">计算机组成原理核心概念30讲</div>
+                                <div class="resource-difficulty difficulty-medium-bg">中等</div>
+                            </li>
+                            <li class="resource-item">
+                                <div class="resource-index">5</div>
+                                <div class="resource-name">TCP/IP协议栈详解</div>
+                                <div class="resource-difficulty difficulty-easy-bg">简单</div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 疑点解答模块 (Q&A) -->
+        <div id="qa" class="page-container">
+            <div class="page-title">
+                <i class="fas fa-question-circle"></i>疑点解答（Q&A）
+            </div>
+            
+            <!-- Q&A顶部操作区 -->
+            <div class="qa-top">
+                <div class="qa-actions">
+                    <button class="btn btn-primary">
+                        <i class="fas fa-plus"></i> 发起提问
+                    </button>
+                    
+                    <div class="filter-section">
+                        <div class="filter-btn active">最新</div>
+                        <div class="filter-btn">热门</div>
+                        <div class="filter-btn">未解决</div>
+                        <div class="filter-btn">已解决</div>
+                        <select class="sort-select">
+                            <option>综合排序</option>
+                            <option>按最新排序</option>
+                            <option>按投票排序</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="qa-stats" id="question-stats-chart"></div>
+            </div>
+            
+            <!-- Q&A列表区域 -->
+            <div class="question-list">
+                <div class="question-header">
+                    <div class="question-header-cell cell-sm">投票</div>
+                    <div class="question-header-cell cell-main">问题</div>
+                    <div class="question-header-cell cell-sm">回答</div>
+                    <div class="question-header-cell cell-xs">浏览</div>
+                </div>
+                
+                <!-- 问题1 -->
+                <div class="question-item">
+                    <div class="votes">42</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">B树与B+树在实际应用中有哪些区别？为什么数据库索引使用B+树而不是B树？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">数据结构</div>
+                            <div class="tag">数据库</div>
+                            <div class="tag">索引结构</div>
+                            <div class="tag" style="background: #e6f7ff; color: var(--primary-color)">
+                                <i class="fas fa-fire"></i> 热门问题
+                            </div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered">
+                            <i class="fas fa-comment-alt"></i> 12
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 1.2K
+                    </div>
+                </div>
+                
+                <!-- 问题2 -->
+                <div class="question-item">
+                    <div class="votes">35</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">虚拟内存和物理内存的具体转换过程是怎样的？如何计算页表大小？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">操作系统</div>
+                            <div class="tag">内存管理</div>
+                            <div class="tag">虚拟内存</div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered-accepted">
+                            <i class="fas fa-check-circle"></i> 8
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 980
+                    </div>
+                </div>
+                
+                <!-- 问题3 -->
+                <div class="question-item">
+                    <div class="votes">28</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">如何解决死锁问题？银行家算法是否适合所有资源分配场景？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">操作系统</div>
+                            <div class="tag">死锁</div>
+                            <div class="tag">资源分配</div>
+                            <div class="tag" style="background: #e6f7ff; color: var(--primary-color)">
+                                <i class="fas fa-lightbulb"></i> 考点
+                            </div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered">
+                            <i class="fas fa-comment-alt"></i> 6
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 842
+                    </div>
+                </div>
+                
+                <!-- 问题4 -->
+                <div class="question-item">
+                    <div class="votes">19</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">TCP连接建立过程中的三次握手如果只有两次会发生什么？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">计算机网络</div>
+                            <div class="tag">TCP协议</div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered">
+                            <i class="fas fa-comment-alt"></i> 5
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 725
+                    </div>
+                </div>
+                
+                <!-- 问题5 -->
+                <div class="question-item">
+                    <div class="votes">14</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">指令流水线出现相关问题有哪几种类型？各自如何解决？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">组成原理</div>
+                            <div class="tag">CPU</div>
+                            <div class="tag">指令系统</div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered-accepted">
+                            <i class="fas fa-check-circle"></i> 3
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 586
+                    </div>
+                </div>
+                
+                <!-- 问题6 -->
+                <div class="question-item">
+                    <div class="votes">10</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">Dijkstra算法与Bellman-Ford算法的比较？哪种更适用于含负权边的图？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">算法</div>
+                            <div class="tag">图论</div>
+                            <div class="tag">最短路径</div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered">
+                            <i class="fas fa-comment-alt"></i> 2
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 432
+                    </div>
+                </div>
+                
+                <!-- 问题7 -->
+                <div class="question-item">
+                    <div class="votes">7</div>
+                    <div class="question-content">
+                        <h3 class="question-title">
+                            <a href="#">快排算法的时间复杂度在最坏情况为什么是O(n^2)？如何避免？</a>
+                        </h3>
+                        <div class="question-meta">
+                            <div class="tag">算法</div>
+                            <div class="tag">排序</div>
+                        </div>
+                    </div>
+                    <div class="answers">
+                        <div class="answered">
+                            <i class="fas fa-comment-alt"></i> 1
+                        </div>
+                    </div>
+                    <div class="views">
+                        <i class="fas fa-eye"></i> 328
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
