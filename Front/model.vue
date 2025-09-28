@@ -1478,7 +1478,7 @@ body {
 }
 
 .status-badge.solved {
-       background: rgba(82, 196, 26, 0.1);
+  background: rgba(82, 196, 26, 0.1);
   color: var(--success-green);
 }
 
