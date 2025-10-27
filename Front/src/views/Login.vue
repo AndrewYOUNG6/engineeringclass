@@ -240,25 +240,6 @@ export default {
   min-width: 40rem;
   max-width: 45rem;
 }
-
-.logo {
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-  color: var(--text-dark);
-  font-weight: 700;
-  font-size: 2.8rem;
-  margin-bottom: 2rem;
-}
-
-.logo-icon {
-  margin-right: 1.2rem;
-}
-
-.logo-icon .book {
-  fill: var(--primary-color);
-}
-
 .login-title {
   font-size: 3.6rem;
   font-weight: 700;
