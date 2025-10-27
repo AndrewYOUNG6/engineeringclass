@@ -2,7 +2,7 @@
   "name": "exam-platform",
   "version": "1.0.0",
   "description": "研途 - 计算机专业考研辅助平台",
-  "main": "model.vue",
+  "main": "main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -11,8 +11,11 @@
     "lint:fix": "eslint . --ext .js,.vue,.ts --fix"
   },
   "dependencies": {
+    "axios": "^1.12.2",
     "echarts": "^5.4.0",
-    "vue": "^3.2.0"
+    "path": "^0.12.7",
+    "vue": "^3.2.0",
+    "vue-router": "^4.0.0"
   },
   "devDependencies": {
     "@babel/eslint-parser": "^7.28.4",

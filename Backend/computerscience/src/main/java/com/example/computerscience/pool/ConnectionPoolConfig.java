@@ -3,13 +3,14 @@ package com.example.computerscience.pool;
 /**
  * 连接池配置类
  * 用于管理数据库连接池的配置参数
+ * 封装数据库连接池的所有配置参数
  */
 public class ConnectionPoolConfig {
     // 连接池基本配置
     private String url;
     private String username;
     private String password;
-    private String driverClassName;
+    private String driverClassName;//JDBC驱动类名
     
     // 连接池大小配置
     private int minIdle = 5;                  // 最小空闲连接数
@@ -75,7 +76,7 @@ public class ConnectionPoolConfig {
     public void setMinIdle(int minIdle) {
         this.minIdle = minIdle;
     }
-
+   //配置调整，可以输入参数
     public int getMaxIdle() {
         return maxIdle;
     }

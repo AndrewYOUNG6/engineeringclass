@@ -18,3 +18,12 @@ public class EmailValidator implements ConstraintValidator<Email, String> {
         return EMAIL_PATTERN.matcher(value).matches();
     }
 }
+/**^[a-zA-Z0-9_+&*-]+：用户名部分，允许字母、数字、下划线和特定符号
+
+(?:\.[a-zA-Z0-9_+&*-]+)*：允许点号分隔的多个用户名部分
+
+@：必须包含@符号
+
+(?:[a-zA-Z0-9-]+\.)+：域名部分，允许字母、数字、连字符和点号
+
+[a-zA-Z]{2,7}$：顶级域名，2-7个字母 */

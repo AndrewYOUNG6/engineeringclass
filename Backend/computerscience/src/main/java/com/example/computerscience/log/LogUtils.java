@@ -128,3 +128,43 @@ public class LogUtils {
         info(logger, "方法[{}]执行耗时: {}ms", methodName, duration);
     }
 }
+
+/**DEBUG - 方法[createUser]开始执行
+INFO  - 开始创建用户: john_doe
+WARN  - 创建用户失败: 用户名已存在
+INFO  - 方法[createUser]执行耗时: 45ms
+DEBUG - 方法[createUser]执行结束 */
+
+/**
+ * public class UserService {
+    private static final Logger logger = LogUtils.getLogger(UserService.class);
+    
+    public User createUser(User user) {
+        // 记录方法开始
+        LogUtils.methodStart(logger, "createUser");
+        long startTime = System.currentTimeMillis();
+        
+        try {
+            LogUtils.info(logger, "开始创建用户: {}", user.getUsername());
+            
+            // 业务逻辑
+            validateUser(user);
+            User savedUser = userRepository.save(user);
+            
+            LogUtils.info(logger, "用户创建成功, ID: {}", savedUser.getId());
+            return savedUser;
+            
+        } catch (BusinessException e) {
+            LogUtils.warn(logger, "创建用户失败: {}", e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            LogUtils.error(logger, "创建用户时发生系统错误", e);
+            throw new BusinessException("SYSTEM_ERROR", "系统错误");
+        } finally {
+            // 记录方法耗时
+            LogUtils.methodTime(logger, "createUser", startTime);
+            LogUtils.methodEnd(logger, "createUser");
+        }
+    }
+}
+ */

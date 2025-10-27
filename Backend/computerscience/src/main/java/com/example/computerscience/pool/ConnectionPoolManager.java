@@ -20,7 +20,7 @@ public class ConnectionPoolManager {
     private ConnectionPoolManager() {
         LogUtils.info(logger, "连接池管理器初始化完成");
     }
-
+    
     // 获取单例实例
     public static ConnectionPoolManager getInstance() {
         return INSTANCE;
@@ -106,6 +106,15 @@ public class ConnectionPoolManager {
 
     /**
      * 获取数据源状态信息
+     * 提供连接池状态信息：
+
+活跃连接数
+
+空闲连接数
+
+最大连接数
+
+总创建连接数
      */
     public Map<String, PoolStats> getPoolStats() {
         Map<String, PoolStats> statsMap = new ConcurrentHashMap<>();
@@ -154,6 +163,11 @@ public class ConnectionPoolManager {
 
     /**
      * 连接池统计信息类
+     * 实时连接使用情况
+
+连接池容量信息
+
+历史连接创建统计
      */
     public static class PoolStats {
         private final int activeConnections;

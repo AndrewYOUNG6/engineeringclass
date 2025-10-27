@@ -5,8 +5,8 @@ package com.example.computerscience.error;
  * 用于封装业务逻辑错误，包含错误码和错误消息
  */
 public class BusinessException extends RuntimeException {
-    private final String errorCode;
-    private final String errorDetails;
+    private final String errorCode;//错误代码
+    private final String errorDetails;//错误详细
 
     // 构造方法
     public BusinessException(String message) {
@@ -14,7 +14,7 @@ public class BusinessException extends RuntimeException {
         this.errorCode = "BUSINESS_ERROR";
         this.errorDetails = null;
     }
-
+//错误码
     public BusinessException(String errorCode, String message) {
         super(message);
         this.errorCode = errorCode;

@@ -24,6 +24,7 @@ public class ExceptionHandlerUtil {
                     path,
                     getErrorDetails(businessEx)
             );
+        //业务异常：使用原有的错误码和消息
         } else {
             // 非业务异常，返回通用错误信息
             return new ErrorResponse(
@@ -58,6 +59,7 @@ public class ExceptionHandlerUtil {
     /**
      * 获取异常的根因
      */
+    //错误和异常的父类
     public static Throwable getRootCause(Throwable throwable) {
         Throwable cause;
         Throwable result = throwable;

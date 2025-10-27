@@ -10,6 +10,7 @@ import java.util.Base64;
 /**
  * AES加密服务实现类
  * 使用AES-GCM模式进行加密，提供较高的安全性
+ * AbstractEncryptionService 的具体实现
  */
 public class AESEncryptionService extends AbstractEncryptionService {
     private static final String AES_ALGORITHM = "AES";
@@ -27,7 +28,7 @@ public class AESEncryptionService extends AbstractEncryptionService {
         super(AES_ALGORITHM, DEFAULT_KEY_SIZE);
         this.secureRandom = new SecureRandom();
     }
-
+//将Base64编码的密钥字符串转换为实际的SecretKey对象
     @Override
     public synchronized void setKey(String keyBase64) {
         try {
@@ -41,7 +42,7 @@ public class AESEncryptionService extends AbstractEncryptionService {
             throw new RuntimeException("设置密钥失败: " + e.getMessage(), e);
         }
     }
-
+//加密过程
     @Override
     public synchronized String encrypt(String plainText) {
         if (plainText == null || plainText.isEmpty()) {
@@ -74,7 +75,7 @@ public class AESEncryptionService extends AbstractEncryptionService {
             throw new RuntimeException("加密失败: " + e.getMessage(), e);
         }
     }
-
+//解密过程
     @Override
     public synchronized String decrypt(String cipherText) {
         if (cipherText == null || cipherText.isEmpty()) {
