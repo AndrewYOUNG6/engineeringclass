@@ -143,8 +143,8 @@ export default {
       
       if (isValid) {
         try {
-          // 首先尝试调用模拟登录API
-          const response = await fetch('http://localhost:8080/api/mock/login', {
+          // 调用真实的登录API
+          const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'

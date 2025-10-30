@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.RequiresPermission;
 import com.example.computerscience.entity.Resource;
 import com.example.computerscience.service.ResourceService;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,7 @@ public class ResourceController {
      * @return 包含学习资源列表的响应
      */
     @GetMapping
+    @RequiresPermission(resource = "/api/resources", action = "READ")
     public Map<String, Object> getAllResources() {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -43,6 +45,7 @@ public class ResourceController {
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/subject/{subject}")
+    @RequiresPermission(resource = "/api/resources/subject", action = "READ")
     public Map<String, Object> getResourcesBySubject(@PathVariable String subject) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -63,6 +66,7 @@ public class ResourceController {
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/type/{type}")
+    @RequiresPermission(resource = "/api/resources/type", action = "READ")
     public Map<String, Object> getResourcesByType(@PathVariable String type) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -84,6 +88,7 @@ public class ResourceController {
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/subject/{subject}/type/{type}")
+    @RequiresPermission(resource = "/api/resources/subject/type", action = "READ")
     public Map<String, Object> getResourcesBySubjectAndType(
             @PathVariable String subject, 
             @PathVariable String type) {
@@ -106,6 +111,7 @@ public class ResourceController {
      * @return 包含匹配学习资源列表的响应
      */
     @GetMapping("/search")
+    @RequiresPermission(resource = "/api/resources/search", action = "READ")
     public Map<String, Object> searchResources(@RequestParam String keyword) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -126,6 +132,7 @@ public class ResourceController {
      * @return 包含学习资源的响应
      */
     @GetMapping("/{id}")
+    @RequiresPermission(resource = "/api/resources/id", action = "READ")
     public Map<String, Object> getResourceById(@PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
         try {

@@ -1,0 +1,22 @@
+package com.example.computerscience.config;
+
+import com.example.computerscience.interceptor.PermissionInterceptor;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * WebMvc配置类
+ */
+@Configuration
+public class WebMvcConfig implements WebMvcConfigurer {
+    
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        // 注册权限拦截器
+        registry.addInterceptor(new PermissionInterceptor())
+                .addPathPatterns("/api/**")  // 拦截所有/api开头的请求
+                .excludePathPatterns("/api/auth/login")  // 排除登录接口
+                .excludePathPatterns("/api/mock/login"); // 排除模拟登录接口
+    }
+}

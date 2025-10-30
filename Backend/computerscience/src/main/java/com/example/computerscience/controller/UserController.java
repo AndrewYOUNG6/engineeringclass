@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.RequiresPermission;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.service.UserService;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ public class UserController {
      * 登录接口
      */
     @PostMapping("/login")
+    @RequiresPermission(resource = "/api/auth/login", action = "READ")
     public Map<String, Object> login(@RequestBody Map<String, String> loginRequest) {
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
@@ -58,6 +60,7 @@ public class UserController {
      * 注册接口
      */
     @PostMapping("/register")
+    @RequiresPermission(resource = "/api/auth/register", action = "WRITE")
     public Map<String, Object> register(@RequestBody Map<String, String> registerRequest) {
         String email = registerRequest.get("email");
         String password = registerRequest.get("password");
@@ -90,6 +93,7 @@ public class UserController {
      * 忘记密码接口
      */
     @PostMapping("/forgot-password")
+    @RequiresPermission(resource = "/api/auth/forgot-password", action = "WRITE")
     public Map<String, Object> forgotPassword(@RequestBody Map<String, String> forgotPasswordRequest) {
         String email = forgotPasswordRequest.get("email");
         String newPassword = forgotPasswordRequest.get("newPassword");
