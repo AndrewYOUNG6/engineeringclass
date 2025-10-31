@@ -1,0 +1,87 @@
+# TiDB Cloud 配置文件 - 使用环境变量
+spring:
+  # TiDB 数据源配置
+  datasource:
+    url: jdbc:mysql://${TIDB_HOST:gateway01.ap-southeast-1.prod.aws.tidbcloud.com}:${TIDB_PORT:4000}/${TIDB_DATABASE:test}?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8
+    username: ${TIDB_USERNAME:3idqV6EkMzFU5KX.root}
+    password: ${TIDB_PASSWORD:<PASSWORD>}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # Hikari 连接池配置
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 20
+          time_zone: UTC
+      jakarta:
+        persistence:
+          sharedCache:
+            mode: ENABLE_SELECTIVE
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+logging:
+  level:
+    root: INFO
+    com.example.computerscience: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+app:
+  jwt:
+    secret: mySecretKey
+    expiration: 86400000
+  cors:
+    allowed-origins: http://localhost:3000,http://localhost:8080
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+    allowed-headers: "*"
+    allow-credentials: true
+  file:
+    upload-dir: ./uploads
+    max-file-size: 10MB
+    max-request-size: 50MB
+
+---
+# 激活tidb配置文件的配置
+spring:
+  profiles:
+    active: tidb-active

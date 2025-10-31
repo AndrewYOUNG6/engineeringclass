@@ -1,42 +1,20 @@
 package com.example.computerscience.entity;
 
 /**
- * 用户角色关联实体类
+ * 用户角色枚举
  */
-public class UserRole {
-    private Long userId;
-    private Long roleId;
-
-    // 构造方法
-    public UserRole() {}
-
-    public UserRole(Long userId, Long roleId) {
-        this.userId = userId;
-        this.roleId = roleId;
+public enum UserRole {
+    STUDENT("学生"),
+    TEACHER("教师"),
+    ADMIN("管理员");
+    
+    private final String description;
+    
+    UserRole(String description) {
+        this.description = description;
     }
-
-    // Getter和Setter方法
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public Long getRoleId() {
-        return roleId;
-    }
-
-    public void setRoleId(Long roleId) {
-        this.roleId = roleId;
-    }
-
-    @Override
-    public String toString() {
-        return "UserRole{" +
-                "userId=" + userId +
-                ", roleId=" + roleId +
-                '}';
+    
+    public String getDescription() {
+        return description;
     }
 }

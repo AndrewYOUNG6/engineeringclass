@@ -480,6 +480,19 @@
                         <div id="confirmPassword-error" class="error-message">两次输入的密码不一致</div>
                     </div>
                     
+                    <div class="form-group">
+                        <label for="role" class="form-label">用户角色</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-user-tag input-icon"></i>
+                            <select id="role" class="form-input" required>
+                                <option value="learner">学习者</option>
+                                <option value="instructor">教师</option>
+                                <option value="admin">管理员</option>
+                            </select>
+                        </div>
+                        <div id="role-error" class="error-message">请选择用户角色</div>
+                    </div>
+                    
                     <div class="form-options">
                         <label class="agree-terms">
                             <input type="checkbox" id="agreeTerms" required>
@@ -514,10 +527,11 @@
             event.preventDefault();
             
             // 获取表单数据
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
-            const agreeTerms = document.getElementById('agreeTerms').checked;
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                const confirmPassword = document.getElementById('confirmPassword').value;
+                const role = document.getElementById('role').value;
+                const agreeTerms = document.getElementById('agreeTerms').checked;
             
             // 简单的表单验证
             let isValid = true;
@@ -561,19 +575,43 @@
                 submitBtn.textContent = '注册中...';
                 submitBtn.disabled = true;
                 
-                // 模拟注册请求
-                console.log('注册请求数据:', { email, password });
+                // 发送注册请求到后端TiDB Cloud
+                console.log('发送注册请求到TiDB Cloud:', { email, password });
                 
-                // 模拟API调用
-                setTimeout(() => {
+                // 调用后端API
+                fetch('http://localhost:8080/api/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: email,
+                        password: password,
+                        name: email.split('@')[0], // 使用邮箱前缀作为用户名
+                        role: role // 使用用户选择的角色
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
                     // 恢复按钮状态
                     submitBtn.textContent = originalText;
                     submitBtn.disabled = false;
                     
-                    // 模拟成功响应
-                    alert('注册成功！即将跳转到登录页面。');
-                    window.location.href = 'login.html';
-                }, 1500);
+                    if (data.success) {
+                        alert('注册成功！即将跳转到登录页面。');
+                        window.location.href = 'login.html';
+                    } else {
+                        alert('注册失败：' + data.message);
+                    }
+                })
+                .catch(error => {
+                    // 恢复按钮状态
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                    
+                    console.error('注册请求失败:', error);
+                    alert('注册失败：网络连接错误，请检查后端服务是否正常运行。');
+                });
             }
         }
         

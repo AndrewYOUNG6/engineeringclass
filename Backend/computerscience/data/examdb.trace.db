@@ -1,0 +1,21 @@
+2025-10-31 17:51:29 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? [42104-214]
+2025-10-31 17:51:42 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? [42104-214]
+2025-10-31 17:52:16 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? [42104-214]
+2025-10-31 17:53:58 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? or user0_.username=? [42104-214]
+2025-10-31 17:54:14 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? or user0_.username=? [42104-214]
+2025-10-31 17:54:26 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? [42104-214]
+2025-10-31 17:54:49 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "USERS" not found (this database is empty); SQL statement:
+select user0_.id as id1_3_, user0_.avatar_url as avatar_u2_3_, user0_.created_at as created_3_3_, user0_.email as email4_3_, user0_.last_login_time as last_log5_3_, user0_.name as name6_3_, user0_.password as password7_3_, user0_.phone_number as phone_nu8_3_, user0_.role as role9_3_, user0_.status as status10_3_, user0_.updated_at as updated11_3_, user0_.username as usernam12_3_ from users user0_ where user0_.email=? [42104-214]

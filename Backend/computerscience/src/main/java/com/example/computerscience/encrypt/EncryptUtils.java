@@ -154,7 +154,12 @@ public class EncryptUtils {
             case NAME:
                 // 姓名：保留姓氏，其他用*代替
                 if (data.length() > 1) {
-                    return data.charAt(0) + "*" .repeat(data.length() - 1);
+                    StringBuilder masked = new StringBuilder();
+                    masked.append(data.charAt(0));
+                    for (int i = 1; i < data.length(); i++) {
+                        masked.append('*');
+                    }
+                    return masked.toString();
                 }
                 break;
         }

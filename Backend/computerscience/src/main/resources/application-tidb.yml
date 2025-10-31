@@ -1,0 +1,115 @@
+# TiDB Cloud 配置文件
+# 使用方法: 在启动应用时添加参数 --spring.profiles.active=tidb
+
+spring:
+  # JPA配置
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        format_sql: true
+        use_sql_comments: true
+        # TiDB优化配置
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        jdbc:
+          batch_versioned_data: true
+        # 二级缓存配置
+        cache:
+          use_second_level_cache: true
+          use_query_cache: true
+          region:
+            factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
+    
+  # 数据源配置
+  datasource:
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?sslMode=REQUIRED&enabledTLSProtocols=TLSv1.2,TLSv1.3&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    username: 3idqV6EkMzFU5KX.root
+    password: egfXIZN6nKmYn7F3
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+    # Hikari连接池配置
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      
+      # TiDB优化配置
+      data-source-properties:
+        cachePrepStmts: true
+        prepStmtCacheSize: 250
+        prepStmtCacheSqlLimit: 2048
+        useServerPrepStmts: true
+        useLocalSessionState: true
+        rewriteBatchedStatements: true
+        cacheResultSetMetadata: true
+        cacheServerConfiguration: true
+        elideSetAutoCommits: true
+        maintainTimeStats: false
+        serverTimezone: UTC
+        characterEncoding: utf8
+        useUnicode: true
+
+  # Redis配置
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    timeout: 2000ms
+    jedis:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+
+# 应用配置
+app:
+  # 缓存配置
+  cache:
+    expire-time: 3600  # 缓存过期时间（秒）
+  
+  # 数据库配置
+  database:
+    page-size: 20  # 分页大小
+    
+  # TiDB特定配置
+  tidb:
+    ssl-enabled: true
+    connection-timeout: 30000
+    read-timeout: 60000
+    write-timeout: 60000
+
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# 日志配置
+logging:
+  level:
+    com.example.computerscience: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    org.springframework.web: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/tidb-application.log
+    max-size: 10MB
+    max-history: 30
+
+# JWT配置
+jwt:
+  secret: ${JWT_SECRET:your-jwt-secret-key-here-make-it-long-and-random}
+  expiration: 86400000  # 24小时

@@ -1,0 +1,117 @@
+# TiDB Cloud连接配置
+# 请将此文件重命名为 application-tidb.yml 并填入您的TiDB Cloud连接信息
+
+spring:
+  # 启用数据源自动配置
+  autoconfigure:
+    exclude: 
+      # 移除之前的exclude配置，启用数据库连接
+      # - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      # - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  
+  # JPA配置
+  jpa:
+    hibernate:
+      ddl-auto: update  # 开发环境使用update，生产环境使用validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        
+  # 数据源配置
+  datasource:
+    # TiDB Cloud连接URL
+    # 替换以下占位符：
+    # {host}: TiDB Cloud主机地址
+    # {port}: TiDB Cloud端口（通常为4000）
+    # {database}: 数据库名称
+    url: jdbc:mysql://{host}:{port}/{database}?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    username: {username}  # TiDB Cloud用户名
+    password: {password}  # TiDB Cloud密码
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+    # Hikari连接池配置
+    hikari:
+      # 连接池名称
+      pool-name: TiDBPool
+      # 最大连接数
+      maximum-pool-size: 20
+      # 最小空闲连接数
+      minimum-idle: 5
+      # 连接超时时间（毫秒）
+      connection-timeout: 30000
+      # 空闲连接超时时间（毫秒）
+      idle-timeout: 600000
+      # 连接最大生命周期（毫秒）
+      max-lifetime: 1800000
+      # 连接验证查询
+      connection-test-query: SELECT 1
+      # 自动提交
+      auto-commit: true
+      # 验证连接超时时间
+      validation-timeout: 5000
+      # 泄漏检测阈值
+      leak-detection-threshold: 60000
+
+# 应用配置
+app:
+  # 数据库配置
+  database:
+    # 分页大小
+    page-size: 20
+    # 最大查询条数
+    max-query-size: 1000
+    # TiDB Cloud特定配置
+    tidb:
+      # 是否启用SSL
+      ssl-enabled: true
+      # 连接重试次数
+      connection-retry-attempts: 3
+      # 连接重试间隔（毫秒）
+      connection-retry-delay: 1000
+
+# 日志配置（数据库相关）
+logging:
+  level:
+    # 数据库相关日志
+    org.springframework.jdbc: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    com.zaxxer.hikari: DEBUG
+    
+# 开发环境配置
+---
+spring:
+  config:
+    activate:
+      on-profile: dev-tidb
+  jpa:
+    hibernate:
+      ddl-auto: create-drop  # 开发环境重新创建表
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+# 生产环境配置
+---
+spring:
+  config:
+    activate:
+      on-profile: prod-tidb
+  jpa:
+    hibernate:
+      ddl-auto: validate  # 生产环境只验证表结构
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  datasource:
+    hikari:
+      # 生产环境更严格的连接池配置
+      maximum-pool-size: 50
+      minimum-idle: 10
+      connection-timeout: 20000
+      validation-timeout: 3000
+      leak-detection-threshold: 30000

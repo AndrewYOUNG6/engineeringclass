@@ -17,6 +17,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(new PermissionInterceptor())
                 .addPathPatterns("/api/**")  // 拦截所有/api开头的请求
                 .excludePathPatterns("/api/auth/login")  // 排除登录接口
+                .excludePathPatterns("/api/auth/register")  // 排除注册接口
+                .excludePathPatterns("/api/auth/forgot-password")  // 排除忘记密码接口
                 .excludePathPatterns("/api/mock/login"); // 排除模拟登录接口
     }
 }

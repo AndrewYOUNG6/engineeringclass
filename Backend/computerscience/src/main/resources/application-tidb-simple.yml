@@ -1,0 +1,55 @@
+# TiDB Cloud 简化配置文件
+spring:
+  # TiDB 数据源配置
+  datasource:
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8
+    username: 3idqV6EkMzFU5KX.root
+    password: ypLMSQl9cpyFlTQe
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # Hikari 连接池配置
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 20
+          time_zone: UTC
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 
+      timeout: 2000ms
+
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.example.computerscience: DEBUG
+    org.hibernate.SQL: DEBUG
+
+# 应用配置
+app:
+  jwt:
+    secret: mySecretKey
+    expiration: 86400000

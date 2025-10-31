@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import ForgotPassword from '../views/ForgotPassword.vue'
-import Model from '../views/model.vue'
+import Model from '../views/Model.vue'
 import Admin from '../views/Admin.vue'
 
 const routes = [

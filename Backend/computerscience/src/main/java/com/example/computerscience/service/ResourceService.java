@@ -1,6 +1,8 @@
 package com.example.computerscience.service;
 
 import com.example.computerscience.entity.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -9,9 +11,13 @@ import java.util.stream.Collectors;
 /**
  * 学习资源服务类
  */
+@Service
 public class ResourceService {
     // 模拟数据库存储
     private static final List<Resource> resourceDatabase = new ArrayList<>();
+    
+    @Autowired
+    private CacheService cacheService;
 
     // 初始化一些测试数据
     static {
@@ -51,7 +57,20 @@ public class ResourceService {
      * @return 学习资源列表
      */
     public List<Resource> getAllResources() {
-        return new ArrayList<>(resourceDatabase);
+        // 检查缓存
+        String cacheKey = "all_resources";
+        List<Resource> cachedResources = (List<Resource>) cacheService.get(cacheKey);
+        if (cachedResources != null) {
+            return cachedResources;
+        }
+        
+        // 缓存未命中，查询数据库
+        List<Resource> resources = new ArrayList<>(resourceDatabase);
+        
+        // 缓存结果
+        cacheService.set(cacheKey, resources, 3600); // 1小时缓存
+        
+        return resources;
     }
 
     /**
@@ -82,10 +101,24 @@ public class ResourceService {
      * @return 学习资源
      */
     public Resource getResourceById(Long id) {
-        return resourceDatabase.stream()
-                .filter(resource -> resource.getId().equals(id))
+        // 检查缓存
+        Resource cachedResource = (Resource) cacheService.getResourceCache(id);
+        if (cachedResource != null) {
+            return cachedResource;
+        }
+        
+        // 缓存未命中，查询数据库
+        Resource resource = resourceDatabase.stream()
+                .filter(r -> r.getId().equals(id))
                 .findFirst()
                 .orElse(null);
+        
+        // 如果找到资源，缓存它
+        if (resource != null) {
+            cacheService.setResourceCache(id, resource);
+        }
+        
+        return resource;
     }
 
     /**

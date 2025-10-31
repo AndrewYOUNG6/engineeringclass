@@ -53,6 +53,20 @@
             @input="checkPasswordsMatch"
           />
           
+          <!-- 用户角色选择 -->
+          <div class="form-group">
+            <label for="role" class="form-label">用户角色</label>
+            <div class="input-with-icon">
+              <i class="fas fa-user-tag input-icon"></i>
+              <select id="role" class="form-input" v-model="form.role" required>
+                <option value="learner">学习者</option>
+                <option value="instructor">教师</option>
+                <option value="admin">管理员</option>
+              </select>
+            </div>
+            <div class="error-message" v-if="errors.role">{{ errors.role }}</div>
+          </div>
+          
           <div class="form-options">
             <label class="agree-terms">
               <input type="checkbox" id="agreeTerms" v-model="form.agreeTerms" required>
@@ -111,6 +125,7 @@ export default {
         email: '',
         password: '',
         confirmPassword: '',
+        role: 'learner', // 默认角色为学习者
         agreeTerms: false
       },
       showPasswords: {
@@ -120,12 +135,14 @@ export default {
       errors: {
         email: '',
         password: '',
-        confirmPassword: ''
+        confirmPassword: '',
+        role: ''
       },
       touched: {
         email: false,
         password: false,
-        confirmPassword: false
+        confirmPassword: false,
+        role: false
       },
       isLoading: false
     }
@@ -136,14 +153,16 @@ export default {
       this.errors = {
         email: '',
         password: '',
-        confirmPassword: ''
+        confirmPassword: '',
+        role: ''
       }
       
       // 标记所有字段为已触摸
       this.touched = {
         email: true,
         password: true,
-        confirmPassword: true
+        confirmPassword: true,
+        role: true
       }
       
       // 简单的表单验证
@@ -184,7 +203,9 @@ export default {
             },
             body: JSON.stringify({
               email: this.form.email,
-              password: this.form.password
+              password: this.form.password,
+              name: this.form.email.split('@')[0], // 使用邮箱前缀作为用户名
+              role: this.form.role // 使用用户选择的角色
             })
           })
           
@@ -356,6 +377,12 @@ export default {
   font-size: 1.6rem;
   transition: var(--transition);
   background: var(--white);
+  appearance: none; /* 移除默认的下拉箭头 */
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 1.6rem center;
+  background-size: 1.6rem;
+  padding-right: 4rem; /* 为下拉箭头留出空间 */
 }
 
 .form-input:focus {

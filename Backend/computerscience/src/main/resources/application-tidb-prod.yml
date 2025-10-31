@@ -1,0 +1,135 @@
+# TiDB Cloud 生产环境配置文件
+# 包含完整的TiDB Cloud连接信息
+
+spring:
+  # TiDB Cloud 数据源配置
+  datasource:
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    username: 3idqV6EkMzFU5KX.root
+    password: ypLMSQl9cpyFlTQe
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # Hikari 连接池配置
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 10
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+
+  # JPA 配置
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 25
+          time_zone: UTC
+        connection:
+          provider_disables_autocommit: true
+        # TiDB 优化配置
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        storage_engine: innodb
+
+  # Redis 配置
+  data:
+    redis:
+      host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
+      port: 10092
+      password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
+      database: 0
+
+  # 缓存配置
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000  # 1小时过期时间
+      cache-null-values: false
+      key-prefix: exam_platform
+      use-key-prefix: true
+
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.example.computerscience: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/tidb-application.log
+
+# 应用配置
+app:
+  # JWT 配置
+  jwt:
+    secret: "your-jwt-secret-key-here-make-it-long-and-random-for-production"
+    expiration: 86400000  # 24小时
+  
+  # CORS 配置
+  cors:
+    allowed-origins: http://localhost:3000,http://localhost:8080
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+    allowed-headers: "*"
+    allow-credentials: true
+  
+  # 文件上传配置
+  file:
+    upload-dir: ./uploads
+    max-file-size: 10MB
+    max-request-size: 50MB
+  
+  # Redis 缓存配置
+  cache:
+    expiration: 3600
+    user-prefix: "user:"
+    resource-prefix: "resource:"
+    learning-path-prefix: "learning_path:"
+  
+  # 数据库配置
+  database:
+    page-size: 20
+    max-query-size: 1000
+  
+  # TiDB 特定配置
+  tidb:
+    enabled: true
+    host: gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+    port: 4000
+    database: test
+    username: 3idqV6EkMzFU5KX.root
+    # 连接池配置
+    max-connections: 20
+    min-connections: 5
+    connection-timeout: 30s
+    # 性能优化
+    batch-size: 1000
+    fetch-size: 500

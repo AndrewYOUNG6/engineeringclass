@@ -1,0 +1,211 @@
+spring:
+  # Redis配置
+  redis:
+    # Redis Cloud配置 (你的Redis)
+    host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
+    port: 10092
+    password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
+    timeout: 2000ms
+    
+    # 连接池配置
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+    
+    # 数据库索引
+    database: 0
+  
+  # 缓存配置
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000  # 1小时过期时间
+      cache-null-values: false
+      key-prefix: exam_platform
+      use-key-prefix: true
+
+# 应用配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# 日志配置
+logging:
+  level:
+    com.example.computerscience: DEBUG
+    org.springframework.cache: DEBUG
+    org.springframework.data.redis: DEBUG
+    io.lettuce.core: DEBUG
+    org.springframework.boot.autoconfigure.data.redis: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/exam-platform.log
+
+# 自定义配置
+app:
+  # Redis缓存配置
+  cache:
+    # 缓存过期时间（秒）
+    expiration: 3600
+    # 用户缓存前缀
+    user-prefix: "user:"
+    # 资源缓存前缀
+    resource-prefix: "resource:"
+    # 学习路径缓存前缀
+    learning-path-prefix: "learning_path:"
+  
+  # 数据库配置
+  database:
+    # 分页大小
+    page-size: 20
+    # 最大查询条数
+    max-query-size: 1000
+  
+  # 安全配置
+  security:
+    # JWT密钥
+    jwt-secret: "your-jwt-secret-key-here-make-it-long-and-random"
+    # JWT过期时间（毫秒）
+    jwt-expiration: 86400000  # 24小时
+    # 密码加密强度
+    bcrypt-strength: 12
+
+# 开发环境配置
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    # 本地开发使用H2文件数据库，数据持久化保存
+    url: jdbc:h2:file:./data/examdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: 
+    driver-class-name: org.h2.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    database-platform: org.hibernate.dialect.H2Dialect
+  
+  redis:
+    # 本地开发Redis配置
+    host: localhost
+    port: 6379
+    password: 
+    
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# 生产环境配置
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    hikari:
+      minimum-idle: 10
+      maximum-pool-size: 50
+      connection-timeout: 20000
+      validation-timeout: 3000
+      leak-detection-threshold: 60000
+  
+  cache:
+    redis:
+      time-to-live: 7200000  # 2小时过期时间
+
+# TiDB Cloud 生产环境配置
+---
+spring:
+  config:
+    activate:
+      on-profile: tidb-prod
+  datasource:
+    # TiDB Cloud 数据库连接
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    username: 3idqV6EkMzFU5KX.root
+    password: ypLMSQl9cpyFlTQe
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # Hikari 连接池配置
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 10
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+  
+  jpa:
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 25
+          time_zone: UTC
+  
+  redis:
+    # Redis Cloud配置 (你的Redis)
+    host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
+    port: 10092
+    password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+    database: 0
+
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# 日志配置
+logging:
+  level:
+    com.example.computerscience: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/tidb-application.log
+
+# 应用配置
+app:
+  # JWT 配置
+  jwt:
+    secret: "your-jwt-secret-key-here-make-it-long-and-random-for-production"
+    expiration: 86400000  # 24小时
+  
+  # Redis缓存配置
+  cache:
+    expiration: 3600
+    user-prefix: "user:"
+    resource-prefix: "resource:"
+    learning-path-prefix: "learning_path:"
+  
+  # 数据库配置
+  database:
+    page-size: 20
+    max-query-size: 1000
