@@ -11,19 +11,19 @@
           <h4 class="footer-heading">快速链接</h4>
           <ul class="footer-links">
             <li><router-link to="/about">关于我们</router-link></li>
-            <li><router-link to="/contact">联系我们</router-link></li>
-            <li><router-link to="/privacy">隐私政策</router-link></li>
-            <li><router-link to="/terms">服务条款</router-link></li>
+            <li><router-link to="/feedback">联系我们</router-link></li>
+            <li><router-link to="/support/privacy">隐私政策</router-link></li>
+            <li><router-link to="/support/terms">服务条款</router-link></li>
           </ul>
         </div>
         
         <div class="footer-section">
           <h4 class="footer-heading">学习资源</h4>
           <ul class="footer-links">
-            <li><router-link to="/courses">课程中心</router-link></li>
-            <li><router-link to="/resources">资料下载</router-link></li>
-            <li><router-link to="/practice">在线练习</router-link></li>
-            <li><router-link to="/exams">模拟考试</router-link></li>
+            <li><router-link to="/model">首页</router-link></li>
+            <li><router-link to="/help">使用帮助</router-link></li>
+            <li><router-link to="/faq">常见问题</router-link></li>
+            <li><router-link to="/feedback">意见反馈</router-link></li>
           </ul>
         </div>
         

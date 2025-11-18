@@ -16,9 +16,9 @@
 </template>
 
 <script>
-import Header from '../components/layout/Header.vue';
-import Footer from '../components/layout/Footer.vue';
-import FileUpload from '../components/specific/FileUpload.vue';
+import Header from '@/components/layout/Header.vue';
+import Footer from '@/components/layout/Footer.vue';
+import FileUpload from '@/components/specific/FileUpload.vue';
 
 export default {
   name: 'FileUploadPage',

@@ -38,7 +38,7 @@ public class RedisProgressService {
         String key = UPLOAD_PREFIX + fileIdentifier;
         Set<Object> chunks = redisTemplate.opsForSet().members(key + ":chunks");
         if (chunks == null) {
-            return List.of();
+            return new java.util.ArrayList<>();
         }
         return chunks.stream()
                 .map(chunk -> (Integer) chunk)

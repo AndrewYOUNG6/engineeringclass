@@ -1,5 +1,5 @@
 <template>
-  <a class="logo" href="#">
+  <router-link class="logo" to="/model">
     <div class="logo-icon">
       <svg width="40" height="40" viewBox="0 0 32 32">
         <path d="M16 2L2 10.6667L16 19.3333L30 10.6667L16 2Z" class="book"/>
@@ -8,7 +8,7 @@
       </svg>
     </div>
     <span>研途</span>
-  </a>
+  </router-link>
 </template>
 
 <script>

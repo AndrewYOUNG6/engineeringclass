@@ -5,16 +5,16 @@
       <!-- 固定顶部导航栏 -->
       <nav class="navbar">
         <!-- Logo区域 -->
-        <a class="logo" href="#">
+        <router-link class="logo" to="/model">
           <div class="logo-icon">
-            <svg width="32" height="32" viewBox="0 0 32 32">
+            <svg width="48" height="48" viewBox="0 0 32 32">
               <path d="M16 2L2 10.6667L16 19.3333L30 10.6667L16 2Z" class="book"/>
               <path d="M2 10.6667V21.3333L16 30L30 21.3333V10.6667" stroke="#1a1a1a" stroke-width="2" fill="none"/>
               <path d="M16 19.3333V30" stroke="#1a1a1a" stroke-width="2" fill="none"/>
             </svg>
           </div>
           <span>研途</span>
-        </a>
+        </router-link>
         
         <!-- 导航链接 -->
         <ul class="nav-links">
@@ -746,16 +746,21 @@
         <StudentManagement />
       </div>
     </div>
+    
+    <!-- 页脚组件 -->
+    <AppFooter />
   </div>
 </template>
 
 <script>
 import { ref, computed, onMounted, nextTick } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import * as echarts from 'echarts'
 import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
 import StudentManagement from '@/components/specific/StudentManagement.vue'
+import AppFooter from '@/components/AppFooter.vue'
 
 export default {
   name: 'Model',
@@ -763,9 +768,12 @@ export default {
     LearningPath,
     ExamSimulation,
     WrongQuestions,
-    StudentManagement
+    StudentManagement,
+    AppFooter
   },
   setup() {
+    const router = useRouter()
+    const route = useRoute()
     const currentPage = ref('home')
     const userRole = ref('') // 用户角色：'student', 'instructor', 'admin'
     const userInfo = ref(null) // 用户信息
@@ -937,6 +945,10 @@ export default {
 
     const switchPage = (page) => {
       currentPage.value = page
+      // 如果当前不在model页面，先跳转到model页面
+      if (route.path !== '/model') {
+        router.push('/model')
+      }
     }
 
     const selectSubject = (subject) => {
@@ -1217,10 +1229,15 @@ body {
   color: var(--text-dark);
   font-weight: 600;
   font-size: 2rem;
+  height: 100%;
+  padding: 0 1rem;
 }
 
 .logo-icon {
   margin-right: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .logo-icon .book {
@@ -1348,10 +1365,12 @@ body {
 .auth-buttons {
   display: flex;
   gap: 1rem;
+  align-items: baseline;
+  justify-content: center;
 }
 
 .btn {
-  padding: 1rem 2rem;
+  padding: 0 2.5rem;
   border: none;
   border-radius: 0.8rem;
   font-size: 1.4rem;
@@ -1361,12 +1380,21 @@ body {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-width: 8rem;
+  height: 4rem;
+  line-height: 1;
+  vertical-align: middle;
 }
 
 .btn-primary {
   background-color: var(--primary-color);
   color: var(--white);
+  border: 1px solid var(--primary-color);
+  box-sizing: border-box;
+  height: 4rem;
+  line-height: 3.8rem;
 }
 
 .btn-primary:hover {
@@ -1377,6 +1405,9 @@ body {
   background-color: transparent;
   color: var(--primary-color);
   border: 1px solid var(--primary-color);
+  box-sizing: border-box;
+  height: 4rem;
+  line-height: 3.8rem;
 }
 
 .btn-outline:hover {

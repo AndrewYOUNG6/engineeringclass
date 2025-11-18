@@ -70,7 +70,7 @@
           <div class="form-options">
             <label class="agree-terms">
               <input type="checkbox" id="agreeTerms" v-model="form.agreeTerms" required>
-              我已阅读并同意 <a href="#" class="terms-link" @click.prevent>服务条款</a> 和 <a href="#" class="terms-link" @click.prevent>隐私政策</a>
+              我已阅读并同意 <router-link to="/support/terms" class="terms-link">服务条款</router-link> 和 <router-link to="/support/privacy" class="terms-link">隐私政策</router-link>
             </label>
           </div>
           
