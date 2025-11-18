@@ -199,9 +199,10 @@ export default {
       this.isLoading = true
       
       try {
-        const response = await axios.post('/api/auth/forgot-password', {
-          email: this.form.email
-        })
+        const API_BASE_URL = 'http://localhost:8082';
+      const response = await axios.post(`${API_BASE_URL}/api/auth/forgot-password`, {
+        email: this.form.email
+      })
         
         if (response.data.success) {
           // 成功，进入下一步
@@ -278,7 +279,8 @@ export default {
         this.isLoading = true
         
         try {
-          const response = await fetch('http://localhost:8080/api/auth/forgot-password', {
+          const API_BASE_URL = 'http://localhost:8082';
+          const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'

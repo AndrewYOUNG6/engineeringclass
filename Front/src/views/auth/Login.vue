@@ -144,7 +144,8 @@ export default {
       if (isValid) {
         try {
           // 调用真实的登录API
-          const response = await fetch('/api/auth/login', {
+          const API_BASE_URL = 'http://localhost:8082';
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
