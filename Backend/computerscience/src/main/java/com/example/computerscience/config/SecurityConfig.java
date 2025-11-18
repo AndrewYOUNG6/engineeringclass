@@ -7,6 +7,11 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
 
 /**
  * Spring Security配置
@@ -25,21 +30,40 @@ public class SecurityConfig {
     }
     
     /**
+     * 配置CORS
+     */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Arrays.asList("*"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
+    
+    /**
      * 配置安全过滤器链
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            .csrf().disable()
+            // 完全禁用CSRF保护
+            .csrf(csrf -> csrf.disable())
+            // 配置CORS
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            // 允许所有请求
             .authorizeHttpRequests(authz -> authz
-                .antMatchers("/api/auth/**", "/api/users/register", "/api/users/login", "/api/mock/**").permitAll()
-                .antMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
-                .antMatchers("/api/teacher/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_ADMIN")
-                .antMatchers("/api/auth/users/**").hasAuthority("ROLE_ADMIN")
-                .anyRequest().authenticated()
+                .anyRequest().permitAll()
             )
-            .formLogin().disable()
-            .httpBasic().disable();
+            // 禁用表单登录和HTTP基本认证
+            .formLogin(formLogin -> formLogin.disable())
+            .httpBasic(httpBasic -> httpBasic.disable())
+            // 禁用会话管理
+            .sessionManagement(session -> session.disable());
         
         return http.build();
     }

@@ -10,7 +10,7 @@ export default defineConfig({
         port: 3000,
         proxy: {
             '/api': {
-                target: 'http://localhost:8080',
+                target: 'http://localhost:8081',
                 changeOrigin: true,
                 secure: false
             }
@@ -18,12 +18,7 @@ export default defineConfig({
     },
     build: {
         rollupOptions: {
-            external: ['echarts'],
-            output: {
-                globals: {
-                    echarts: 'echarts'
-                }
-            }
+            // 移除echarts的external配置，让Vite正确打包echarts
         }
     },
     resolve: {

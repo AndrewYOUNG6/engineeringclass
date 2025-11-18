@@ -1,0 +1,1 @@
+This is a test file for large file upload functionality. Created for testing chunked upload.

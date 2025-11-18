@@ -15,6 +15,7 @@
               <router-link to="/courses" class="nav-link" active-class="active">课程</router-link>
               <router-link to="/resources" class="nav-link" active-class="active">资源</router-link>
               <router-link to="/community" class="nav-link" active-class="active">社区</router-link>
+              <router-link to="/upload" class="nav-link" active-class="active">文件上传</router-link>
             </nav>
           </slot>
         </div>

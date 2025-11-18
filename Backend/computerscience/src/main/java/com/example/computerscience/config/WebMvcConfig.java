@@ -19,6 +19,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/api/auth/login")  // 排除登录接口
                 .excludePathPatterns("/api/auth/register")  // 排除注册接口
                 .excludePathPatterns("/api/auth/forgot-password")  // 排除忘记密码接口
-                .excludePathPatterns("/api/mock/login"); // 排除模拟登录接口
+                .excludePathPatterns("/api/mock/login") // 排除模拟登录接口
+                .excludePathPatterns("/api/upload/**"); // 排除文件上传接口
     }
 }

@@ -24,6 +24,7 @@
           <li><a href="#" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
           <li><a href="#" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
           <li><a href="#" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
+          <li><router-link to="/upload" class="nav-link">文件上传</router-link></li>
           <li v-if="isInstructor"><a href="#" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
         </ul>
         
@@ -959,9 +960,9 @@ export default {
 
     // 处理上传资源按钮点击事件
     const handleUploadResource = () => {
-      // 这里可以打开上传资源的模态框或跳转到上传页面
-      console.log('打开上传资源界面')
-      alert('上传资源功能待实现')
+      // 跳转到文件上传页面
+      console.log('跳转到文件上传页面')
+      $router.push('/upload')
     }
 
     // 处理回答问题按钮点击事件

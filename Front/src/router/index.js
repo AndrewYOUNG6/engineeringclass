@@ -2,8 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import ForgotPassword from '../views/ForgotPassword.vue'
-import Model from '../views/Model.vue'
+import Model from '../views/model.vue'
 import Admin from '../views/Admin.vue'
+import FileUploadPage from '../views/FileUploadPage.vue'
 
 const routes = [
     {
@@ -39,6 +40,11 @@ const routes = [
         path: '/admin',
         name: 'Admin',
         component: Admin
+    },
+    {
+        path: '/upload',
+        name: 'FileUpload',
+        component: FileUploadPage
     }
 ]
 
