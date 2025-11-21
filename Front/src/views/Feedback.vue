@@ -118,12 +118,25 @@ export default {
     submitFeedback() {
       this.isSubmitting = true
       
-      // 模拟提交过程
-      setTimeout(() => {
+      // 真实的API提交
+      fetch('http://localhost:8081/api/feedback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(this.feedback)
+      })
+      .then(response => response.json())
+      .then(data => {
         alert('感谢您的反馈！我们会尽快处理并回复您。')
         this.resetForm()
         this.isSubmitting = false
-      }, 2000)
+      })
+      .catch(error => {
+        console.error('Error submitting feedback:', error)
+        alert('提交失败，请稍后重试。')
+        this.isSubmitting = false
+      })
     },
     resetForm() {
       this.feedback = {
@@ -140,7 +153,6 @@ export default {
 <style scoped>
 /* Apple风格设计系统 */
 .feedback-page {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   background: #ffffff;
   color: #1d1d1f;
   line-height: 1.47059;
@@ -209,7 +221,7 @@ export default {
 }
 
 .module-icon {
-  font-size: 64px;
+  font-size: 48px;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -219,7 +231,7 @@ export default {
 }
 
 .module-title {
-  font-size: 32px;
+  font-size: 24px;
   font-weight: 600;
   line-height: 1.125;
   margin-bottom: 8px;
@@ -227,10 +239,10 @@ export default {
 }
 
 .module-subtitle {
-  font-size: 19px;
+  font-size: 14px;
   color: #6e6e73;
   font-weight: 400;
-  line-height: 1.21053;
+  line-height: 1.4;
   margin: 0;
 }
 
@@ -257,27 +269,24 @@ export default {
 }
 
 .form-label {
-  font-size: 1.6rem;
+  font-size: 14px;
   font-weight: 600;
   color: #1d1d1f;
   line-height: 1.47059;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .form-input,
 .form-select,
 .form-textarea {
-  font-size: 1.6rem;
-  padding: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  padding: 12px;
+  border: 1px solid #d2d2d7;
+  border-radius: 8px;
+  background: #ffffff;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   line-height: 1.47059;
   transition: all 0.2s ease;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
 }
 
 .form-input:focus,
@@ -299,23 +308,22 @@ export default {
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #0071e3 0%, #0051a2 100%);
+  background: #0071e3;
   color: #ffffff;
   border: none;
-  padding: 16px 32px;
-  border-radius: 12px;
-  font-size: 1.6rem;
+  padding: 14px 32px;
+  border-radius: 8px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
   margin-top: 16px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 20px rgba(0, 113, 227, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.15);
 }
 
 .submit-btn:hover:not(:disabled) {
   background: #0077ed;
+  box-shadow: 0 6px 16px rgba(0, 113, 227, 0.2);
 }
 
 .submit-btn:disabled {
@@ -359,20 +367,18 @@ export default {
 }
 
 .method-title {
-  font-size: 1.6rem;
+  font-size: 14px;
   font-weight: 600;
   color: #1d1d1f;
   margin: 0 0 4px 0;
   line-height: 1.47059;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .method-text {
-  font-size: 1.4rem;
+  font-size: 13px;
   color: #6e6e73;
   margin: 0;
   line-height: 1.47059;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 /* 响应式设计 */

@@ -117,7 +117,6 @@ export default {
   font-size: 1.2rem;
   font-weight: 500;
   margin-bottom: 1rem;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .loader-progress {

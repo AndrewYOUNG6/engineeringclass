@@ -180,7 +180,6 @@ export default {
 <style scoped>
 /* Apple风格设计系统 */
 .help-page {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   background: #ffffff;
   color: #1d1d1f;
   line-height: 1.47059;
@@ -203,23 +202,21 @@ export default {
 }
 
 .hero-title {
-  font-size: 5.6rem;
+  font-size: 56px;
   font-weight: 600;
   line-height: 1.07143;
   letter-spacing: -0.005em;
   margin-bottom: 20px;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .hero-subtitle {
-  font-size: 2.1rem;
+  font-size: 21px;
   font-weight: 400;
   line-height: 1.19048;
   color: #6e6e73;
   margin: 0 auto;
   max-width: 600px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 /* Apple风格 功能模块 */
@@ -237,24 +234,23 @@ export default {
 }
 
 .module-card {
-  background: rgba(255, 255, 255, 0.8);
+  background: white;
   border-radius: 18px;
   padding: 40px 30px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid #e5e5e7;
   position: relative;
   overflow: hidden;
-  backdrop-filter: blur(20px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .module-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.12);
   border-color: rgba(0, 113, 227, 0.5);
-  background: rgba(255, 255, 255, 0.95);
+  background: white;
 }
 
 .module-icon {
@@ -264,19 +260,18 @@ export default {
 }
 
 .module-title {
-  font-size: 2.4rem;
+  font-size: 1.3rem;
   font-weight: 600;
-  margin-bottom: 12px;
+  line-height: 1.1;
+  margin-bottom: 8px;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .module-desc {
-  font-size: 1.7rem;
-  color: #6e6e73;
+  font-size: 0.95rem;
+  color: #4b5563;
   margin-bottom: 24px;
-  line-height: 1.47059;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  line-height: 1.6;
 }
 
 .module-link {
@@ -288,7 +283,6 @@ export default {
   font-weight: 400;
   text-decoration: none;
   transition: gap 0.3s ease;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .module-link:hover {
@@ -335,20 +329,18 @@ export default {
 }
 
 .module-title-large {
-  font-size: 4rem;
+  font-size: 32px;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.125;
   margin-bottom: 12px;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .module-subtitle-large {
-  font-size: 2.1rem;
-  color: #6e6e73;
+  font-size: 0.95rem;
+  color: #4b5563;
   font-weight: 400;
-  line-height: 1.19048;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  line-height: 1.6;
 }
 
 .module-steps {
@@ -361,19 +353,18 @@ export default {
   align-items: flex-start;
   gap: 30px;
   padding: 30px;
-  background: rgba(255, 255, 255, 0.8);
+  background: white;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e5e5e7;
+  transition: transform 0.2s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .step-item:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.12);
   border-color: rgba(0, 113, 227, 0.5);
-  background: rgba(255, 255, 255, 0.95);
+  background: white;
 }
 
 .step-number {
@@ -391,19 +382,17 @@ export default {
 }
 
 .step-content h4 {
-  font-size: 2.1rem;
+  font-size: 1.3rem;
   font-weight: 600;
   margin-bottom: 8px;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 .step-content p {
-  font-size: 1.7rem;
-  color: #6e6e73;
-  line-height: 1.47059;
+  font-size: 0.95rem;
+  color: #4b5563;
+  line-height: 1.6;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 /* 响应式设计 */

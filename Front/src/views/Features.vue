@@ -36,7 +36,6 @@ export default {
   max-width: 800px;
   margin: 0 auto;
   padding: 40px 20px;
-  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 }
 
 .features-page h1 {
@@ -45,7 +44,6 @@ export default {
   margin-bottom: 40px;
   font-size: 2.5rem;
   font-weight: 600;
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 .features-content {
@@ -65,7 +63,6 @@ export default {
   margin-bottom: 15px;
   font-size: 1.5rem;
   font-weight: 500;
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 .feature-section p {

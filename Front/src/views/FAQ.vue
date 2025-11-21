@@ -52,82 +52,121 @@ export default {
 </script>
 
 <style scoped>
+/* 统一风格 - 与Help.vue保持一致 */
 .faq-page {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #ffffff;
+  color: #1d1d1f;
+  line-height: 1.47059;
+  font-weight: 400;
+  letter-spacing: -0.022em;
 }
 
+/* Apple风格 Hero 区域 */
 .hero-section {
-  padding: 80px 0;
+  background: #f5f5f7;
+  padding: 120px 20px 80px;
   text-align: center;
-  color: white;
+  position: relative;
+  overflow: hidden;
 }
 
 .hero-content {
-  max-width: 800px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 0 20px;
 }
 
 .hero-title {
-  font-size: 3rem;
-  font-weight: 700;
+  font-size: 5.6rem;
+  font-weight: 600;
+  line-height: 1.07143;
+  letter-spacing: -0.005em;
   margin-bottom: 20px;
-  text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+  color: #1d1d1f;
 }
 
 .hero-subtitle {
-  font-size: 1.2rem;
-  opacity: 0.9;
-  margin-bottom: 40px;
+  font-size: 2.1rem;
+  font-weight: 400;
+  line-height: 1.19048;
+  color: #6e6e73;
+  margin: 0 auto;
+  max-width: 600px;
 }
 
+/* Apple风格 内容区域 */
 .content-section {
-  padding: 60px 0;
-  background: white;
+  background: #f5f5f7;
+  padding: 80px 20px;
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 0 20px;
 }
 
 .faq-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
   gap: 30px;
 }
 
 .faq-item {
-  background: #f8f9fa;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 18px;
   padding: 30px;
-  border-radius: 12px;
-  border-left: 4px solid #667eea;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 .faq-item:hover {
   transform: translateY(-5px);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  border-color: rgba(0, 113, 227, 0.5);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .faq-question {
-  font-size: 1.3rem;
+  font-size: 1.7rem;
   font-weight: 600;
-  color: #2c3e50;
+  color: #1d1d1f;
   margin-bottom: 15px;
 }
 
 .faq-answer {
-  font-size: 1rem;
+  font-size: 1.5rem;
   line-height: 1.6;
-  color: #5a6c7d;
+  color: #6e6e73;
 }
 
-@media (max-width: 768px) {
+/* 响应式设计 - 与Help.vue保持一致 */
+@media (max-width: 1068px) {
   .hero-title {
-    font-size: 2.5rem;
+    font-size: 48px;
+  }
+}
+
+@media (max-width: 734px) {
+  .hero-section {
+    padding: 80px 20px 60px;
+  }
+  
+  .hero-title {
+    font-size: 40px;
+  }
+  
+  .hero-subtitle {
+    font-size: 19px;
+  }
+  
+  .content-section {
+    padding: 60px 20px;
   }
   
   .faq-grid {
@@ -136,7 +175,25 @@ export default {
   }
   
   .faq-item {
-    padding: 20px;
+    padding: 24px;
+  }
+  
+  .faq-question {
+    font-size: 19px;
+  }
+  
+  .faq-answer {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 390px) {
+  .hero-title {
+    font-size: 32px;
+  }
+  
+  .hero-subtitle {
+    font-size: 17px;
   }
 }
 </style>

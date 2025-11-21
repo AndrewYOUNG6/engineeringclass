@@ -215,7 +215,6 @@ export default {
 <style scoped>
 /* Apple风格设计系统 */
 .terms-page {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   background: #ffffff;
   color: #1d1d1f;
   line-height: 1.47059;

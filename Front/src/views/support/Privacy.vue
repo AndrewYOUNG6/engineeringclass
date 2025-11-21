@@ -227,7 +227,6 @@ export default {
 <style scoped>
 /* Apple风格设计系统 */
 .privacy-page {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   background: #ffffff;
   color: #1d1d1f;
   line-height: 1.47059;
@@ -237,11 +236,14 @@ export default {
 
 /* Apple风格 Hero 区域 */
 .hero-section {
-  background: #f5f5f7;
-  padding: 120px 20px 80px;
-  text-align: center;
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f7;
+  color: #1d1d1f;
   overflow: hidden;
+  padding: 120px 20px 80px;
 }
 
 .hero-content {
@@ -270,7 +272,12 @@ export default {
 /* Apple风格 内容区域 */
 .content-section {
   background: #ffffff;
-  padding: 80px 20px;
+  margin-bottom: 40px;
+  border-radius: 18px;
+  border: 1px solid #e5e5e7;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .content-container {
@@ -306,18 +313,20 @@ export default {
 
 .module-title {
   font-size: 32px;
-  font-weight: 600;
-  line-height: 1.125;
-  margin-bottom: 8px;
+  font-weight: 700;
   color: #1d1d1f;
+  margin-bottom: 16px;
+  line-height: 1.1;
+  letter-spacing: 0.009em;
 }
 
 .module-subtitle {
   font-size: 19px;
-  color: #6e6e73;
+  line-height: 1.4211;
   font-weight: 400;
-  line-height: 1.21053;
-  margin: 0;
+  letter-spacing: 0.012em;
+  color: #6e6e73;
+  margin-bottom: 0;
 }
 
 .module-content {
@@ -328,10 +337,10 @@ export default {
 }
 
 .content-text {
-  font-size: 17px;
   color: #1d1d1f;
-  line-height: 1.47059;
-  margin-bottom: 20px;
+  font-size: 17px;
+  line-height: 1.6;
+  margin-bottom: 15px;
 }
 
 .content-text:last-child {
@@ -349,17 +358,17 @@ export default {
 .block-title {
   font-size: 24px;
   font-weight: 600;
-  line-height: 1.16667;
-  margin-bottom: 16px;
   color: #1d1d1f;
+  margin: 24px 0 16px 0;
 }
 
 .block-subtitle {
   font-size: 19px;
-  font-weight: 600;
-  line-height: 1.21053;
-  margin-bottom: 12px;
-  color: #1d1d1f;
+  line-height: 1.4211;
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  color: #6e6e73;
+  margin-bottom: 16px;
 }
 
 .content-list {

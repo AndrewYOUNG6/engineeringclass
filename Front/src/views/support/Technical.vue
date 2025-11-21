@@ -1,8 +1,11 @@
 <template>
   <div class="technical-page">
-    <div class="page-header">
-      <h1 class="page-title">技术支持</h1>
-      <p class="page-subtitle">为您提供全方位的技术帮助和解决方案</p>
+    <!-- Apple风格 Hero 区域 -->
+    <div class="hero-section">
+      <div class="hero-content">
+        <h1 class="hero-title">技术支持</h1>
+        <p class="hero-subtitle">为您提供全方位的技术帮助和解决方案</p>
+      </div>
     </div>
 
     <div class="support-overview">
@@ -160,77 +163,106 @@ export default {
 </script>
 
 <style scoped>
+/* Apple风格设计系统 */
 .technical-page {
-  padding: 40px;
+  background: #ffffff;
+  color: #1d1d1f;
+  line-height: 1.47059;
+  font-weight: 400;
+  letter-spacing: -0.022em;
+  padding: 0;
 }
 
-.page-header {
+/* Apple风格 Hero 区域 */
+.hero-section {
+  background: #f5f5f7;
+  padding: 100px 20px 80px;
   text-align: center;
-  margin-bottom: 50px;
+  position: relative;
+  overflow: hidden;
 }
 
-.page-title {
-  font-size: 2.5rem;
-  color: #2c3e50;
-  margin-bottom: 15px;
-  font-weight: 700;
+.hero-content {
+  max-width: 980px;
+  margin: 0 auto;
 }
 
-.page-subtitle {
-  font-size: 1.2rem;
-  color: #5a6c7d;
-  margin: 0;
+.hero-title {
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.07143;
+  letter-spacing: -0.005em;
+  margin-bottom: 20px;
+  color: #1d1d1f;
 }
 
+.hero-subtitle {
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.19048;
+  color: #6e6e73;
+  margin: 0 auto;
+  max-width: 600px;
+}
+
+/* 支持概览 */
 .support-overview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
   gap: 30px;
-  margin-bottom: 60px;
+  margin: 60px auto;
+  max-width: 1200px;
+  padding: 0 20px;
 }
 
 .overview-card {
   background: white;
-  padding: 40px 30px;
-  border-radius: 16px;
+  padding: 32px;
+  border-radius: 18px;
   text-align: center;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.1);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05), 0 2px 4px rgba(0,0,0,0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid #e5e5e7;
 }
 
 .overview-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 12px rgba(0,0,0,0.1), 0 4px 8px rgba(0,0,0,0.12);
 }
 
 .card-icon {
   font-size: 3rem;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .overview-card h3 {
-  color: #2c3e50;
-  margin-bottom: 15px;
-  font-size: 1.5rem;
+  color: #1d1d1f;
+  font-size: 1.3rem;
+  margin: 0 0 12px 0;
   font-weight: 600;
 }
 
 .overview-card p {
-  color: #5a6c7d;
-  line-height: 1.7;
+  color: #4b5563;
+  font-size: 0.95rem;
+  line-height: 1.6;
   margin: 0;
 }
 
+/* 支持分类 */
 .support-categories {
-  margin-bottom: 60px;
+  margin: 60px auto;
+  max-width: 1200px;
+  padding: 0 20px;
 }
 
 .support-categories h2 {
   text-align: center;
-  font-size: 2rem;
-  color: #2c3e50;
-  margin-bottom: 40px;
+  font-size: 32px;
   font-weight: 600;
+  line-height: 1.125;
+  margin-bottom: 40px;
+  color: #1d1d1f;
 }
 
 .categories-grid {
@@ -240,10 +272,10 @@ export default {
 }
 
 .category-item {
-  background: #f8f9fa;
+  background: #f5f5f7;
   padding: 30px;
-  border-radius: 12px;
-  border-left: 4px solid #667eea;
+  border-radius: 18px;
+  border: 1px solid #e5e5e7;
 }
 
 .category-header {
@@ -258,7 +290,7 @@ export default {
 }
 
 .category-item h4 {
-  color: #2c3e50;
+  color: #1d1d1f;
   font-size: 1.3rem;
   font-weight: 600;
   margin: 0;
@@ -283,23 +315,30 @@ export default {
 }
 
 .support-list li::before {
-  content: '•';
-  color: #667eea;
+  content: '';
   position: absolute;
   left: 0;
-  font-weight: bold;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  background: #0071e3;
+  border-radius: 50%;
 }
 
+/* 支持流程 */
 .support-process {
-  margin-bottom: 60px;
+  margin: 60px auto;
+  max-width: 1200px;
+  padding: 0 20px;
 }
 
 .support-process h2 {
   text-align: center;
-  font-size: 2rem;
-  color: #2c3e50;
-  margin-bottom: 40px;
+  font-size: 32px;
   font-weight: 600;
+  line-height: 1.125;
+  margin-bottom: 40px;
+  color: #1d1d1f;
 }
 
 .process-steps {
@@ -311,21 +350,22 @@ export default {
 .step-item {
   background: white;
   padding: 30px;
-  border-radius: 12px;
+  border-radius: 18px;
   text-align: center;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05), 0 2px 4px rgba(0,0,0,0.08);
   position: relative;
-  transition: transform 0.3s ease;
+  transition: transform 0.2s ease;
+  border: 1px solid #e5e5e7;
 }
 
 .step-item:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
 }
 
 .step-number {
   width: 60px;
   height: 60px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
   color: white;
   border-radius: 50%;
   display: flex;
@@ -337,7 +377,7 @@ export default {
 }
 
 .step-content h4 {
-  color: #2c3e50;
+  color: #1d1d1f;
   font-size: 1.3rem;
   margin-bottom: 15px;
   font-weight: 600;
@@ -349,17 +389,21 @@ export default {
   margin: 0;
 }
 
+/* 联系我们 */
 .contact-section {
-  padding-top: 40px;
-  border-top: 1px solid #e1e8ed;
+  padding: 60px 20px;
+  margin: 60px auto;
+  max-width: 1200px;
+  border-top: 1px solid #e5e5e7;
 }
 
 .contact-section h2 {
   text-align: center;
-  font-size: 2rem;
-  color: #2c3e50;
-  margin-bottom: 40px;
+  font-size: 32px;
   font-weight: 600;
+  line-height: 1.125;
+  margin-bottom: 40px;
+  color: #1d1d1f;
 }
 
 .contact-info {
@@ -369,13 +413,14 @@ export default {
 }
 
 .contact-item {
-  background: #f8f9fa;
+  background: #f5f5f7;
   padding: 30px;
-  border-radius: 12px;
+  border-radius: 18px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  border: 1px solid #e5e5e7;
 }
 
 .contact-icon {
@@ -384,7 +429,7 @@ export default {
 }
 
 .contact-details h4 {
-  color: #2c3e50;
+  color: #1d1d1f;
   font-size: 1.3rem;
   margin-bottom: 10px;
   font-weight: 600;
@@ -397,18 +442,23 @@ export default {
 }
 
 .response-time {
-  color: #667eea;
+  color: #0071e3;
   font-size: 0.9rem;
   font-weight: 500;
 }
 
+/* 响应式设计 */
 @media (max-width: 768px) {
-  .technical-page {
-    padding: 20px;
+  .hero-section {
+    padding: 60px 20px 40px;
   }
   
-  .page-title {
-    font-size: 2rem;
+  .hero-title {
+    font-size: 40px;
+  }
+  
+  .hero-subtitle {
+    font-size: 19px;
   }
   
   .support-overview {
@@ -417,7 +467,7 @@ export default {
   }
   
   .overview-card {
-    padding: 30px 20px;
+    padding: 24px;
   }
   
   .categories-grid {
@@ -426,7 +476,7 @@ export default {
   }
   
   .category-item {
-    padding: 20px;
+    padding: 24px;
   }
   
   .process-steps {
@@ -435,7 +485,7 @@ export default {
   }
   
   .step-item {
-    padding: 20px;
+    padding: 24px;
   }
   
   .contact-info {
@@ -444,6 +494,24 @@ export default {
   }
   
   .contact-item {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 390px) {
+  .hero-title {
+    font-size: 32px;
+  }
+  
+  .hero-subtitle {
+    font-size: 17px;
+  }
+  
+  .support-overview, .categories-grid, .process-steps, .contact-info {
+    gap: 16px;
+  }
+  
+  .overview-card, .category-item, .step-item, .contact-item {
     padding: 20px;
   }
 }

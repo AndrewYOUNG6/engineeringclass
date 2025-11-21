@@ -33,20 +33,20 @@ export default {
 </script>
 
 <style scoped>
-/* 现代化样式重置 */
+/* Apple风格样式重置 */
 * {
   box-sizing: border-box;
 }
 
 .support-content {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%);
   padding: 0;
   position: relative;
   overflow: hidden;
 }
 
-/* 添加现代背景装饰 */
+/* Apple风格装饰性背景 */
 .support-content::before {
   content: '';
   position: absolute;
@@ -54,9 +54,8 @@ export default {
   left: 0;
   right: 0;
   bottom: 0;
-  background: 
-    radial-gradient(circle at 20% 20%, rgba(102, 126, 234, 0.05) 0%, transparent 50%),
-    radial-gradient(circle at 80% 80%, rgba(118, 75, 162, 0.05) 0%, transparent 50%);
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+              radial-gradient(circle at 50% 100%, rgba(200, 200, 200, 0.05) 0%, transparent 50%);
   pointer-events: none;
   z-index: 1;
 }
@@ -65,12 +64,5 @@ export default {
 .support-content > * {
   position: relative;
   z-index: 2;
-}
-
-/* 响应式优化 */
-@media (max-width: 768px) {
-  .support-content {
-    background: linear-gradient(135deg, #f8fafc 0%, #edf2f7 100%);
-  }
 }
 </style>

@@ -76,7 +76,7 @@ export default {
 </script>
 
 <style scoped>
-/* 现代化样式重置 */
+/* Apple风格样式重置 */
 * {
   box-sizing: border-box;
 }
@@ -85,29 +85,25 @@ export default {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  background: #f5f5f7;
 }
 
-/* 顶部导航栏 - 现代玻璃拟态设计 */
+/* 顶部导航栏 - Apple风格 */
 .top-nav {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: #ffffff;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   padding: 0;
   position: sticky;
   top: 0;
   z-index: 1000;
-  box-shadow: 
-    0 4px 20px rgba(0, 0, 0, 0.08),
-    0 1px 2px rgba(0, 0, 0, 0.05);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid #e3e3e3;
+  transition: background-color 0.3s ease;
 }
 
 .top-nav:hover {
-  box-shadow: 
-    0 8px 30px rgba(0, 0, 0, 0.12),
-    0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); /* 简化阴影 */
 }
 
 .nav-container {
@@ -132,8 +128,9 @@ export default {
 }
 
 .nav-logo .logo-link:hover {
-  color: #667eea;
-  transform: translateY(-2px);
+  color: #007aff;
+  transform: translateY(-1px);
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .nav-logo .logo-link::before {
@@ -154,38 +151,19 @@ export default {
   font-weight: 600;
   padding: 12px 20px;
   border-radius: 12px;
-  transition: all 0.3s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
   position: relative;
-  overflow: hidden;
-}
-
-.nav-link::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  z-index: -1;
 }
 
 .nav-link:hover {
-  color: white;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
-}
-
-.nav-link:hover::before {
-  opacity: 1;
+  color: #667eea;
+  background-color: rgba(102, 126, 234, 0.05);
 }
 
 .nav-link.router-link-active {
   color: white;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+  background-color: #667eea; /* 简化为纯色背景 */
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2); /* 简化阴影 */
 }
 
 /* 布局容器 */
@@ -199,29 +177,25 @@ export default {
   gap: 40px;
 }
 
-/* 侧边导航栏 - 现代卡片设计 */
+/* 侧边导航栏 - Apple风格 */
 .side-nav {
   width: 320px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 24px;
-  box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.08),
-    0 1px 2px rgba(0, 0, 0, 0.05);
-  padding: 32px 0;
+  background: #ffffff;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  padding: 24px 0;
   height: fit-content;
   position: sticky;
   top: 100px;
   margin: 20px 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
+  border: 1px solid #e3e3e3;
+  transition: box-shadow 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .side-nav:hover {
-  box-shadow: 
-    0 12px 40px rgba(0, 0, 0, 0.12),
-    0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 
 .side-nav-header {
@@ -262,43 +236,25 @@ export default {
   padding: 18px 32px;
   color: #4a5568;
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
   border-left: 4px solid transparent;
   font-weight: 600;
   position: relative;
-  overflow: hidden;
-}
-
-.side-nav-link::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
 .side-nav-link:hover {
-  background: rgba(102, 126, 234, 0.05);
-  color: #667eea;
-  border-left-color: #667eea;
-  transform: translateX(8px);
-}
-
-.side-nav-link:hover::before {
-  opacity: 1;
+  background: rgba(0, 122, 255, 0.04);
+  color: #007aff;
+  border-left-color: #007aff;
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .side-nav-link.active {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
-  color: #667eea;
-  border-left-color: #667eea;
+  background: rgba(0, 122, 255, 0.08);
+  color: #007aff;
+  border-left-color: #007aff;
   font-weight: 700;
-  transform: translateX(8px);
-  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.15);
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .nav-icon {
@@ -306,34 +262,22 @@ export default {
   font-size: 1.4rem;
   width: 28px;
   text-align: center;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
-  transition: all 0.3s ease;
 }
 
-.side-nav-link:hover .nav-icon {
-  transform: scale(1.1);
-}
-
-/* 主内容区 - 现代卡片设计 */
+/* 主内容区 - Apple风格 */
 .main-content {
   flex: 1;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 24px;
-  box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.08),
-    0 1px 2px rgba(0, 0, 0, 0.05);
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   min-height: 600px;
   margin: 20px 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
+  border: 1px solid #e3e3e3;
+  transition: box-shadow 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .main-content:hover {
-  box-shadow: 
-    0 12px 40px rgba(0, 0, 0, 0.12),
-    0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 
 .content-wrapper {

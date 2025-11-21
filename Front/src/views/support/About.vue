@@ -109,21 +109,23 @@ export default {
 
 <style scoped>
 .about-page {
-  min-height: 100vh;
-  background: #fafafa;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #ffffff;
+  color: #1d1d1f;
+  line-height: 1.47059;
+  font-weight: 400;
+  letter-spacing: -0.022em;
 }
 
-/* 现代化 Hero 区域 - 玻璃拟态设计 */
+/* Apple风格 Hero 区域 */
 .hero-section {
   position: relative;
-  height: 50vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: #f5f5f7;
+  color: #1d1d1f;
   overflow: hidden;
+  padding: 120px 20px 80px;
 }
 
 .hero-section::before {
@@ -134,8 +136,8 @@ export default {
   right: 0;
   bottom: 0;
   background: 
-    radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3) 0%, transparent 50%);
+    radial-gradient(circle at 20% 80%, rgba(0, 113, 227, 0.05) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
   pointer-events: none;
 }
 
@@ -143,127 +145,95 @@ export default {
   position: relative;
   z-index: 2;
   text-align: center;
-  max-width: 800px;
+  max-width: 980px;
   padding: 0 24px;
 }
 
 .hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50px;
-  padding: 12px 24px;
-  margin-bottom: 24px;
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  display: none;
 }
 
 .hero-title {
-  font-size: 3.5rem;
-  font-weight: 800;
-  margin-bottom: 16px;
-  line-height: 1.1;
-  background: linear-gradient(135deg, #ffffff 0%, #f0f0f0 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 56px;
+  font-weight: 600;
+  margin-bottom: 20px;
+  line-height: 1.07143;
+  letter-spacing: -0.005em;
+  color: #1d1d1f;
 }
 
 .hero-subtitle {
-  font-size: 1.3rem;
+  font-size: 21px;
   font-weight: 400;
-  opacity: 0.9;
-  max-width: 500px;
+  line-height: 1.19048;
+  color: #6e6e73;
   margin: 0 auto;
+  max-width: 600px;
 }
 
 /* 主要内容区域 */
 .about-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 80px 24px;
+  padding: 60px 20px;
   will-change: transform;
 }
 
 .about-section {
-  background: #ffffff;
   margin-bottom: 40px;
-  border-radius: 24px;
-  box-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  border: 1px solid #f3f4f6;
+  border-radius: 18px;
+  border: none;
   overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  will-change: transform;
-}
-
-.about-section:hover {
-  box-shadow: 
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  transform: translateY(-2px);
+  background: none;
+  box-shadow: none;
 }
 
 .section-header {
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  padding: 32px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 30px 30px 0;
 }
 
 .section-header h2 {
-  margin: 0;
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: #1a1a1a;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.section-header h2::before {
-  content: '';
-  width: 4px;
-  height: 24px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 2px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.125;
+  margin-bottom: 30px;
+  color: #1d1d1f;
 }
 
 .section-content {
-  padding: 40px 32px;
+  padding: 0 30px 30px;
 }
 
 .section-content p {
-  color: #4b5563;
-  line-height: 1.8;
-  margin-bottom: 20px;
-  font-size: 1.05rem;
+  color: #1d1d1f;
+  font-size: 17px;
+  line-height: 1.47059;
+  margin: 0 0 15px 0;
 }
 
-/* 功能卡片网格 */
+/* 功能卡片 */
 .features-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 30px;
+  margin-top: 30px;
 }
 
 .feature-card {
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  padding: 32px 24px;
-  border-radius: 16px;
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 18px;
+  border: 1px solid #e5e5e7;
   text-align: center;
-  border: 1px solid #e5e7eb;
-  transition: all 0.3s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .feature-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 113, 227, 0.5);
 }
 
 .feature-icon {
@@ -272,55 +242,57 @@ export default {
 }
 
 .feature-card h3 {
-  color: #1a1a1a;
+  color: #1d1d1f;
   font-size: 1.3rem;
   margin: 0 0 12px 0;
   font-weight: 600;
 }
 
 .feature-card p {
-  color: #4b5563;
+  color: #6e6e73;
   font-size: 0.95rem;
   line-height: 1.6;
   margin: 0;
 }
 
-/* 团队成员网格 */
+/* 团队成员 */
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 30px;
+  margin-top: 30px;
 }
 
 .team-member {
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  padding: 32px 24px;
-  border-radius: 16px;
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 18px;
+  border: 1px solid #e5e5e7;
   text-align: center;
-  border: 1px solid #e5e7eb;
-  transition: all 0.3s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .team-member:hover {
   transform: translateY(-4px);
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 113, 227, 0.5);
 }
 
 .member-avatar {
-  font-size: 3rem;
+  font-size: 4rem;
   margin-bottom: 16px;
 }
 
 .team-member h3 {
-  color: #1a1a1a;
+  color: #1d1d1f;
   font-size: 1.3rem;
   margin: 0 0 12px 0;
   font-weight: 600;
 }
 
 .team-member p {
-  color: #4b5563;
+  color: #6e6e73;
   font-size: 0.95rem;
   line-height: 1.6;
   margin: 0;
@@ -328,80 +300,89 @@ export default {
 
 /* 联系信息 */
 .contact-info-modern {
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  padding: 24px;
-  border-radius: 16px;
-  margin-top: 24px;
-  border: 1px solid #e5e7eb;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-top: 30px;
 }
 
 .contact-info-modern p {
-  margin-bottom: 12px;
+  color: #6e6e73;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .contact-info-modern strong {
-  color: #667eea;
-  min-width: 100px;
+  color: #1d1d1f;
+  font-weight: 600;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
   .hero-section {
-    height: 40vh;
+    padding: 60px 20px 40px;
   }
   
   .hero-title {
-    font-size: 2.5rem;
+    font-size: 40px;
   }
   
   .hero-subtitle {
-    font-size: 1.1rem;
+    font-size: 19px;
   }
   
   .about-container {
-    padding: 40px 16px;
+    padding: 40px 20px;
   }
   
-  .section-header {
+  .section-header, .section-content {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  
+  .features-grid, .team-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  
+  .feature-card, .team-member {
     padding: 24px;
   }
   
-  .section-header h2 {
-    font-size: 1.5rem;
-  }
-  
-  .section-content {
-    padding: 24px;
-  }
-  
-  .features-grid {
+  .contact-info-modern {
     grid-template-columns: 1fr;
-  }
-  
-  .team-grid {
-    grid-template-columns: 1fr;
+    gap: 15px;
   }
 }
 
-@media (max-width: 480px) {
-  .hero-section {
-    height: 35vh;
-  }
-  
+@media (max-width: 390px) {
   .hero-title {
-    font-size: 2rem;
+    font-size: 32px;
   }
   
-  .hero-badge {
-    padding: 10px 20px;
-    font-size: 14px;
+  .hero-subtitle {
+    font-size: 17px;
   }
   
   .about-container {
-    padding: 30px 12px;
+    padding: 20px;
+  }
+  
+  .section-header, .section-content {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  
+  .features-grid, .team-grid {
+    gap: 16px;
+  }
+  
+  .feature-card, .team-member {
+    padding: 20px;
   }
 }
 </style>
