@@ -18,14 +18,14 @@
         
         <!-- 导航链接 -->
         <ul class="nav-links">
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'home' }" @click="switchPage('home')">首页</a></li>
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'learning-resources' }" @click="switchPage('learning-resources')">学习资源</a></li>
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'qa' }" @click="switchPage('qa')">疑点解答</a></li>
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
-          <li><a href="#" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
-          <li><router-link to="/upload" class="nav-link">文件上传</router-link></li>
-          <li v-if="isInstructor"><a href="#" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'home' }" @click="switchPage('home')">首页</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-resources' }" @click="switchPage('learning-resources')">学习资源</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'qa' }" @click="switchPage('qa')">疑点解答</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
+          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'upload' }" @click="switchPage('upload')">文件上传</a></li>
+          <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
         </ul>
         
         <!-- 搜索和用户操作区 -->
@@ -38,7 +38,7 @@
           <!-- 用户面板 - 登录后显示 -->
           <div class="user-panel" v-if="userInfo && userInfo.name">
             <div class="user-info">
-              <img :src="userInfo.avatar || '/default-avatar.png'" :alt="userInfo.name" class="user-avatar">
+              <img :src="userInfo.avatar || '/default-avatar.svg'" :alt="userInfo.name" class="user-avatar">
               <span class="user-name">{{ userInfo.name }}</span>
               <button class="logout-btn" @click="logout">
                 <i class="fas fa-sign-out-alt"></i>
@@ -55,21 +55,34 @@
         </div>
       </nav>
 
-      <!-- 首页 -->
-      <div class="page-container" v-if="currentPage === 'home'">
-        <div class="page-title">
-          <i class="fas fa-home"></i>首页
-        </div>
-        
-        <!-- Hero区域 -->
-        <section class="hero">
-          <h1 class="hero-title">计算机专业考研一站式学习平台</h1>
-          <p class="hero-subtitle">精选408考研核心内容，海量真题与详解，专业学习社区，助你高效备考</p>
-          <div class="search-box">
-            <input type="text" placeholder="搜索科目、知识点或题目..." v-model="searchQuery">
-            <button @click="performSearch"><i class="fas fa-search"></i> 搜索</button>
+      <!-- 主内容区域 - 使用互斥条件渲染 -->
+      <main class="main-content">
+        <!-- 文件上传页面 -->
+        <div v-show="currentPage === 'upload'" class="page-content">
+          <div class="section-header">
+            <h2>大文件上传</h2>
+            <button class="btn btn-outline" @click="switchPage('home')">
+              ← 返回模型管理
+            </button>
           </div>
-        </section>
+          <FileUpload />
+        </div>
+
+        <!-- 首页 -->
+        <div v-show="currentPage === 'home'" class="page-container">
+          <div class="page-title">
+            <i class="fas fa-home"></i>首页
+          </div>
+          
+          <!-- Hero区域 -->
+          <section class="hero">
+            <h1 class="hero-title">计算机专业考研一站式学习平台</h1>
+            <p class="hero-subtitle">精选408考研核心内容，海量真题与详解，专业学习社区，助你高效备考</p>
+            <div class="search-box">
+              <input type="text" placeholder="搜索科目、知识点或题目..." v-model="searchQuery">
+              <button @click="performSearch"><i class="fas fa-search"></i> 搜索</button>
+            </div>
+          </section>
         
         <!-- 核心功能区域 -->
         <section class="features">
@@ -130,8 +143,8 @@
         </section>
       </div>
       
-      <!-- 学习资源模块 -->
-      <div class="page-container" v-if="currentPage === 'learning-resources'">
+        <!-- 学习资源模块 -->
+        <div v-show="currentPage === 'learning-resources'" class="page-container">
         <div class="page-title">
           <i class="fas fa-book"></i>学习资源库
         </div>
@@ -396,7 +409,7 @@
       </div>
       
       <!-- 疑点解答页面 -->
-      <div class="page-container" v-if="currentPage === 'qa'">
+      <div class="page-container" v-show="currentPage === 'qa'">
         <!-- 疑点解答内容 -->
         <div class="three-column-layout">
           <!-- 左侧统计信息 -->
@@ -726,25 +739,26 @@
         </div>
       </div>
       
-      <!-- 学习路径页面 -->
-      <div class="page-container" v-if="currentPage === 'learning-path'">
-        <LearningPath />
-      </div>
-      
-      <!-- 模拟考试页面 -->
-      <div class="page-container" v-if="currentPage === 'exam-simulation'">
-        <ExamSimulation />
-      </div>
-      
-      <!-- 错题本页面 -->
-      <div class="page-container" v-if="currentPage === 'wrong-questions'">
-        <WrongQuestions />
-      </div>
-      
-      <!-- 学生管理页面 -->
-      <div class="page-container" v-if="currentPage === 'student-management' && isInstructor">
-        <StudentManagement />
-      </div>
+        <!-- 学习路径页面 -->
+        <div v-show="currentPage === 'learning-path'" class="page-container">
+          <LearningPath />
+        </div>
+        
+        <!-- 模拟考试页面 -->
+        <div v-show="currentPage === 'exam-simulation'" class="page-container">
+          <ExamSimulation />
+        </div>
+        
+        <!-- 错题本页面 -->
+        <div v-show="currentPage === 'wrong-questions'" class="page-container">
+          <WrongQuestions />
+        </div>
+        
+        <!-- 学生管理页面 -->
+        <div v-show="currentPage === 'student-management' && isInstructor" class="page-container">
+          <StudentManagement />
+        </div>
+      </main>
     </div>
     
     <!-- 页脚组件 -->
@@ -753,13 +767,14 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, nextTick } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
 import StudentManagement from '@/components/specific/StudentManagement.vue'
+import FileUpload from '@/components/specific/FileUpload.vue'
 import AppFooter from '@/components/AppFooter.vue'
 
 export default {
@@ -769,12 +784,30 @@ export default {
     ExamSimulation,
     WrongQuestions,
     StudentManagement,
+    FileUpload,
     AppFooter
   },
   setup() {
+    const validPages = [
+      'home', 
+      'learning-resources', 
+      'qa', 
+      'learning-path', 
+      'exam-simulation', 
+      'wrong-questions', 
+      'upload', 
+      'student-management'
+    ]
+
     const router = useRouter()
     const route = useRoute()
-    const currentPage = ref('home')
+
+    const resolvePage = (page) => {
+      if (typeof page !== 'string') return 'home'
+      return validPages.includes(page) ? page : 'home'
+    }
+
+    const currentPage = ref(resolvePage(route.query.page))
     const userRole = ref('') // 用户角色：'student', 'instructor', 'admin'
     const userInfo = ref(null) // 用户信息
     const showUserMenu = ref(false) // 是否显示用户菜单
@@ -799,8 +832,18 @@ export default {
       return role === 'admin'
     })
 
-    // 在组件挂载时获取用户信息
+    // 在组件挂载时获取用户信息并验证页面状态
     onMounted(() => {
+      // 验证初始页面状态，如果无效则重置为首页
+      if (!validPages.includes(currentPage.value)) {
+        console.warn('初始页面状态无效，自动重置为首页')
+        currentPage.value = 'home'
+      } else if (currentPage.value === 'student-management' && !isInstructor.value) {
+        // 即使页面状态有效，但如果是学生管理页面且用户没有权限，也重置为首页
+        console.warn('没有权限访问学生管理页面，自动重置为首页')
+        currentPage.value = 'home'
+      }
+      
       // 从本地存储获取用户信息
       // 支持从'user'或'userInfo'中获取用户信息
       let storedUserInfo = {}
@@ -822,6 +865,12 @@ export default {
           userInfo.value = storedUserInfo
           // 设置用户角色，默认为'student'
           userRole.value = storedUserInfo.role || 'student'
+          
+          // 用户角色更新后，再次验证页面权限
+          if (currentPage.value === 'student-management' && !isInstructor.value) {
+            console.warn('用户角色更新后，没有权限访问学生管理页面，重置为首页')
+            currentPage.value = 'home'
+          }
         }
       } catch (e) {
         console.error('解析用户信息失败:', e)
@@ -944,12 +993,52 @@ export default {
     })
 
     const switchPage = (page) => {
-      currentPage.value = page
-      // 如果当前不在model页面，先跳转到model页面
+      if (validPages.includes(page)) {
+        if (page === 'student-management' && !isInstructor.value) {
+          console.warn('没有权限访问学生管理页面，默认跳转到首页')
+          currentPage.value = 'home'
+        } else {
+          currentPage.value = page
+        }
+      } else {
+        console.warn('无效的页面状态:', page, '，默认跳转到首页')
+        currentPage.value = 'home'
+      }
+
       if (route.path !== '/model') {
-        router.push('/model')
+        router.push({
+          path: '/model',
+          query: {
+            ...route.query,
+            page: currentPage.value
+          }
+        })
       }
     }
+
+    watch(
+      () => route.query.page,
+      (page) => {
+        const normalizedPage = resolvePage(page)
+        if (currentPage.value !== normalizedPage) {
+          currentPage.value = normalizedPage
+        }
+      }
+    )
+
+    watch(
+      currentPage,
+      (page) => {
+        if (route.query.page === page) return
+        router.replace({
+          path: route.path,
+          query: { 
+            ...route.query,
+            page
+          }
+        })
+      }
+    )
 
     const selectSubject = (subject) => {
       selectedSubject.value = subject
@@ -972,9 +1061,9 @@ export default {
 
     // 处理上传资源按钮点击事件
     const handleUploadResource = () => {
-      // 跳转到文件上传页面
-      console.log('跳转到文件上传页面')
-      $router.push('/upload')
+      // 使用组件内部状态切换到文件上传页面
+      console.log('切换到文件上传页面')
+      switchPage('upload')
     }
 
     // 处理回答问题按钮点击事件
@@ -1000,119 +1089,6 @@ export default {
         window.location.reload()
       })
     }
-
-    onMounted(() => {
-      // 使用nextTick确保DOM完全渲染后再初始化图表
-      nextTick(() => {
-        // 确保DOM元素存在后再初始化图表
-        const progressChartElement = document.getElementById('learning-progress-chart');
-        const qaChartElement = document.getElementById('qa-stats-chart');
-        
-        if (progressChartElement) {
-          // 初始化学习进度图表
-          const progressChart = echarts.init(progressChartElement)
-          progressChart.setOption({
-            tooltip: {
-              trigger: 'item'
-            },
-            series: [{
-              name: '学习进度',
-              type: 'pie',
-              radius: ['40%', '70%'],
-              avoidLabelOverlap: false,
-              itemStyle: {
-                borderColor: '#fff',
-                borderWidth: 2
-              },
-              label: {
-                show: false,
-                position: 'center'
-              },
-              emphasis: {
-                label: {
-                  show: true,
-                  fontSize: 18,
-                  fontWeight: 'bold'
-                }
-              },
-              labelLine: {
-                show: false
-              },
-              data: [
-                { value: 45, name: '数据结构' },
-                { value: 25, name: '操作系统' },
-                { value: 15, name: '计算机网络' },
-                { value: 10, name: '组成原理' },
-                { value: 5, name: '算法' }
-              ]
-            }]
-          })
-        }
-
-        // 初始化问题统计图表
-        if (qaChartElement) {
-          const qaChart = echarts.init(qaChartElement)
-          qaChart.setOption({
-            tooltip: {
-              trigger: 'axis'
-            },
-            legend: {
-              data: ['提问数', '解决数'],
-              textStyle: {
-                color: '#1a1a1a'
-              }
-            },
-            grid: {
-              left: '3%',
-              right: '4%',
-              bottom: '3%',
-              containLabel: true
-            },
-            xAxis: {
-              type: 'category',
-              boundaryGap: false,
-              data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
-              axisLine: {
-                lineStyle: {
-                  color: '#909399'
-                }
-              },
-              axisLabel: {
-                color: '#666'
-              }
-            },
-            yAxis: {
-              type: 'value',
-              axisLine: {
-                lineStyle: {
-                  color: '#909399'
-                }
-              },
-              axisLabel: {
-                color: '#666'
-              },
-              splitLine: {
-                lineStyle: {
-                  color: '#f0f2f5'
-                }
-              }
-            },
-            series: [
-              {
-                name: '提问数',
-                type: 'line',
-                data: [12, 15, 8, 20, 18, 25, 30]
-              },
-              {
-                name: '解决数',
-                type: 'line',
-                data: [5, 12, 9, 15, 14, 20, 26]
-              }
-            ]
-          })
-        }
-      })
-    })
 
     return {
       currentPage,

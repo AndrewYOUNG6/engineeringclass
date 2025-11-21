@@ -40,7 +40,7 @@ public class FileStorageService {
         // 合并所有分片
         Path mergedFilePath = storageDir.resolve(fileName);
         try (OutputStream outputStream = Files.newOutputStream(mergedFilePath, java.nio.file.StandardOpenOption.CREATE)) {
-            for (int i = 0; i < totalChunks; i++) {
+            for (int i = 1; i <= totalChunks; i++) {
                 Path chunkPath = Paths.get(fileUploadConfig.getTempDir(), fileIdentifier, "chunk-" + i);
                 try (InputStream inputStream = Files.newInputStream(chunkPath)) {
                     IOUtils.copy(inputStream, outputStream);

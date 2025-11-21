@@ -114,11 +114,6 @@ const routes = [
         path: '/admin',
         name: 'Admin',
         component: () => import('../views/admin/Admin.vue')
-    },
-    {
-        path: '/upload',
-        name: 'FileUpload',
-        component: () => import('../views/admin/FileUploadPage.vue')
     }
 ]
 

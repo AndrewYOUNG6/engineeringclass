@@ -99,22 +99,20 @@ export default {
       if (file) {
         selectedFile.value = file;
         generateFileIdentifier(file);
-        if (fileInput.value) {
-          fileInput.value.files = event.dataTransfer.files;
-        }
       }
     };
 
     const generateFileIdentifier = (file) => {
-      // 使用文件名、大小和最后修改时间生成唯一标识符
-      fileIdentifier.value = `${file.name}-${file.size}-${file.lastModified}`;
+      // 生成文件标识符，可以基于文件名、大小和修改时间
+      fileIdentifier.value = `${file.name}_${file.size}_${file.lastModified}_${Date.now()}`;
     };
 
-    const formatFileSize = (size) => {
-      if (size < 1024) return size + ' B';
-      if (size < 1024 * 1024) return (size / 1024).toFixed(2) + ' KB';
-      if (size < 1024 * 1024 * 1024) return (size / (1024 * 1024)).toFixed(2) + ' MB';
-      return (size / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    const formatFileSize = (bytes) => {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     };
 
     const startUpload = async () => {
@@ -125,239 +123,143 @@ export default {
       message.value = '';
 
       try {
-        console.log(`开始上传文件: ${selectedFile.value.name}, 大小: ${selectedFile.value.size} 字节`);
-        console.log(`文件标识符: ${fileIdentifier.value}`);
-        console.log(`分片总数: ${totalChunks.value}`);
-        
-        // 尝试检查已上传的分片，但如果失败则从0开始
-        let existingChunks = [];
-        try {
-          existingChunks = await checkUploadedChunks();
-          console.log(`已上传的分片数量: ${existingChunks.length}`);
-          
-          if (existingChunks.length > 0) {
-            currentChunk.value = Math.max(...existingChunks) + 1;
-            console.log(`从分片 ${currentChunk.value} 继续上传`);
-          } else {
-            currentChunk.value = 0;
-            console.log('从头开始上传');
-          }
-        } catch (checkError) {
-          console.warn('检查已上传分片失败，将从头开始上传:', checkError.message);
-          currentChunk.value = 0;
-          // 显示警告但继续上传
-          message.value = '无法检查续传状态，将从头开始上传';
-          messageType.value = 'success';
+        // 检查是否存在已上传的进度
+        const progress = await checkUploadProgress();
+        if (progress && progress.completedChunks.length > 0) {
+          currentChunk.value = progress.completedChunks.length;
+          uploadProgress.value = (currentChunk.value / totalChunks.value) * 100;
+          showMessage('检测到未完成的上传，将继续上次的上传进度', 'info');
         }
 
-        // 开始上传分片
-        while (currentChunk.value < totalChunks.value && uploading.value && !paused.value) {
-          try {
-            await uploadChunk(currentChunk.value);
-            currentChunk.value++;
-            uploadProgress.value = (currentChunk.value / totalChunks.value) * 100;
-            console.log(`上传进度: ${uploadProgress.value.toFixed(2)}%`);
-          } catch (chunkError) {
-            console.error(`上传分片 ${currentChunk.value} 失败:`, chunkError.message);
-            // 如果是HTML响应错误，提供友好提示并允许重试
-            if (chunkError.message.includes('HTML') || chunkError.message.includes('Unexpected token')) {
-              message.value = `分片上传暂时失败: ${chunkError.message.substring(0, 50)}... 正在重试...`;
-              messageType.value = 'error';
-              // 等待后重试当前分片
-              await new Promise(resolve => setTimeout(resolve, 2000));
-              // 不增加currentChunk，继续重试当前分片
-            } else {
-              throw chunkError; // 其他错误直接抛出
-            }
+        // 逐个上传分片
+        while (currentChunk.value < totalChunks.value && uploading.value) {
+          if (paused.value) {
+            await new Promise(resolve => {
+              const checkInterval = setInterval(() => {
+                if (!paused.value) {
+                  clearInterval(checkInterval);
+                  resolve();
+                }
+              }, 500);
+            });
           }
+
+          await uploadChunkWithRetry(currentChunk.value);
+          currentChunk.value++;
+          uploadProgress.value = (currentChunk.value / totalChunks.value) * 100;
         }
 
-        if (currentChunk.value === totalChunks.value) {
-          message.value = '文件上传完成！';
-          messageType.value = 'success';
-          uploading.value = false;
-          console.log('文件上传成功完成');
+        if (currentChunk.value >= totalChunks.value) {
+          // 后端会自动在所有分片上传完成后合并文件，无需单独调用merge接口
+        showMessage('文件上传成功！', 'success');
         }
       } catch (error) {
-        message.value = '上传失败: ' + error.message;
-        messageType.value = 'error';
+        console.error('上传失败:', error);
+        showMessage(`上传失败: ${error.message || '未知错误'}`, 'error');
+      } finally {
         uploading.value = false;
-        console.error('上传过程中发生错误:', error);
       }
     };
 
     const pauseUpload = () => {
       paused.value = true;
       uploading.value = false;
-      message.value = '上传已暂停';
-      messageType.value = 'success';
+      showMessage('上传已暂停', 'info');
     };
 
     const cancelUpload = () => {
       uploading.value = false;
       paused.value = false;
-      selectedFile.value = null;
-      uploadProgress.value = 0;
       currentChunk.value = 0;
-      fileIdentifier.value = '';
-      message.value = '上传已取消';
-      messageType.value = 'success';
+      uploadProgress.value = 0;
+      selectedFile.value = null;
+      message.value = '';
       if (fileInput.value) {
         fileInput.value.value = '';
       }
     };
 
-    const checkUploadedChunks = async () => {
+    const API_BASE_URL = 'http://localhost:8082'; // 修改为后端新端口
+    
+    const checkUploadProgress = async () => {
       try {
-        console.log(`检查已上传分片，文件标识符: ${fileIdentifier.value}`);
-        // 使用相对路径通过Vite代理
-        const apiUrl = `/api/upload/progress/${fileIdentifier.value}`;
-        console.log('发送请求到:', apiUrl);
-        
-        // 发送请求，添加Accept头确保接收JSON响应
-        const response = await fetch(apiUrl, {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-          },
-          credentials: 'include'
-        });
-        
-        console.log('检查已上传分片响应状态:', response.status);
-        
-        if (!response.ok) {
-          // 如果获取进度失败，可能是因为文件不存在，这是正常情况
-          console.warn(`检查已上传分片返回非成功状态: ${response.status}，将从头开始上传`);
-          return [];
-        }
-        
-        // 使用统一的响应解析函数
-        const data = await parseResponse(response);
-        console.log('检查已上传分片响应数据:', data);
-        
-        if (data.success && data.progress) {
-          return data.progress.uploadedChunks || [];
-        }
-        return [];
+        const response = await fetch(`${API_BASE_URL}/api/upload/progress/${fileIdentifier.value}`);
+        const data = await response.json();
+        return data.success ? data.data : null;
       } catch (error) {
-        console.error('检查已上传分片失败:', error);
-        // 不设置全局message，避免干扰上传流程
-        // message.value = '检查上传状态失败: ' + error.message;
-        // messageType.value = 'error';
-        // 抛出错误让上层处理
-        throw error;
+        console.warn('检查上传进度失败，将重新开始上传:', error);
+        return null;
       }
     };
 
-    // 解析响应的辅助函数
-const parseResponse = async (response) => {
-      const contentType = response.headers.get('content-type');
-      console.log('响应状态:', response.status, '响应类型:', contentType);
-      
-      const text = await response.text();
-      console.log('响应内容前200字符:', text.substring(0, 200));
-      
-      // 先检查是否是HTML响应
-      if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html>')) {
-        // 尝试提取HTML中的错误信息
-        const errorMatch = text.match(/<title>([^<]*)<\/title>/);
-        const errorMessage = errorMatch ? errorMatch[1] : `服务器返回HTML错误页面: ${response.status}`;
-        // 详细记录HTML响应内容
-        console.error('收到HTML响应:', text.substring(0, 500));
-        throw new Error(errorMessage);
-      }
-      
-      // 然后尝试解析JSON
-      try {
-        const json = JSON.parse(text);
-        console.log('JSON解析成功:', JSON.stringify(json).substring(0, 100));
-        return json;
-      } catch (e) {
-        console.error('JSON解析失败，响应内容:', text);
-        throw new Error(`服务器响应格式错误: ${text.substring(0, 100)}`);
-      }
-    };
+    const uploadChunkWithRetry = async (chunkIndex) => {
+      let retries = 0;
+      const maxRetries = 3;
 
-// 带重试机制的分片上传函数
-const uploadChunkWithRetry = async (chunkIndex, retries = 3) => {
-      const start = chunkIndex * chunkSize.value;
-      const end = Math.min(start + chunkSize.value, selectedFile.value.size);
-      const chunk = selectedFile.value.slice(start, end);
-
-      const formData = new FormData();
-      formData.append('fileIdentifier', fileIdentifier.value);
-      formData.append('file', chunk);
-      formData.append('chunkNumber', chunkIndex);
-      formData.append('totalChunks', totalChunks.value);
-      formData.append('fileName', selectedFile.value.name);
-      formData.append('fileSize', selectedFile.value.size);
-
-      // 使用相对路径通过Vite代理
-          const apiUrl = '/api/upload/chunk';
-          
-          for (let attempt = 0; attempt < retries; attempt++) {
-            try {
-              console.log(`开始上传分片 ${chunkIndex}/${totalChunks.value} (尝试 ${attempt + 1}/${retries})`);
-              console.log('发送分片请求到:', apiUrl);
-              
-              // 发送请求，对于FormData不需要设置Content-Type，浏览器会自动设置
-              const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: {
-                  'Accept': 'application/json',
-                  'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: formData,
-                credentials: 'include'
-              });
-
-          console.log(`分片 ${chunkIndex} 上传响应状态:`, response.status);
-          
-          if (!response.ok) {
-            // 处理HTTP错误
-            if (response.status === 403) {
-              throw new Error(`权限错误 (403): 服务器拒绝了上传请求。请检查权限配置。`);
-            } else if (response.status === 413) {
-              throw new Error(`请求体过大 (413): 分片大小可能仍然超过服务器限制。`);
-            }
-            throw new Error(`上传失败，HTTP状态码: ${response.status}`);
-          }
-
-          const data = await parseResponse(response);
-          console.log(`分片 ${chunkIndex} 上传响应数据:`, data);
-          
-          if (!data.success) {
-            throw new Error(data.message || '分片上传失败');
-          }
-          
-          console.log(`分片 ${chunkIndex} 上传成功`);
-          return data;
+      while (retries < maxRetries) {
+        try {
+          return await uploadChunk(chunkIndex);
         } catch (error) {
-          console.error(`上传分片 ${chunkIndex} 失败 (尝试 ${attempt + 1}/${retries}):`, error);
-          
-          if (attempt === retries - 1) {
-            message.value = `分片 ${chunkIndex} 上传失败: ${error.message}`;
-            messageType.value = 'error';
-            throw error;
+          retries++;
+          if (retries >= maxRetries) {
+            throw new Error(`分片 ${chunkIndex + 1} 上传失败，已重试 ${maxRetries} 次`);
           }
-          
-          // 等待后重试
-          const delay = 1000 * (attempt + 1);
-          console.log(`等待 ${delay}ms 后重试...`);
+          // 指数退避策略
+          const delay = Math.pow(2, retries) * 1000;
+          console.log(`重试上传分片 ${chunkIndex + 1}，等待 ${delay}ms`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
     };
 
-const uploadChunk = async (chunkIndex) => {
-      return await uploadChunkWithRetry(chunkIndex, 3);
+    const uploadChunk = async (chunkIndex) => {
+      const start = chunkIndex * chunkSize.value;
+      const end = Math.min(start + chunkSize.value, selectedFile.value.size);
+      const chunk = selectedFile.value.slice(start, end);
+      const chunkNumber = chunkIndex + 1;
+
+      const formData = new FormData();
+      formData.append('file', chunk);
+      formData.append('fileName', selectedFile.value.name);
+      formData.append('fileIdentifier', fileIdentifier.value);
+      formData.append('chunkNumber', chunkNumber.toString());
+      formData.append('totalChunks', totalChunks.value.toString());
+      formData.append('fileSize', selectedFile.value.size.toString());
+
+      const response = await fetch(`${API_BASE_URL}/api/upload/chunk`, {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error(data.message || '分片上传失败');
+      }
+
+      return data;
+    };
+
+
+
+    const showMessage = (msg, type = 'info') => {
+      message.value = msg;
+      messageType.value = type;
+      
+      // 3秒后自动清除消息
+      if (type !== 'error') {
+        setTimeout(() => {
+          if (message.value === msg) {
+            message.value = '';
+          }
+        }, 3000);
+      }
     };
 
     return {
       fileInput,
       selectedFile,
       uploading,
+      paused,
       uploadProgress,
       currentChunk,
       chunkSize,
@@ -366,13 +268,10 @@ const uploadChunk = async (chunkIndex) => {
       messageType,
       handleFileSelect,
       handleDrop,
-      formatFileSize,
       startUpload,
       pauseUpload,
       cancelUpload,
-      parseResponse,
-      uploadChunkWithRetry,
-      uploadChunk
+      formatFileSize
     };
   }
 };
@@ -533,5 +432,10 @@ const uploadChunk = async (chunkIndex) => {
 .message.error {
   background-color: #f8d7da;
   color: #721c24;
+}
+
+.message.info {
+  background-color: #cce5ff;
+  color: #004085;
 }
 </style>
