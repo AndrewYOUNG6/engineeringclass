@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * 全局异常处理器，确保所有异常都返回JSON格式的响应，而不是HTML错误页面
  */
@@ -46,11 +49,11 @@ public class GlobalExceptionHandler {
      * 处理所有其他异常
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<FileUploadResponse> handleAllExceptions(Exception e) {
+    public ResponseEntity<Map<String, Object>> handleAllExceptions(Exception e) {
         logger.error("服务器内部错误: {}", e.getMessage(), e);
-        FileUploadResponse response = new FileUploadResponse();
-        response.setSuccess(false);
-        response.setMessage("服务器内部错误: " + e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", "服务器内部错误: " + e.getMessage());
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }

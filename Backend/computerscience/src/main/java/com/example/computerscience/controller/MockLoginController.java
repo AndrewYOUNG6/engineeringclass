@@ -13,7 +13,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/mock")
-@CrossOrigin(origins = "*") // 允许跨域请求
 public class MockLoginController {
     
     @Autowired

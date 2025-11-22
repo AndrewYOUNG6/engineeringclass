@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 用户服务层
@@ -38,6 +39,7 @@ public class UserService {
     /**
      * 注册用户
      */
+    @Transactional
     public User registerUser(User user) {
         // 检查邮箱是否已存在
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {

@@ -32,8 +32,6 @@ spring:
         jdbc:
           batch_size: 25
           time_zone: UTC
-        connection:
-          provider_disables_autocommit: true
         # TiDB 优化配置
         dialect: org.hibernate.dialect.MySQL8Dialect
         storage_engine: innodb

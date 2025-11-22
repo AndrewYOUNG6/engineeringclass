@@ -421,49 +421,28 @@
             
             <div class="stats-grid">
               <div class="stat-card">
-                <div class="stat-number">1,234</div>
+                <div class="stat-number">{{ stats.totalQuestions.toLocaleString() }}</div>
                 <div class="stat-label">总问题数</div>
               </div>
               <div class="stat-card">
-                <div class="stat-number">86%</div>
+                <div class="stat-number">{{ Math.round(stats.solvedRate) }}%</div>
                 <div class="stat-label">解决率</div>
               </div>
               <div class="stat-card">
-                <div class="stat-number">45</div>
+                <div class="stat-number">{{ stats.todayNew }}</div>
                 <div class="stat-label">今日新增</div>
               </div>
               <div class="stat-card">
-                <div class="stat-number">12</div>
+                <div class="stat-number">{{ stats.unsolved }}</div>
                 <div class="stat-label">待解决</div>
               </div>
             </div>
             
             <h3 class="side-header">热门标签</h3>
             <ul class="resource-list-side">
-              <li class="resource-item">
-                <span class="resource-index">1</span>
-                <span class="resource-title">数据结构</span>
-                <span class="resource-count">234</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">2</span>
-                <span class="resource-title">操作系统</span>
-                <span class="resource-count">198</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">3</span>
-                <span class="resource-title">计算机网络</span>
-                <span class="resource-count">176</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">4</span>
-                <span class="resource-title">数据库</span>
-                <span class="resource-count">154</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">5</span>
-                <span class="resource-title">算法</span>
-                <span class="resource-count">123</span>
+              <li v-for="(tag, index) in hotTags" :key="tag.tag" class="resource-item">
+                <span class="resource-index">{{ index + 1 }}</span>
+                <span class="resource-title">{{ tag.tag }}|{{ tag.count }}次</span>
               </li>
             </ul>
           </div>
@@ -474,7 +453,7 @@
               <div class="qa-top">
                 <h2 class="section-title">疑点解答</h2>
                 <div class="qa-actions">
-                  <button class="btn btn-primary" @click="$router.push('/ask')">
+                  <button class="btn btn-primary" @click="showAskModal = true">
                     <i class="fas fa-plus"></i> 发起提问
                   </button>
                   
@@ -503,180 +482,56 @@
             </div>
             
             <div class="qa-list">
-              <div class="question-item">
-                <div class="question-votes">
-                  <button class="vote-btn up">
-                    <i class="fas fa-chevron-up"></i>
-                  </button>
-                  <span class="vote-count">24</span>
-                  <button class="vote-btn down">
-                    <i class="fas fa-chevron-down"></i>
-                  </button>
-                </div>
-                
-                <div class="question-main">
-                  <h3 class="question-title">
-                    <a href="#">关于二叉搜索树的中序遍历问题</a>
-                    <span class="status-badge solved">已解决</span>
-                  </h3>
-                  <p class="question-summary">
-                    在学习二叉搜索树时，我对中序遍历的结果有些疑惑。为什么中序遍历的结果总是有序的？有没有特殊情况？
-                  </p>
-                  
-                  <div class="question-meta">
-                    <div class="tags">
-                      <span class="tag">数据结构</span>
-                      <span class="tag">二叉树</span>
-                      <span class="tag">遍历算法</span>
-                    </div>
-                    
-                    <div class="meta-info">
-                      <span><i class="fas fa-user"></i> 张三</span>
-                      <span><i class="fas fa-clock"></i> 2小时前</span>
-                      <span><i class="fas fa-comments"></i> 5回答</span>
-                      <span><i class="fas fa-eye"></i> 127浏览</span>
-                    </div>
+              <!-- 加载状态 -->
+              <div v-if="qaLoading" class="loading-container">
+                <i class="fas fa-spinner fa-spin"></i> 加载中...
+              </div>
+              
+              <!-- 问题列表 -->
+              <div v-else-if="qaQuestions.length > 0">
+                <div v-for="(question, index) in qaQuestions" :key="question.id" class="question-item">
+                  <div class="question-sequence">
+                    <span class="sequence-number">{{ index + 1 }}</span>
                   </div>
                   
-                  <!-- 回答问题按钮，仅指导者可见 -->
-                  <div class="instructor-actions" v-if="isInstructor">
-                    <button class="btn btn-outline" @click="handleAnswerQuestion(1)">
-                      <i class="fas fa-reply"></i> 回答问题
-                    </button>
+                  <div class="question-main">
+                    <h3 class="question-title">
+                      <a href="javascript:void(0)" @click="viewQuestionDetail(question.id)">{{ question.title }}</a>
+                      <span class="status-badge" :class="question.isSolved ? 'solved' : 'unsolved'">
+                        {{ question.isSolved ? '已解决' : '未解决' }}
+                      </span>
+                    </h3>
+                    <p class="question-summary">
+                      {{ question.content.length > 150 ? question.content.substring(0, 150) + '...' : question.content }}
+                    </p>
+                    
+                    <div class="question-meta">
+                      <div class="tags">
+                        <span v-for="tag in question.tags" :key="tag" class="tag">{{ tag }}</span>
+                      </div>
+                      
+                      <div class="meta-info">
+                        <span><i class="fas fa-user"></i> {{ question.user?.name || question.user?.username || '匿名' }}</span>
+                        <span><i class="fas fa-clock"></i> {{ formatTime(question.createdAt) }}</span>
+                        <span><i class="fas fa-comments"></i> {{ question.answerCount }}回答</span>
+                        <span><i class="fas fa-eye"></i> {{ question.viewCount }}浏览</span>
+                      </div>
+                    </div>
+                    
+                    <!-- 回答问题按钮，仅指导者可见 -->
+                    <div class="instructor-actions" v-if="isInstructor">
+                      <button class="btn btn-outline" @click="handleAnswerQuestion(question.id)">
+                        <i class="fas fa-reply"></i> 回答问题
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
               
-              <div class="question-item">
-                <div class="question-votes">
-                  <button class="vote-btn up">
-                    <i class="fas fa-chevron-up"></i>
-                  </button>
-                  <span class="vote-count">18</span>
-                  <button class="vote-btn down">
-                    <i class="fas fa-chevron-down"></i>
-                  </button>
-                </div>
-                
-                <div class="question-main">
-                  <h3 class="question-title">
-                    <a href="#">TCP三次握手过程中的状态转换</a>
-                    <span class="status-badge unsolved">未解决</span>
-                  </h3>
-                  <p class="question-summary">
-                    在TCP三次握手过程中，客户端和服务器端的状态是如何转换的？SYN洪水攻击是如何利用这个过程的？
-                  </p>
-                  
-                  <div class="question-meta">
-                    <div class="tags">
-                      <span class="tag">计算机网络</span>
-                      <span class="tag">TCP</span>
-                      <span class="tag">网络安全</span>
-                    </div>
-                    
-                    <div class="meta-info">
-                      <span><i class="fas fa-user"></i> 李四</span>
-                      <span><i class="fas fa-clock"></i> 4小时前</span>
-                      <span><i class="fas fa-comments"></i> 3回答</span>
-                      <span><i class="fas fa-eye"></i> 98浏览</span>
-                    </div>
-                  </div>
-                  
-                  <!-- 回答问题按钮，仅指导者可见 -->
-                  <div class="instructor-actions" v-if="isInstructor">
-                    <button class="btn btn-outline" @click="handleAnswerQuestion(2)">
-                      <i class="fas fa-reply"></i> 回答问题
-                    </button>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="question-item">
-                <div class="question-votes">
-                  <button class="vote-btn up">
-                    <i class="fas fa-chevron-up"></i>
-                  </button>
-                  <span class="vote-count">15</span>
-                  <button class="vote-btn down">
-                    <i class="fas fa-chevron-down"></i>
-                  </button>
-                </div>
-                
-                <div class="question-main">
-                  <h3 class="question-title">
-                    <a href="#">数据库事务的ACID特性实现原理</a>
-                    <span class="status-badge solved">已解决</span>
-                  </h3>
-                  <p class="question-summary">
-                    数据库事务的ACID特性是如何实现的？特别是隔离性和持久性，底层用了哪些技术？
-                  </p>
-                  
-                  <div class="question-meta">
-                    <div class="tags">
-                      <span class="tag">数据库</span>
-                      <span class="tag">事务</span>
-                      <span class="tag">并发控制</span>
-                    </div>
-                    
-                    <div class="meta-info">
-                      <span><i class="fas fa-user"></i> 王五</span>
-                      <span><i class="fas fa-clock"></i> 1天前</span>
-                      <span><i class="fas fa-comments"></i> 7回答</span>
-                      <span><i class="fas fa-eye"></i> 215浏览</span>
-                    </div>
-                  </div>
-                  
-                  <!-- 回答问题按钮，仅指导者可见 -->
-                  <div class="instructor-actions" v-if="isInstructor">
-                    <button class="btn btn-outline" @click="handleAnswerQuestion(3)">
-                      <i class="fas fa-reply"></i> 回答问题
-                    </button>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="question-item">
-                <div class="question-votes">
-                  <button class="vote-btn up">
-                    <i class="fas fa-chevron-up"></i>
-                  </button>
-                  <span class="vote-count">12</span>
-                  <button class="vote-btn down">
-                    <i class="fas fa-chevron-down"></i>
-                  </button>
-                </div>
-                
-                <div class="question-main">
-                  <h3 class="question-title">
-                    <a href="#">进程调度算法的比较与选择</a>
-                    <span class="status-badge unsolved">未解决</span>
-                  </h3>
-                  <p class="question-summary">
-                    在不同的应用场景下，如何选择合适的进程调度算法？各种算法的优缺点是什么？
-                  </p>
-                  
-                  <div class="question-meta">
-                    <div class="tags">
-                      <span class="tag">操作系统</span>
-                      <span class="tag">进程管理</span>
-                      <span class="tag">调度算法</span>
-                    </div>
-                    
-                    <div class="meta-info">
-                      <span><i class="fas fa-user"></i> 赵六</span>
-                      <span><i class="fas fa-clock"></i> 1天前</span>
-                      <span><i class="fas fa-comments"></i> 4回答</span>
-                      <span><i class="fas fa-eye"></i> 156浏览</span>
-                    </div>
-                  </div>
-                  
-                  <!-- 回答问题按钮，仅指导者可见 -->
-                  <div class="instructor-actions" v-if="isInstructor">
-                    <button class="btn btn-outline" @click="handleAnswerQuestion(4)">
-                      <i class="fas fa-reply"></i> 回答问题
-                    </button>
-                  </div>
-                </div>
+              <!-- 空状态 -->
+              <div v-else class="empty-state">
+                <i class="fas fa-question-circle"></i>
+                <p>暂无问题，快来发起第一个提问吧！</p>
               </div>
             </div>
           </div>
@@ -761,6 +616,115 @@
       </main>
     </div>
     
+    <!-- 提问弹窗 -->
+    <div v-if="showAskModal" class="modal-overlay" @click.self="closeAskModal">
+      <div class="modal-content ask-modal">
+        <div class="modal-header">
+          <h2>发起提问</h2>
+          <button class="modal-close" @click="closeAskModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <form @submit.prevent="submitQuestion">
+            <div class="form-group">
+              <label for="question-title">问题标题 <span class="required">*</span></label>
+              <input 
+                type="text" 
+                id="question-title" 
+                v-model="questionForm.title" 
+                placeholder="请输入问题标题"
+                required
+                maxlength="200"
+                class="form-input"
+              >
+            </div>
+            
+            <div class="form-group">
+              <label for="question-content">问题详细 <span class="required">*</span></label>
+              <textarea 
+                id="question-content" 
+                v-model="questionForm.content" 
+                placeholder="请详细描述您的问题..."
+                required
+                rows="8"
+                class="form-textarea"
+              ></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label for="question-tags">标签（可选）</label>
+              <div class="tags-input-container">
+                <div class="tags-display">
+                  <span v-for="(tag, index) in questionForm.tags" :key="index" class="tag-input">
+                    {{ tag }}
+                    <button type="button" @click="removeTag(index)" class="tag-remove">
+                      <i class="fas fa-times"></i>
+                    </button>
+                  </span>
+                </div>
+                <input 
+                  type="text" 
+                  id="question-tags" 
+                  v-model="tagInput" 
+                  @keydown.enter.prevent="addTag"
+                  placeholder="输入标签后按回车添加"
+                  class="form-input"
+                >
+              </div>
+              <p class="form-hint">常用标签：数据结构、操作系统、计算机网络、组成原理、算法</p>
+            </div>
+            
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" @click="closeAskModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="submittingQuestion">
+                {{ submittingQuestion ? '提交中...' : '发布问题' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 问题详情弹窗 -->
+    <div v-if="showQuestionDetailModal" class="modal-overlay" @click.self="closeQuestionDetailModal">
+      <div class="modal-content question-detail-modal">
+        <div class="modal-header">
+          <h2>{{ selectedQuestion.title }}</h2>
+          <button class="modal-close" @click="closeQuestionDetailModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <div class="question-content">
+            <p>{{ selectedQuestion.content }}</p>
+          </div>
+          <div class="question-meta">
+            <div class="question-tags" v-if="selectedQuestion.tags && selectedQuestion.tags.length > 0">
+              <span 
+                v-for="tag in selectedQuestion.tags" 
+                :key="tag" 
+                class="tag"
+              >
+                {{ tag }}
+              </span>
+            </div>
+            <div class="question-info">
+              <span>浏览: {{ selectedQuestion.viewCount || 0 }}</span>
+              <span>回答: {{ selectedQuestion.answerCount || 0 }}</span>
+              <span v-if="selectedQuestion.user">提问者: {{ selectedQuestion.user.name }}</span>
+              <span>时间: {{ formatDate(selectedQuestion.createdAt) }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" @click="closeQuestionDetailModal">关闭</button>
+        </div>
+      </div>
+    </div>
+    
     <!-- 页脚组件 -->
     <AppFooter />
   </div>
@@ -817,6 +781,38 @@ export default {
     const sortBy = ref('newest')
     const qaFilter = ref('newest')
     const qaSortBy = ref('comprehensive')
+    
+    // 提问相关状态
+    const showAskModal = ref(false)
+    const showQuestionDetailModal = ref(false)
+    const submittingQuestion = ref(false)
+    const qaLoading = ref(false)
+    const qaQuestions = ref([])
+    const questionForm = ref({
+      title: '',
+      content: '',
+      tags: []
+    })
+    const tagInput = ref('')
+    const selectedQuestion = ref({})
+    
+    // 统计数据
+    const stats = ref({
+      totalQuestions: 0,
+      solvedRate: 0,
+      todayNew: 0,
+      unsolved: 0
+    })
+    
+    // 热门标签数据
+    const hotTags = ref([])
+    
+    // 图表数据
+    const chartData = ref({
+      dates: [],
+      questionCounts: [],
+      solvedCounts: []
+    })
 
     // 检查用户是否为指导者
     const isInstructor = computed(() => {
@@ -833,7 +829,7 @@ export default {
     })
 
     // 在组件挂载时获取用户信息并验证页面状态
-    onMounted(() => {
+    onMounted(async () => {
       // 验证初始页面状态，如果无效则重置为首页
       if (!validPages.includes(currentPage.value)) {
         console.warn('初始页面状态无效，自动重置为首页')
@@ -879,6 +875,14 @@ export default {
       // 为了调试，打印用户信息
       console.log('当前用户信息:', userInfo.value)
       console.log('当前用户角色:', userRole.value)
+      
+      // 如果当前页面是问答页面，则加载问题列表和统计数据
+      if (currentPage.value === 'qa') {
+        await loadQuestions()
+        await fetchStatistics()
+        await fetchTagStatistics()
+        await fetchChartData()
+      }
       
       // 使用nextTick确保DOM完全渲染后再初始化图表
       nextTick(() => {
@@ -949,7 +953,7 @@ export default {
             xAxis: {
               type: 'category',
               boundaryGap: false,
-              data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+              data: chartData.value.dates,
               axisLine: {
                 lineStyle: {
                   color: '#909399'
@@ -979,12 +983,12 @@ export default {
               {
                 name: '提问数',
                 type: 'line',
-                data: [12, 15, 8, 20, 18, 25, 30]
+                data: chartData.value.questionCounts
               },
               {
                 name: '解决数',
                 type: 'line',
-                data: [5, 12, 9, 15, 14, 20, 26]
+                data: chartData.value.solvedCounts
               }
             ]
           })
@@ -1072,6 +1076,267 @@ export default {
       alert(`回答问题功能待实现，问题ID: ${questionId}`)
       // 这里可以添加回答问题的逻辑
     }
+    
+    // 关闭提问弹窗
+    const closeAskModal = () => {
+      showAskModal.value = false
+      questionForm.value = {
+        title: '',
+        content: '',
+        tags: []
+      }
+      tagInput.value = ''
+    }
+    
+    // 添加标签
+    const addTag = () => {
+      const tag = tagInput.value.trim()
+      if (tag && !questionForm.value.tags.includes(tag)) {
+        questionForm.value.tags.push(tag)
+        tagInput.value = ''
+      }
+    }
+    
+    // 移除标签
+    const removeTag = (index) => {
+      questionForm.value.tags.splice(index, 1)
+    }
+    
+    // 提交问题
+    const submitQuestion = async () => {
+      if (!userInfo.value || !userInfo.value.id) {
+        alert('请先登录')
+        return
+      }
+      
+      if (!questionForm.value.title.trim() || !questionForm.value.content.trim()) {
+        alert('请填写问题标题和内容')
+        return
+      }
+      
+      submittingQuestion.value = true
+      
+      try {
+        const response = await fetch('/api/qa/questions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            title: questionForm.value.title.trim(),
+            content: questionForm.value.content.trim(),
+            tags: questionForm.value.tags,
+            userId: userInfo.value.id
+          })
+        })
+        
+        const data = await response.json()
+        
+        if (data.success) {
+          alert('问题发布成功！')
+          closeAskModal()
+          // 重新加载问题列表和统计数据
+          loadQuestions()
+          fetchStatistics()
+        } else {
+          alert(data.message || '发布问题失败')
+        }
+      } catch (error) {
+        console.error('发布问题错误:', error)
+        alert('发布问题时出现错误，请稍后重试')
+      } finally {
+        submittingQuestion.value = false
+      }
+    }
+    
+    // 加载问题列表
+    const loadQuestions = async () => {
+      if (currentPage.value !== 'qa') return
+      
+      qaLoading.value = true
+      
+      try {
+        const type = qaFilter.value === 'newest' ? 'latest' : 
+                     qaFilter.value === 'hot' ? 'hot' :
+                     qaFilter.value === 'unsolved' ? 'unsolved' : 'solved'
+        
+        const response = await fetch(`/api/qa/questions?type=${type}&page=0&size=20`)
+        const data = await response.json()
+        
+        if (data.success) {
+          qaQuestions.value = data.data || []
+        } else {
+          console.error('加载问题列表失败:', data.message)
+          qaQuestions.value = []
+        }
+      } catch (error) {
+        console.error('加载问题列表错误:', error)
+        qaQuestions.value = []
+      } finally {
+        qaLoading.value = false
+      }
+    }
+    
+        // 查看问题详情
+    const viewQuestionDetail = async (questionId) => {
+      try {
+        const response = await fetch(`/api/qa/questions/${questionId}`)
+        const data = await response.json()
+        
+        if (data.success) {
+          selectedQuestion.value = data.data
+          showQuestionDetailModal.value = true
+        } else {
+          console.error('获取问题详情失败:', data.message)
+          alert('获取问题详情失败: ' + data.message)
+        }
+      } catch (error) {
+        console.error('获取问题详情错误:', error)
+        alert('获取问题详情时出现错误，请稍后重试')
+      }
+    }
+    
+    // 关闭问题详情弹窗
+    const closeQuestionDetailModal = () => {
+      showQuestionDetailModal.value = false
+      selectedQuestion.value = {}
+    }
+    
+    // 格式化日期
+    const formatDate = (dateString) => {
+      if (!dateString) return '未知时间'
+      
+      try {
+        const date = new Date(dateString)
+        return date.toLocaleDateString('zh-CN', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      } catch (e) {
+        return dateString
+      }
+    }
+    
+    // 格式化时间
+    const formatTime = (timeStr) => {
+      if (!timeStr) return '未知时间'
+      
+      try {
+        const time = new Date(timeStr)
+        const now = new Date()
+        const diff = now - time
+        
+        const minutes = Math.floor(diff / 60000)
+        const hours = Math.floor(diff / 3600000)
+        const days = Math.floor(diff / 86400000)
+        
+        if (minutes < 1) return '刚刚'
+        if (minutes < 60) return `${minutes}分钟前`
+        if (hours < 24) return `${hours}小时前`
+        if (days < 7) return `${days}天前`
+        
+        return time.toLocaleDateString('zh-CN')
+      } catch (e) {
+        return timeStr
+      }
+    }
+    
+    // 获取统计数据
+    const fetchStatistics = async () => {
+      try {
+        const response = await fetch('/api/qa/statistics')
+        const data = await response.json()
+        
+        if (data.success) {
+          stats.value.totalQuestions = data.data.totalQuestions || 0
+          stats.value.solvedRate = data.data.solvedRate || 0
+          stats.value.todayNew = data.data.todayNew || 0
+          stats.value.unsolved = data.data.unsolved || 0
+        }
+      } catch (error) {
+        console.error('获取统计数据失败:', error)
+      }
+    }
+    
+    // 获取标签统计数据
+    const fetchTagStatistics = async () => {
+      try {
+        const response = await fetch('/api/qa/tag-statistics')
+        const data = await response.json()
+        
+        if (data.success) {
+          // 转换为数组并按数量排序
+          const tagArray = Object.entries(data.data).map(([tag, count]) => ({
+            tag,
+            count
+          }))
+          
+          // 按数量降序排序，取前5个
+          hotTags.value = tagArray
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 5)
+        }
+      } catch (error) {
+        console.error('获取标签统计数据失败:', error)
+      }
+    }
+    
+    // 获取图表数据（近7天数据）
+    const fetchChartData = async () => {
+      try {
+        // 这里可以调用后端API获取真实数据
+        // 暂时使用模拟数据，后续可以替换为真实API调用
+        const dates = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+        const questionCounts = [12, 15, 8, 20, 18, 25, 30]
+        const solvedCounts = [5, 12, 9, 15, 14, 20, 26]
+        
+        chartData.value.dates = dates
+        chartData.value.questionCounts = questionCounts
+        chartData.value.solvedCounts = solvedCounts
+        
+        // 更新图表
+        nextTick(() => {
+          const qaChartElement = document.getElementById('qa-stats-chart')
+          if (qaChartElement) {
+            const qaChart = echarts.getInstanceByDom(qaChartElement) || echarts.init(qaChartElement)
+            qaChart.setOption({
+              xAxis: {
+                data: chartData.value.dates
+              },
+              series: [
+                {
+                  name: '提问数',
+                  data: chartData.value.questionCounts
+                },
+                {
+                  name: '解决数',
+                  data: chartData.value.solvedCounts
+                }
+              ]
+            })
+          }
+        })
+      } catch (error) {
+        console.error('获取图表数据失败:', error)
+      }
+    }
+    
+    // 监听qaFilter变化，重新加载问题
+    watch(qaFilter, () => {
+      if (currentPage.value === 'qa') {
+        loadQuestions()
+      }
+    })
+    
+    // 监听currentPage变化，切换到qa页面时加载问题
+    watch(currentPage, (newPage) => {
+      if (newPage === 'qa') {
+        loadQuestions()
+      }
+    })
 
     // 退出登录
     const logout = () => {
@@ -1102,6 +1367,17 @@ export default {
       sortBy,
       qaFilter,
       qaSortBy,
+      showAskModal,
+      showQuestionDetailModal,
+      submittingQuestion,
+      qaLoading,
+      qaQuestions,
+      questionForm,
+      tagInput,
+      selectedQuestion,
+      stats,
+      hotTags,
+      chartData,
       switchPage,
       selectSubject,
       setFilter,
@@ -1109,7 +1385,19 @@ export default {
       performSearch,
       handleUploadResource,
       handleAnswerQuestion,
-      logout
+      logout,
+      closeAskModal,
+      closeQuestionDetailModal,
+      addTag,
+      removeTag,
+      submitQuestion,
+      loadQuestions,
+      viewQuestionDetail,
+      formatTime,
+      formatDate,
+      fetchStatistics,
+      fetchTagStatistics,
+      fetchChartData
     }
   }
 }
@@ -1356,7 +1644,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-width: 8rem;
+  min-width: unset;
   height: 4rem;
   line-height: 1;
   vertical-align: middle;
@@ -1797,6 +2085,10 @@ body {
   font-weight: 600;
 }
 
+.resource-title {
+  flex: 1;
+}
+
 .difficulty-easy-bg {
   background: rgba(82, 196, 26, 0.1);
   color: var(--success-green);
@@ -1880,25 +2172,20 @@ body {
   min-width: 6rem;
 }
 
-.vote-btn {
-  background: none;
-  border: none;
-  color: var(--text-light);
-  cursor: pointer;
-  font-size: 1.6rem;
-  transition: var(--transition);
-  padding: 0.5rem;
+.question-sequence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6rem;
 }
 
-.vote-btn:hover {
-  color: var(--primary-color);
-}
-
-.vote-count {
+.sequence-number {
   font-size: 1.8rem;
   font-weight: 600;
   color: var(--text-dark);
 }
+
+
 
 .question-content {
   flex: 1;
@@ -2113,5 +2400,295 @@ body {
   .stat-info {
     grid-template-columns: 1fr;
   }
+}
+
+/* 加载和空状态 */
+.loading-container {
+  text-align: center;
+  padding: 4rem;
+  color: var(--text-medium);
+  font-size: 1.6rem;
+}
+
+.loading-container i {
+  font-size: 2.4rem;
+  margin-right: 1rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 6rem 2rem;
+  color: var(--text-light);
+}
+
+.empty-state i {
+  font-size: 4.8rem;
+  margin-bottom: 2rem;
+  color: var(--text-light);
+  opacity: 0.5;
+}
+
+.empty-state p {
+  font-size: 1.6rem;
+}
+
+/* 提问弹窗样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ask-modal {
+  background: var(--white);
+  border-radius: 1.6rem;
+  width: 90%;
+  max-width: 70rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(3rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2.4rem 3rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.modal-header h2 {
+  font-size: 2.4rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin: 0;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 2rem;
+  color: var(--text-light);
+  cursor: pointer;
+  padding: 0.5rem;
+  transition: var(--transition);
+}
+
+.modal-close:hover {
+  color: var(--text-dark);
+}
+
+.modal-body {
+  padding: 3rem;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 3rem;
+  border-top: 1px solid var(--border-color);
+  text-align: center;
+}
+
+.modal-footer .btn.btn-outline,
+.modal-footer .btn.btn-primary {
+  flex: 0 0 auto;
+  min-width: 12rem;
+  width: auto;
+  margin: 0;
+}
+
+.modal-footer .btn {
+  flex: 0 0 auto;
+  min-width: 10rem;
+  width: auto;
+}
+
+.form-group {
+  margin-bottom: 2.4rem;
+}
+
+.form-group label {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 500;
+  color: var(--text-dark);
+  margin-bottom: 0.8rem;
+}
+
+.form-group .required {
+  color: var(--danger-red);
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  padding: 1.2rem 1.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  font-size: 1.6rem;
+  font-family: inherit;
+  transition: var(--transition);
+  background: var(--white);
+}
+
+.form-input:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1);
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 12rem;
+}
+
+.tags-input-container {
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  padding: 1rem;
+  min-height: 5rem;
+  background: var(--white);
+}
+
+.tags-display {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.tag-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--primary-color);
+  color: var(--white);
+  border-radius: 1.6rem;
+  font-size: 1.4rem;
+}
+
+.tag-remove {
+  background: none;
+  border: none;
+  color: var(--white);
+  cursor: pointer;
+  padding: 0;
+  font-size: 1.2rem;
+  line-height: 1;
+  transition: var(--transition);
+}
+
+.tag-remove:hover {
+  opacity: 0.8;
+}
+
+.tags-input-container .form-input {
+  border: none;
+  padding: 0.5rem 0;
+}
+
+.tags-input-container .form-input:focus {
+  box-shadow: none;
+}
+
+.form-hint {
+  font-size: 1.2rem;
+  color: var(--text-light);
+  margin-top: 0.5rem;
+}
+
+/* 问题详情弹窗样式 */
+.question-detail-modal {
+  background: var(--white);
+  border-radius: 1.6rem;
+  width: 90%;
+  max-width: 80rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.3s ease;
+}
+
+.question-detail-modal .modal-body {
+  padding: 3rem;
+}
+
+.question-content {
+  margin-bottom: 2.4rem;
+  font-size: 1.6rem;
+  line-height: 1.8;
+  color: var(--text-medium);
+}
+
+.question-meta {
+  border-top: 1px solid var(--border-color);
+  padding-top: 2rem;
+}
+
+.question-tags {
+  margin-bottom: 1.5rem;
+}
+
+.question-tags .tag {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  background: var(--primary-color);
+  color: var(--white);
+  border-radius: 1.6rem;
+  font-size: 1.2rem;
+  margin-right: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.question-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  font-size: 1.4rem;
+  color: var(--text-light);
+}
+
+.question-info span {
+  display: flex;
+  align-items: center;
+}
+
+.question-info span::before {
+  content: "•";
+  margin-right: 0.5rem;
 }
 </style>

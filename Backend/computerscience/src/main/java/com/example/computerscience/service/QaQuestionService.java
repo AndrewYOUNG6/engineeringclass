@@ -1,0 +1,204 @@
+package com.example.computerscience.service;
+
+import com.example.computerscience.entity.QaQuestion;
+import com.example.computerscience.entity.User;
+import com.example.computerscience.repository.QaQuestionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Q&A问答服务层
+ */
+@Service
+public class QaQuestionService {
+    
+    @Autowired
+    private QaQuestionRepository qaQuestionRepository;
+    
+    /**
+     * 创建问题
+     */
+    @Transactional
+    public QaQuestion createQuestion(QaQuestion question) {
+        question.setCreatedAt(LocalDateTime.now());
+        question.setUpdatedAt(LocalDateTime.now());
+        return qaQuestionRepository.save(question);
+    }
+    
+    /**
+     * 根据ID查找问题
+     */
+    public Optional<QaQuestion> findById(Long id) {
+        return qaQuestionRepository.findById(id);
+    }
+    
+    /**
+     * 获取所有问题（分页）
+     */
+    public Page<QaQuestion> findAll(Pageable pageable) {
+        return qaQuestionRepository.findAll(pageable);
+    }
+    
+    /**
+     * 获取最新问题
+     */
+    public Page<QaQuestion> findLatestQuestions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.findAllByOrderByCreatedAtDesc(pageable);
+    }
+    
+    /**
+     * 获取热门问题
+     */
+    public Page<QaQuestion> findHotQuestions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return qaQuestionRepository.findHotQuestions(pageable);
+    }
+    
+    /**
+     * 获取未解决的问题
+     */
+    public Page<QaQuestion> findUnsolvedQuestions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.findByIsSolved(false, pageable);
+    }
+    
+    /**
+     * 获取已解决的问题
+     */
+    public Page<QaQuestion> findSolvedQuestions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.findByIsSolved(true, pageable);
+    }
+    
+    /**
+     * 根据用户查找问题
+     */
+    public Page<QaQuestion> findByUser(User user, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.findByUser(user, pageable);
+    }
+    
+    /**
+     * 搜索问题
+     */
+    public Page<QaQuestion> searchQuestions(String keyword, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.searchByKeyword(keyword, pageable);
+    }
+    
+    /**
+     * 根据标签查找问题
+     */
+    public Page<QaQuestion> findByTag(String tag, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return qaQuestionRepository.findByTag(tag, pageable);
+    }
+    
+    /**
+     * 增加浏览次数
+     */
+    @Transactional
+    public void incrementViewCount(Long questionId) {
+        Optional<QaQuestion> questionOpt = qaQuestionRepository.findById(questionId);
+        if (questionOpt.isPresent()) {
+            QaQuestion question = questionOpt.get();
+            question.setViewCount(question.getViewCount() + 1);
+            qaQuestionRepository.save(question);
+        }
+    }
+    
+    /**
+     * 增加回答数
+     */
+    @Transactional
+    public void incrementAnswerCount(Long questionId) {
+        Optional<QaQuestion> questionOpt = qaQuestionRepository.findById(questionId);
+        if (questionOpt.isPresent()) {
+            QaQuestion question = questionOpt.get();
+            question.setAnswerCount(question.getAnswerCount() + 1);
+            qaQuestionRepository.save(question);
+        }
+    }
+    
+    /**
+     * 标记问题为已解决
+     */
+    @Transactional
+    public void markAsSolved(Long questionId) {
+        Optional<QaQuestion> questionOpt = qaQuestionRepository.findById(questionId);
+        if (questionOpt.isPresent()) {
+            QaQuestion question = questionOpt.get();
+            question.setIsSolved(true);
+            question.setUpdatedAt(LocalDateTime.now());
+            qaQuestionRepository.save(question);
+        }
+    }
+    
+    /**
+     * 更新问题
+     */
+    @Transactional
+    public QaQuestion updateQuestion(QaQuestion question) {
+        question.setUpdatedAt(LocalDateTime.now());
+        return qaQuestionRepository.save(question);
+    }
+    
+    /**
+     * 删除问题
+     */
+    @Transactional
+    public void deleteQuestion(Long questionId) {
+        qaQuestionRepository.deleteById(questionId);
+    }
+    
+    /**
+     * 获取问题统计数据
+     */
+    public Map<String, Object> getStatistics() {
+        Map<String, Object> statistics = new HashMap<>();
+        
+        // 总问题数
+        long totalQuestions = qaQuestionRepository.count();
+        statistics.put("totalQuestions", totalQuestions);
+        
+        // 已解决问题数
+        long solvedQuestions = qaQuestionRepository.countByIsSolvedTrue();
+        statistics.put("solvedQuestions", solvedQuestions);
+        
+        // 解决率
+        double solveRate = totalQuestions > 0 ? (double) solvedQuestions / totalQuestions : 0;
+        statistics.put("solveRate", Math.round(solveRate * 10000) / 100.0); // 保留两位小数
+        
+        // 今日新增问题数
+        LocalDateTime startOfToday = LocalDate.now().atStartOfDay();
+        long todayNewQuestions = qaQuestionRepository.countByCreatedAtAfter(startOfToday);
+        statistics.put("todayNew", todayNewQuestions);
+        
+        // 待解决问题数
+        long unsolvedQuestions = qaQuestionRepository.countByIsSolvedFalse();
+        statistics.put("unsolved", unsolvedQuestions);
+        
+        return statistics;
+    }
+    
+    /**
+     * 获取标签统计数据
+     */
+    public List<Object[]> getTagStatistics() {
+        return qaQuestionRepository.countQuestionsByTag();
+    }
+}
+

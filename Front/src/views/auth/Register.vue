@@ -195,9 +195,9 @@ export default {
       }
       
       if (isValid) {
+        this.isLoading = true
         try {
-          const API_BASE_URL = 'http://localhost:8082';
-    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+          const response = await fetch('/api/auth/register', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
@@ -210,6 +210,13 @@ export default {
             })
           })
           
+          // 检查响应状态
+          if (!response.ok) {
+            const errorText = await response.text()
+            console.error('HTTP错误:', response.status, errorText)
+            throw new Error(`服务器错误: ${response.status} - ${errorText}`)
+          }
+          
           const data = await response.json()
           
           if (data.success) {
@@ -221,7 +228,15 @@ export default {
           }
         } catch (error) {
           console.error('注册错误:', error)
-          alert('注册过程中出现错误')
+          let errorMessage = '注册过程中出现错误'
+          if (error.message) {
+            errorMessage = error.message
+          } else if (error instanceof TypeError && error.message.includes('fetch')) {
+            errorMessage = '无法连接到服务器，请确保后端服务已启动（端口8081）'
+          }
+          alert(errorMessage)
+        } finally {
+          this.isLoading = false
         }
       }
     },

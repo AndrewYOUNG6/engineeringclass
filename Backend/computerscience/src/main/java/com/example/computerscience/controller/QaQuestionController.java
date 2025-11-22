@@ -1,0 +1,322 @@
+package com.example.computerscience.controller;
+
+import com.example.computerscience.entity.QaQuestion;
+import com.example.computerscience.entity.User;
+import com.example.computerscience.service.QaQuestionService;
+import com.example.computerscience.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Q&A问答控制器
+ */
+@RestController
+@RequestMapping("/api/qa")
+public class QaQuestionController {
+    
+    @Autowired
+    private QaQuestionService qaQuestionService;
+    
+    @Autowired
+    private UserService userService;
+    
+    /**
+     * 创建问题
+     */
+    @PostMapping("/questions")
+    public ResponseEntity<Map<String, Object>> createQuestion(@RequestBody Map<String, Object> request) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            String title = (String) request.get("title");
+            String content = (String) request.get("content");
+            @SuppressWarnings("unchecked")
+            List<String> tags = (List<String>) request.get("tags");
+            Long userId = Long.parseLong(request.get("userId").toString());
+            
+            // 验证必填字段
+            if (title == null || title.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "问题标题不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (content == null || content.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "问题内容不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 查找用户
+            Optional<User> userOpt = userService.findById(userId);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 创建问题
+            QaQuestion question = new QaQuestion();
+            question.setTitle(title.trim());
+            question.setContent(content.trim());
+            if (tags != null) {
+                question.setTags(tags);
+            }
+            question.setUser(userOpt.get());
+            
+            QaQuestion savedQuestion = qaQuestionService.createQuestion(question);
+            
+            response.put("success", true);
+            response.put("message", "问题发布成功");
+            response.put("data", convertToMap(savedQuestion));
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "发布问题失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 获取问题列表
+     */
+    @GetMapping("/questions")
+    public ResponseEntity<Map<String, Object>> getQuestions(
+            @RequestParam(defaultValue = "latest") String type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Page<QaQuestion> questionPage;
+            
+            switch (type) {
+                case "hot":
+                    questionPage = qaQuestionService.findHotQuestions(page, size);
+                    break;
+                case "unsolved":
+                    questionPage = qaQuestionService.findUnsolvedQuestions(page, size);
+                    break;
+                case "solved":
+                    questionPage = qaQuestionService.findSolvedQuestions(page, size);
+                    break;
+                case "latest":
+                default:
+                    questionPage = qaQuestionService.findLatestQuestions(page, size);
+                    break;
+            }
+            
+            List<Map<String, Object>> questions = questionPage.getContent().stream()
+                    .map(this::convertToMap)
+                    .toList();
+            
+            response.put("success", true);
+            response.put("message", "获取问题列表成功");
+            response.put("data", questions);
+            response.put("total", questionPage.getTotalElements());
+            response.put("page", questionPage.getNumber());
+            response.put("size", questionPage.getSize());
+            response.put("totalPages", questionPage.getTotalPages());
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取问题列表失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 根据用户ID获取问题列表
+     */
+    @GetMapping("/questions/user/{userId}")
+    public ResponseEntity<Map<String, Object>> getQuestionsByUser(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Optional<User> userOpt = userService.findById(userId);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            Page<QaQuestion> questionPage = qaQuestionService.findByUser(userOpt.get(), page, size);
+            
+            List<Map<String, Object>> questions = questionPage.getContent().stream()
+                    .map(this::convertToMap)
+                    .toList();
+            
+            response.put("success", true);
+            response.put("message", "获取用户问题列表成功");
+            response.put("data", questions);
+            response.put("total", questionPage.getTotalElements());
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取用户问题列表失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 根据ID获取问题详情
+     */
+    @GetMapping("/questions/{id}")
+    public ResponseEntity<Map<String, Object>> getQuestionById(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Optional<QaQuestion> questionOpt = qaQuestionService.findById(id);
+            if (!questionOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "问题不存在");
+                return ResponseEntity.notFound().build();
+            }
+            
+            QaQuestion question = questionOpt.get();
+            // 增加浏览次数
+            qaQuestionService.incrementViewCount(id);
+            
+            response.put("success", true);
+            response.put("message", "获取问题详情成功");
+            response.put("data", convertToMap(question));
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取问题详情失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 搜索问题
+     */
+    @GetMapping("/questions/search")
+    public ResponseEntity<Map<String, Object>> searchQuestions(
+            @RequestParam String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Page<QaQuestion> questionPage = qaQuestionService.searchQuestions(keyword, page, size);
+            
+            List<Map<String, Object>> questions = questionPage.getContent().stream()
+                    .map(this::convertToMap)
+                    .toList();
+            
+            response.put("success", true);
+            response.put("message", "搜索问题成功");
+            response.put("data", questions);
+            response.put("total", questionPage.getTotalElements());
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "搜索问题失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 获取问题统计数据
+     */
+    @GetMapping("/statistics")
+    public ResponseEntity<Map<String, Object>> getStatistics() {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Map<String, Object> statistics = qaQuestionService.getStatistics();
+            response.put("success", true);
+            response.put("message", "获取统计数据成功");
+            response.put("data", statistics);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取统计数据失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 获取标签统计数据
+     */
+    @GetMapping("/tag-statistics")
+    public ResponseEntity<Map<String, Object>> getTagStatistics() {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            List<Object[]> tagStatistics = qaQuestionService.getTagStatistics();
+            
+            // 转换为Map格式
+            Map<String, Long> tagStatsMap = new HashMap<>();
+            for (Object[] row : tagStatistics) {
+                String tag = (String) row[0];
+                Long count = (Long) row[1];
+                tagStatsMap.put(tag, count);
+            }
+            
+            response.put("success", true);
+            response.put("message", "获取标签统计数据成功");
+            response.put("data", tagStatsMap);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取标签统计数据失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 将QaQuestion转换为Map（不包含敏感信息）
+     */
+    private Map<String, Object> convertToMap(QaQuestion question) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", question.getId());
+        map.put("title", question.getTitle());
+        map.put("content", question.getContent());
+        map.put("tags", question.getTags());
+        map.put("viewCount", question.getViewCount());
+        map.put("answerCount", question.getAnswerCount());
+        map.put("isSolved", question.getIsSolved());
+        map.put("createdAt", question.getCreatedAt());
+        map.put("updatedAt", question.getUpdatedAt());
+        
+        // 用户信息（不包含密码）
+        if (question.getUser() != null) {
+            Map<String, Object> userMap = new HashMap<>();
+            userMap.put("id", question.getUser().getId());
+            userMap.put("username", question.getUser().getUsername());
+            userMap.put("name", question.getUser().getName());
+            userMap.put("email", question.getUser().getEmail());
+            map.put("user", userMap);
+        }
+        
+        return map;
+    }
+}
+
