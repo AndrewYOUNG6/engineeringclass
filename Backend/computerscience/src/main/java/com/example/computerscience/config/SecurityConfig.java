@@ -2,6 +2,7 @@ package com.example.computerscience.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,6 +20,7 @@ import java.util.Arrays;
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
     
     /**
@@ -49,13 +51,15 @@ public class SecurityConfig {
      * 配置安全过滤器链
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, UserAuthenticationFilter userAuthenticationFilter) throws Exception {
         http
             // 完全禁用CSRF保护
             .csrf(csrf -> csrf.disable())
             // 配置CORS
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // 允许所有请求
+            // 添加用户认证过滤器
+            .addFilterBefore(userAuthenticationFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
+            // 允许所有请求（方法级权限由@PreAuthorize控制）
             .authorizeHttpRequests(authz -> authz
                 .anyRequest().permitAll()
             )

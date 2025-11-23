@@ -2,7 +2,13 @@
   <div class="file-upload-container">
     <h2 class="upload-title">大文件上传</h2>
     
-    <div class="upload-area" @dragover.prevent @drop="handleDrop">
+    <!-- 权限提示：学习者不能上传 -->
+    <div v-if="!canUpload" class="permission-warning">
+      <i class="fas fa-exclamation-triangle"></i>
+      <p>您当前没有文件上传权限，仅教师和管理者可以上传文件。</p>
+    </div>
+    
+    <div v-if="canUpload" class="upload-area" @dragover.prevent @drop="handleDrop">
       <input 
         type="file" 
         ref="fileInput" 
@@ -16,14 +22,14 @@
       </label>
     </div>
 
-    <div v-if="selectedFile" class="file-info">
+    <div v-if="canUpload && selectedFile" class="file-info">
       <p>文件名: {{ selectedFile.name }}</p>
       <p>文件大小: {{ formatFileSize(selectedFile.size) }}</p>
       <p>分片大小: {{ formatFileSize(chunkSize) }}</p>
       <p>总分片数: {{ totalChunks }}</p>
     </div>
 
-    <div class="upload-controls">
+    <div v-if="canUpload" class="upload-controls">
       <button 
         @click="startUpload" 
         class="primary-button" 
@@ -47,7 +53,7 @@
       </button>
     </div>
 
-    <div v-if="uploadProgress > 0" class="progress-container">
+    <div v-if="canUpload && uploadProgress > 0" class="progress-container">
       <div class="progress-bar">
         <div class="progress-fill" :style="{ width: uploadProgress + '%' }"></div>
       </div>
@@ -57,14 +63,14 @@
       </div>
     </div>
 
-    <div v-if="message" class="message" :class="{ 'success': messageType === 'success', 'error': messageType === 'error' }">
+    <div v-if="canUpload && message" class="message" :class="{ 'success': messageType === 'success', 'error': messageType === 'error' }">
       {{ message }}
     </div>
   </div>
 </template>
 
 <script>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 
 export default {
   name: 'FileUpload',
@@ -79,6 +85,33 @@ export default {
     const fileIdentifier = ref('');
     const message = ref('');
     const messageType = ref('');
+    const canUpload = ref(false); // 是否有上传权限
+    const currentUser = ref(null); // 当前用户信息
+
+    // 检查用户是否有上传权限
+    const checkUploadPermission = () => {
+      try {
+        // 从localStorage获取用户信息
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          currentUser.value = user;
+          // 检查角色：TEACHER和ADMIN可以上传，STUDENT不能上传
+          const role = user.role?.toUpperCase();
+          canUpload.value = role === 'TEACHER' || role === 'ADMIN';
+        } else {
+          canUpload.value = false;
+        }
+      } catch (error) {
+        console.error('获取用户信息失败:', error);
+        canUpload.value = false;
+      }
+    };
+
+    // 组件挂载时检查权限
+    onMounted(() => {
+      checkUploadPermission();
+    });
 
     const totalChunks = computed(() => {
       if (!selectedFile.value) return 0;
@@ -179,7 +212,10 @@ export default {
       }
     };
 
-    const API_BASE_URL = 'http://localhost:8082'; // 修改为后端新端口
+    // 使用相对路径，通过 Vite 代理或 Nginx 转发到后端
+    // 开发模式：通过 vite.config.js 的 proxy 配置转发到后端
+    // 生产模式：通过 Nginx 转发到后端
+    const API_BASE_URL = ''; // 使用相对路径，自动适配开发/生产环境
     
     const checkUploadProgress = async () => {
       try {
@@ -226,8 +262,15 @@ export default {
       formData.append('totalChunks', totalChunks.value.toString());
       formData.append('fileSize', selectedFile.value.size.toString());
 
+      // 构建请求头，添加用户ID
+      const headers = {};
+      if (currentUser.value && currentUser.value.id) {
+        headers['X-User-Id'] = currentUser.value.id.toString();
+      }
+
       const response = await fetch(`${API_BASE_URL}/api/upload/chunk`, {
         method: 'POST',
+        headers: headers,
         body: formData
       });
 
@@ -266,6 +309,7 @@ export default {
       totalChunks,
       message,
       messageType,
+      canUpload,
       handleFileSelect,
       handleDrop,
       startUpload,
@@ -437,5 +481,28 @@ export default {
 .message.info {
   background-color: #cce5ff;
   color: #004085;
+}
+
+.permission-warning {
+  background-color: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  text-align: center;
+  color: #856404;
+}
+
+.permission-warning i {
+  font-size: 24px;
+  margin-bottom: 10px;
+  display: block;
+  color: #ffc107;
+}
+
+.permission-warning p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
 }
 </style>

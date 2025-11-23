@@ -6,6 +6,7 @@ import com.example.computerscience.service.UploadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -18,7 +19,12 @@ public class FileUploadController {
     @Autowired
     private UploadService uploadService;
 
+    /**
+     * 文件分片上传接口
+     * 仅允许教师和管理者上传
+     */
     @PostMapping("/chunk")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
     public FileUploadResponse uploadChunk(@ModelAttribute FileUploadRequest request) {
         try {
             logger.info("Received chunk upload request for file: {}", request.getFileName());
