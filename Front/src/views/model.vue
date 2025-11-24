@@ -538,30 +538,6 @@
           
           <!-- 右侧辅助信息 -->
           <div class="side-panel">
-            <h3 class="side-header">本周热门问题</h3>
-            <ul class="resource-list-side">
-              <li class="resource-item">
-                <span class="resource-title">关于B+树索引的实现原理</span>
-                <span class="resource-count">89</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-title">虚拟内存管理中的页面置换算法</span>
-                <span class="resource-count">76</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-title">Dijkstra算法的时间复杂度分析</span>
-                <span class="resource-count">65</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-title">HTTP与HTTPS的区别及安全性</span>
-                <span class="resource-count">58</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-title">死锁的四个必要条件及处理方法</span>
-                <span class="resource-count">52</span>
-              </li>
-            </ul>
-            
             <h3 class="side-header">答题达人榜</h3>
             <ul class="resource-list-side">
               <li class="resource-item">
@@ -718,9 +694,55 @@
               <span>时间: {{ formatDate(selectedQuestion.createdAt) }}</span>
             </div>
           </div>
+          
+          <!-- 评论区 -->
+          <AnswerList 
+            :question-id="selectedQuestion.id" 
+            :user-info="userInfo"
+            :is-question-owner="userInfo && userInfo.id === selectedQuestion.user?.id"
+            @answer-accepted="handleAnswerAccepted"
+            @answer-deleted="handleAnswerDeleted"
+            @answer-updated="handleAnswerUpdated"
+          />
         </div>
         <div class="modal-footer">
+          <button class="btn btn-primary" @click="openAnswerModal(selectedQuestion.id)">回答问题</button>
           <button class="btn btn-outline" @click="closeQuestionDetailModal">关闭</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 回答问题弹窗 -->
+    <div v-if="showAnswerModal" class="modal-overlay" @click.self="closeAnswerModal">
+      <div class="modal-content answer-modal">
+        <div class="modal-header">
+          <h2>回答问题</h2>
+          <button class="modal-close" @click="closeAnswerModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <form @submit.prevent="submitAnswer">
+            <div class="form-group">
+              <label for="answer-content">您的回答 <span class="required">*</span></label>
+              <textarea 
+                id="answer-content" 
+                v-model="answerForm.content" 
+                placeholder="请输入您的回答..."
+                required
+                rows="8"
+                class="form-textarea"
+              ></textarea>
+            </div>
+            
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" @click="closeAnswerModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="submittingAnswer">
+                {{ submittingAnswer ? '提交中...' : '提交回答' }}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
@@ -740,6 +762,7 @@ import WrongQuestions from '@/components/specific/WrongQuestions.vue'
 import StudentManagement from '@/components/specific/StudentManagement.vue'
 import FileUpload from '@/components/specific/FileUpload.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import AnswerList from '@/components/specific/AnswerList.vue'
 
 export default {
   name: 'Model',
@@ -749,7 +772,8 @@ export default {
     WrongQuestions,
     StudentManagement,
     FileUpload,
-    AppFooter
+    AppFooter,
+    AnswerList
   },
   setup() {
     const validPages = [
@@ -785,13 +809,18 @@ export default {
     // 提问相关状态
     const showAskModal = ref(false)
     const showQuestionDetailModal = ref(false)
+    const showAnswerModal = ref(false)
     const submittingQuestion = ref(false)
+    const submittingAnswer = ref(false)
     const qaLoading = ref(false)
     const qaQuestions = ref([])
     const questionForm = ref({
       title: '',
       content: '',
       tags: []
+    })
+    const answerForm = ref({
+      content: ''
     })
     const tagInput = ref('')
     const selectedQuestion = ref({})
@@ -1073,8 +1102,71 @@ export default {
     // 处理回答问题按钮点击事件
     const handleAnswerQuestion = (questionId) => {
       console.log('回答问题按钮被点击，问题ID:', questionId)
-      alert(`回答问题功能待实现，问题ID: ${questionId}`)
-      // 这里可以添加回答问题的逻辑
+      // 关闭问题详情弹窗
+      closeQuestionDetailModal()
+      // 显示回答问题的输入框或跳转到回答页面
+      alert(`用户将要回答问题ID: ${questionId}，请在此处添加回答问题的具体实现逻辑`)
+      // 这里可以添加回答问题的逻辑，例如显示回答输入框
+    }
+    
+    // 打开回答问题弹窗
+    const openAnswerModal = (questionId) => {
+      selectedQuestion.value.id = questionId
+      answerForm.value.content = ''
+      closeQuestionDetailModal()
+      showAnswerModal.value = true
+    }
+    
+    // 关闭回答问题弹窗
+    const closeAnswerModal = () => {
+      showAnswerModal.value = false
+      answerForm.value.content = ''
+    }
+    
+    // 提交回答
+    const submitAnswer = async () => {
+      if (!userInfo.value || !userInfo.value.id) {
+        alert('请先登录')
+        return
+      }
+      
+      if (!answerForm.value.content.trim()) {
+        alert('请输入回答内容')
+        return
+      }
+      
+      submittingAnswer.value = true
+      
+      try {
+        const response = await fetch('/api/qa/answers', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            content: answerForm.value.content.trim(),
+            questionId: selectedQuestion.value.id,
+            userId: userInfo.value.id
+          })
+        })
+        
+        const data = await response.json()
+        
+        if (data.success) {
+          alert('回答提交成功！')
+          closeAnswerModal()
+          // 重新加载问题列表和统计数据
+          loadQuestions()
+          fetchStatistics()
+        } else {
+          alert(data.message || '提交回答失败')
+        }
+      } catch (error) {
+        console.error('提交回答错误:', error)
+        alert('提交回答时出现错误，请稍后重试')
+      } finally {
+        submittingAnswer.value = false
+      }
     }
     
     // 关闭提问弹窗
@@ -1331,6 +1423,27 @@ export default {
       }
     })
     
+        // 处理回答被采纳事件
+    const handleAnswerAccepted = (answerId) => {
+      console.log('回答被采纳:', answerId)
+      // 重新加载问题列表以更新回答数和状态
+      loadQuestions()
+    }
+    
+    // 处理回答被删除事件
+    const handleAnswerDeleted = (answerId) => {
+      console.log('回答被删除:', answerId)
+      // 重新加载问题列表以更新回答数
+      loadQuestions()
+    }
+    
+    // 处理回答被更新事件
+    const handleAnswerUpdated = (answerId) => {
+      console.log('回答被更新:', answerId)
+      // 重新加载问题列表以更新回答数
+      loadQuestions()
+    }
+
     // 监听currentPage变化，切换到qa页面时加载问题
     watch(currentPage, (newPage) => {
       if (newPage === 'qa') {
@@ -1369,10 +1482,13 @@ export default {
       qaSortBy,
       showAskModal,
       showQuestionDetailModal,
+      showAnswerModal,
       submittingQuestion,
+      submittingAnswer,
       qaLoading,
       qaQuestions,
       questionForm,
+      answerForm,
       tagInput,
       selectedQuestion,
       stats,
@@ -1385,6 +1501,9 @@ export default {
       performSearch,
       handleUploadResource,
       handleAnswerQuestion,
+      openAnswerModal,
+      closeAnswerModal,
+      submitAnswer,
       logout,
       closeAskModal,
       closeQuestionDetailModal,
@@ -1397,7 +1516,10 @@ export default {
       formatDate,
       fetchStatistics,
       fetchTagStatistics,
-      fetchChartData
+      fetchChartData,
+      handleAnswerAccepted,
+      handleAnswerDeleted,
+      handleAnswerUpdated
     }
   }
 }
@@ -1878,6 +2000,7 @@ body {
 
 .main-content {
   min-height: 60rem;
+  padding-top: 9rem; /* 为固定导航栏留出空间 */
 }
 
 .content-header {
@@ -2690,5 +2813,21 @@ body {
 .question-info span::before {
   content: "•";
   margin-right: 0.5rem;
+}
+
+/* 回答问题弹窗样式 */
+.answer-modal {
+  background: var(--white);
+  border-radius: 1.6rem;
+  width: 90%;
+  max-width: 80rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.3s ease;
+}
+
+.answer-modal .modal-body {
+  padding: 3rem;
 }
 </style>
