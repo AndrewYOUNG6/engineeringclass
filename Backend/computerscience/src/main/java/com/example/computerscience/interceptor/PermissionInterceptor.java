@@ -2,6 +2,8 @@ package com.example.computerscience.interceptor;
 
 import com.example.computerscience.annotation.RequiresPermission;
 import com.example.computerscience.service.RbacService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -13,9 +15,11 @@ import java.util.Set;
 /**
  * 权限拦截器
  */
+@Component
 public class PermissionInterceptor implements HandlerInterceptor {
     
-    private final RbacService rbacService = new RbacService();
+    @Autowired
+    private RbacService rbacService;
     
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -33,7 +37,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
         }
         
         // 从请求中获取用户信息（这里简化处理，实际应该从JWT或Session中获取）
-        String userIdStr = request.getHeader("User-ID");
+        String userIdStr = request.getHeader("X-User-Id");
         if (userIdStr == null || userIdStr.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"success\":false,\"message\":\"用户未登录\"}");

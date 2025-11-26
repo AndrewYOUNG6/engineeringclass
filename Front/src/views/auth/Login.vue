@@ -73,6 +73,7 @@ import PrimaryButton from '@/components/form/PrimaryButton.vue'
 import OutlineButton from '@/components/form/OutlineButton.vue'
 import Divider from '@/components/layout/Divider.vue'
 import SocialLogin from '@/components/layout/SocialLogin.vue'
+import apiClient from '@/api/request.js'
 
 export default {
   name: 'Login',
@@ -144,25 +145,19 @@ export default {
       if (isValid) {
         try {
           // 调用真实的登录API
-          const response = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email: this.form.email,
-              password: this.form.password
-            })
+          const response = await apiClient.post('/auth/login', {
+            email: this.form.email,
+            password: this.form.password
           });
 
-          const data = await response.json();
+          const data = response.data;
 
           if (data.success) {
             // 登录成功，保存用户信息到localStorage
-            localStorage.setItem('user', JSON.stringify(data.user));
+            localStorage.setItem('userInfo', JSON.stringify(data.user));
             
             // 根据角色跳转到相应页面
-            this.$router.push(data.redirectPage);
+            window.location.href = data.redirectPage;
           } else {
             alert(data.message || '登录失败');
           }
@@ -185,7 +180,7 @@ export default {
     },
     
     goToRegister() {
-      this.$router.push('/register')
+      window.location.href = '/register'
     },
     
     handleSocialLogin(provider) {

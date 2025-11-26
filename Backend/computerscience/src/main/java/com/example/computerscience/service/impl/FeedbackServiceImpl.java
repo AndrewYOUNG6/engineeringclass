@@ -73,9 +73,17 @@ public class FeedbackServiceImpl implements FeedbackService {
     }
     
     @Override
-    public Map<String, Long> countFeedbacksByType() {
-        List<Feedback> feedbacks = feedbackRepository.findAll();
-        return feedbacks.stream()
-                .collect(Collectors.groupingBy(Feedback::getType, Collectors.counting()));
+    public Map<String, Integer> countFeedbacksByType() {
+        List<Feedback> allFeedbacks = feedbackRepository.findAll();
+        return allFeedbacks.stream()
+                .collect(Collectors.groupingBy(Feedback::getType, Collectors.summingInt(e -> 1)));
+    }
+
+    @Override
+    public List<Feedback> searchFeedbacks(String search) {
+        if (search == null || search.trim().isEmpty()) {
+            return feedbackRepository.findAll();
+        }
+        return feedbackRepository.findByTitleContainingOrContentContaining(search, search);
     }
 }

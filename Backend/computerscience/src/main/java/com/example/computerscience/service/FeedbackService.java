@@ -53,5 +53,10 @@ public interface FeedbackService {
     /**
      * 统计不同类型的反馈数量
      */
-    java.util.Map<String, Long> countFeedbacksByType();
+    java.util.Map<String, Integer> countFeedbacksByType();
+
+    /**
+     * 搜索反馈
+     */
+    List<Feedback> searchFeedbacks(String search);
 }

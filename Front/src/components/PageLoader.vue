@@ -47,21 +47,13 @@ export default {
     }
   },
   mounted() {
-    // 监听路由事件
-    this.$router.beforeEach((to, from, next) => {
-      this.show()
-      next()
-    })
+    // 路由功能暂时禁用，因为没有安装Vue Router
+    // 如果需要路由功能，请安装vue-router并正确配置
     
-    this.$router.afterEach(() => {
-      setTimeout(() => {
-        this.hide()
-      }, 300)
-    })
-    
-    this.$router.onError(() => {
+    // 模拟初始加载完成
+    setTimeout(() => {
       this.hide()
-    })
+    }, 1000)
   },
   beforeUnmount() {
     if (this.timer) {

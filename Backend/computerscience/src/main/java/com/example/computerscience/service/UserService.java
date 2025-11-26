@@ -23,6 +23,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 /**
  * 用户服务层
  * 处理用户相关的业务逻辑
@@ -35,6 +37,9 @@ public class UserService {
     
     @Autowired
     private PasswordEncoder passwordEncoder;
+    
+    @Autowired
+    private CacheService cacheService;
     
     /**
      * 注册用户
@@ -107,7 +112,26 @@ public class UserService {
      * 根据ID查询用户
      */
     public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
+        // 构建缓存键
+        String cacheKey = "user:id:" + id;
+        
+        // 尝试从Redis缓存获取用户数据
+        Object cachedUser = cacheService.get(cacheKey);
+        if (cachedUser != null) {
+            System.out.println("从Redis缓存获取用户数据: " + id);
+            return Optional.of((User) cachedUser);
+        }
+        
+        // 如果缓存中没有数据，从数据库获取
+        System.out.println("从数据库获取用户数据: " + id);
+        Optional<User> user = userRepository.findById(id);
+        
+        // 如果找到了用户，将数据存入Redis缓存，设置30分钟过期时间
+        if (user.isPresent()) {
+            cacheService.set(cacheKey, user.get(), 1800);
+        }
+        
+        return user;
     }
     
     /**
@@ -136,6 +160,80 @@ public class UserService {
      */
     public Page<User> findAll(Pageable pageable) {
         return userRepository.findAll(pageable);
+    }
+
+    /**
+     * 带分页、排序和搜索关键词的用户查询，并加入Redis缓存逻辑
+     */
+    public Page<User> findUsersWithPagination(int page, int size, String sortBy, String sortDir, String keyword) {
+        // 构建缓存键
+        String cacheKey = "users:page:" + page + ":size:" + size + ":sort:" + sortBy + ":dir:" + sortDir + ":keyword:" + (keyword != null ? keyword : "null");
+        
+        // 尝试从Redis缓存获取分页用户数据
+        Object cachedPage = cacheService.get(cacheKey);
+        if (cachedPage != null) {
+            System.out.println("从Redis缓存获取用户分页数据");
+            return (Page<User>) cachedPage;
+        }
+        
+        // 如果缓存中没有数据，从数据库获取
+        System.out.println("从数据库获取用户分页数据");
+        Sort sort = sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        
+        Page<User> userPage;
+        if (keyword != null && !keyword.isEmpty()) {
+            userPage = userRepository.findByUsernameContainingOrEmailContaining(keyword, keyword, pageable);
+        } else {
+            userPage = userRepository.findAll(pageable);
+        }
+        
+        // 将数据存入Redis缓存，设置30分钟过期时间
+        cacheService.set(cacheKey, userPage, 1800);
+        
+        return userPage;
+    }
+    
+    /**
+     * 带分页、排序、搜索关键词、角色和状态筛选的用户查询
+     */
+    public Page<User> findUsersWithPaginationAndFilters(int page, int size, String sortBy, String sortDir, String keyword, String role, String status) {
+        // 构建缓存键
+        String cacheKey = "users:page:" + page + ":size:" + size + ":sort:" + sortBy + ":dir:" + sortDir + ":keyword:" + (keyword != null ? keyword : "null") + ":role:" + (role != null ? role : "null") + ":status:" + (status != null ? status : "null");
+        
+        // 尝试从Redis缓存获取分页用户数据
+        Object cachedPage = cacheService.get(cacheKey);
+        if (cachedPage != null) {
+            System.out.println("从Redis缓存获取用户分页数据");
+            return (Page<User>) cachedPage;
+        }
+        
+        // 如果缓存中没有数据，从数据库获取
+        System.out.println("从数据库获取用户分页数据");
+        Sort sort = sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        
+        Page<User> userPage = userRepository.findAll(pageable);
+        
+        // 应用筛选条件
+        if (keyword != null && !keyword.isEmpty()) {
+            userPage = userRepository.findByUsernameContainingOrEmailContaining(keyword, keyword, pageable);
+        }
+        
+        if (role != null && !role.isEmpty()) {
+            UserRole userRole = UserRole.valueOf(role.toUpperCase());
+            userPage = userRepository.findByRole(userRole, pageable);
+        }
+        
+        if (status != null && !status.isEmpty()) {
+            UserStatus userStatus = UserStatus.valueOf(status.toUpperCase());
+            userPage = userRepository.findByStatus(userStatus, pageable);
+        }
+        
+        // 将数据存入Redis缓存，设置30分钟过期时间
+        cacheService.set(cacheKey, userPage, 1800);
+        
+        return userPage;
     }
     
     /**
@@ -204,16 +302,26 @@ public class UserService {
     /**
      * 更新用户状态
      */
-    public boolean updateUserStatus(Long userId, UserStatus status) {
-        Optional<User> userOptional = userRepository.findById(userId);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            user.setStatus(status);
-            user.setUpdatedAt(LocalDateTime.now());
-            userRepository.save(user);
-            return true;
-        }
-        return false;
+    public void updateUserStatus(Long userId, UserStatus status) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        user.setStatus(status);
+        userRepository.save(user);
+        
+        // 清除相关的用户缓存
+        String userCacheKey = "user:id:" + userId;
+        String allUsersCacheKey = "users:all";
+        String userCountCacheKey = "users:count";
+        String activeUserCountCacheKey = "users:active_count";
+        String roleStatsCacheKey = "users:role_stats";
+        
+        cacheService.delete(userCacheKey);
+        cacheService.delete(allUsersCacheKey);
+        cacheService.delete(userCountCacheKey);
+        cacheService.delete(activeUserCountCacheKey);
+        cacheService.delete(roleStatsCacheKey);
+        
+        System.out.println("已清除用户ID " + userId + " 相关的缓存");
     }
     
     /**
@@ -237,6 +345,21 @@ public class UserService {
     public boolean deleteUser(Long userId) {
         if (userRepository.existsById(userId)) {
             userRepository.deleteById(userId);
+            
+            // 清除相关的用户缓存
+            String userCacheKey = "user:id:" + userId;
+            String allUsersCacheKey = "users:all";
+            String userCountCacheKey = "users:count";
+            String activeUserCountCacheKey = "users:active_count";
+            String roleStatsCacheKey = "users:role_stats";
+            
+            cacheService.delete(userCacheKey);
+            cacheService.delete(allUsersCacheKey);
+            cacheService.delete(userCountCacheKey);
+            cacheService.delete(activeUserCountCacheKey);
+            cacheService.delete(roleStatsCacheKey);
+            
+            System.out.println("已清除用户ID " + userId + " 相关的缓存");
             return true;
         }
         return false;
@@ -246,7 +369,29 @@ public class UserService {
      * 统计用户数量
      */
     public long countUsers() {
-        return userRepository.count();
+        try {
+            // 尝试从Redis缓存获取用户数量
+            String cacheKey = "users:count";
+            Object cachedCount = cacheService.get(cacheKey);
+            
+            if (cachedCount != null) {
+                // 如果缓存中有数据，直接返回
+                System.out.println("从Redis缓存获取用户数量");
+                return (Long) cachedCount;
+            }
+            
+            // 如果缓存中没有数据，从数据库获取
+            System.out.println("从数据库获取用户数量");
+            long count = userRepository.count();
+            
+            // 将数据存入Redis缓存，设置30分钟过期时间
+            cacheService.set(cacheKey, count, 1800);
+            
+            return count;
+        } catch (Exception e) {
+            System.err.println("统计用户数量时发生错误: " + e.getMessage());
+            throw new RuntimeException("无法统计用户数量", e);
+        }
     }
     
     /**
@@ -288,37 +433,102 @@ public class UserService {
      * 获取所有用户（不包含密码）
      */
     public List<Map<String, Object>> findAllUsers() {
-        List<User> users = userRepository.findAll();
-        return users.stream().map(user -> {
-            Map<String, Object> userMap = new HashMap<>();
-            userMap.put("id", user.getId());
-            userMap.put("username", user.getUsername());
-            userMap.put("email", user.getEmail());
-            userMap.put("name", user.getName());
-            userMap.put("role", user.getRole());
-            userMap.put("status", user.getStatus());
-            userMap.put("createdAt", user.getCreatedAt());
-            userMap.put("updatedAt", user.getUpdatedAt());
-            return userMap;
-        }).collect(Collectors.toList());
+        try {
+            // 尝试从Redis缓存获取用户数据
+            String cacheKey = "users:all";
+            Object cachedUsers = cacheService.get(cacheKey);
+            
+            if (cachedUsers != null) {
+                // 如果缓存中有数据，直接返回
+                System.out.println("从Redis缓存获取用户数据");
+                return (List<Map<String, Object>>) cachedUsers;
+            }
+            
+            // 如果缓存中没有数据，从数据库获取
+            System.out.println("从数据库获取用户数据");
+            List<User> users = userRepository.findAll();
+            List<Map<String, Object>> userList = users.stream().map(user -> {
+                Map<String, Object> userMap = new HashMap<>();
+                userMap.put("id", user.getId());
+                userMap.put("username", user.getUsername());
+                userMap.put("email", user.getEmail());
+                userMap.put("name", user.getName());
+                userMap.put("role", user.getRole());
+                userMap.put("status", user.getStatus());
+                userMap.put("createdAt", user.getCreatedAt());
+                userMap.put("updatedAt", user.getUpdatedAt());
+                return userMap;
+            }).collect(Collectors.toList());
+            
+            // 将数据存入Redis缓存，设置30分钟过期时间
+            cacheService.set(cacheKey, userList, 1800);
+            
+            return userList;
+        } catch (Exception e) {
+            System.err.println("获取所有用户时发生错误: " + e.getMessage());
+            throw new RuntimeException("无法获取用户列表", e);
+        }
     }
     
     /**
      * 统计活跃用户数量
      */
     public long countActiveUsers() {
-        return userRepository.countByStatus(UserStatus.ACTIVE);
+        try {
+            // 尝试从Redis缓存获取活跃用户数量
+            String cacheKey = "users:active_count";
+            Object cachedCount = cacheService.get(cacheKey);
+            
+            if (cachedCount != null) {
+                // 如果缓存中有数据，直接返回
+                System.out.println("从Redis缓存获取活跃用户数量");
+                return (Long) cachedCount;
+            }
+            
+            // 如果缓存中没有数据，从数据库获取
+            System.out.println("从数据库获取活跃用户数量");
+            long count = userRepository.countByStatus(UserStatus.ACTIVE);
+            
+            // 将数据存入Redis缓存，设置30分钟过期时间
+            cacheService.set(cacheKey, count, 1800);
+            
+            return count;
+        } catch (Exception e) {
+            System.err.println("统计活跃用户数量时发生错误: " + e.getMessage());
+            throw new RuntimeException("无法统计活跃用户数量", e);
+        }
     }
     
     /**
      * 按角色统计用户数量
      */
     public Map<String, Long> countUsersByRole() {
-        Map<String, Long> roleStats = new HashMap<>();
-        for (UserRole role : UserRole.values()) {
-            roleStats.put(role.name(), userRepository.countByRole(role));
+        try {
+            // 尝试从Redis缓存获取用户角色统计
+            String cacheKey = "users:role_stats";
+            Object cachedStats = cacheService.get(cacheKey);
+            
+            if (cachedStats != null) {
+                // 如果缓存中有数据，直接返回
+                System.out.println("从Redis缓存获取用户角色统计");
+                return (Map<String, Long>) cachedStats;
+            }
+            
+            // 如果缓存中没有数据，从数据库获取
+            System.out.println("从数据库获取用户角色统计");
+            Map<String, Long> roleStats = new HashMap<>();
+            for (UserRole role : UserRole.values()) {
+                roleStats.put(role.name(), userRepository.countByRole(role));
+            }
+            
+            // 将数据存入Redis缓存，设置30分钟过期时间
+            cacheService.set(cacheKey, roleStats, 1800);
+            
+            return roleStats;
+        } catch (Exception e) {
+            System.err.println("按角色统计用户时发生错误: " + e.getMessage());
+            throw new RuntimeException("无法按角色统计用户", e);
         }
-        return roleStats;
     }
     
     /**

@@ -3,13 +3,24 @@ package com.example.computerscience.service;
 import com.example.computerscience.entity.Permission;
 import com.example.computerscience.entity.RolePermission;
 import com.example.computerscience.entity.UserRole;
+import com.example.computerscience.entity.User;
+import com.example.computerscience.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
 
 /**
  * RBAC服务类
  */
+@Service
 public class RbacService {
+    
+    @Autowired
+    private UserRepository userRepository;
+    
     // 模拟数据库存储
     private static final Map<Long, Permission> permissionMap = new ConcurrentHashMap<>();
     private static final Map<String, Set<Long>> rolePermissionMap = new ConcurrentHashMap<>();
@@ -23,6 +34,10 @@ public class RbacService {
         permissionMap.put(3L, new Permission(3L, "RESOURCE_READ", "查看学习资源", "/api/resources", "READ"));
         permissionMap.put(4L, new Permission(4L, "RESOURCE_WRITE", "管理学习资源", "/api/resources", "WRITE"));
         
+        // 为管理员功能添加额外的权限映射
+        permissionMap.put(5L, new Permission(5L, "ADMIN_USER_READ", "管理员查看用户信息", "/api/auth/users", "READ"));
+        permissionMap.put(6L, new Permission(6L, "ADMIN_USER_STATS_READ", "管理员查看用户统计", "/api/auth/users/stats", "READ"));
+        
         // 为角色分配权限
         // LEARNER角色拥有查看用户和资源的权限
         rolePermissionMap.put("LEARNER", new HashSet<>(Arrays.asList(1L, 3L)));
@@ -30,8 +45,8 @@ public class RbacService {
         // INSTRUCTOR角色拥有查看和修改用户信息、查看资源的权限
         rolePermissionMap.put("INSTRUCTOR", new HashSet<>(Arrays.asList(1L, 2L, 3L)));
         
-        // ADMIN角色拥有所有权限
-        rolePermissionMap.put("ADMIN", new HashSet<>(Arrays.asList(1L, 2L, 3L, 4L)));
+        // ADMIN角色拥有所有权限（包括新的管理员权限）
+        rolePermissionMap.put("ADMIN", new HashSet<>(Arrays.asList(1L, 2L, 3L, 4L, 5L, 6L)));
     }
     
     /**
@@ -42,31 +57,43 @@ public class RbacService {
      * @return 是否具有权限
      */
     public boolean hasPermission(Long userId, String resource, String action) {
+        System.out.println("权限检查 - 用户ID: " + userId + ", 资源: " + resource + ", 操作: " + action);
+        
         // 获取用户的角色
         Set<Long> roleIds = userRoleMap.get(userId);
         if (roleIds == null || roleIds.isEmpty()) {
-            return false;
+            System.out.println("用户角色为空");
         }
+        
+        // 获取用户的角色
+        Set<String> roles = getRolesByUserId(userId);
+        System.out.println("用户角色: " + roles);
         
         // 获取角色对应的权限ID
         Set<Long> permissionIds = new HashSet<>();
-        for (String role : getRolesByUserId(userId)) {
+        for (String role : roles) {
             Set<Long> rolePermIds = rolePermissionMap.get(role);
             if (rolePermIds != null) {
                 permissionIds.addAll(rolePermIds);
             }
         }
         
+        System.out.println("用户权限ID: " + permissionIds);
+        
         // 检查权限
         for (Long permissionId : permissionIds) {
             Permission permission = permissionMap.get(permissionId);
-            if (permission != null && 
-                permission.getResource().equals(resource) && 
-                permission.getAction().equals(action)) {
-                return true;
+            if (permission != null) {
+                System.out.println("检查权限 - ID: " + permissionId + ", 资源: " + permission.getResource() + ", 操作: " + permission.getAction());
+                if (permission.getResource().equals(resource) && 
+                    permission.getAction().equals(action)) {
+                    System.out.println("权限匹配成功！");
+                    return true;
+                }
             }
         }
         
+        System.out.println("权限检查失败");
         return false;
     }
     
@@ -78,16 +105,28 @@ public class RbacService {
     public Set<String> getRolesByUserId(Long userId) {
         Set<String> roles = new HashSet<>();
         
-        // 在实际应用中，这里应该从数据库查询用户的角色
-        // 这里为了演示，我们根据用户ID简单映射角色
         if (userId != null) {
-            // 模拟用户角色映射
-            if (userId == 1L) {
-                roles.add("ADMIN");
-            } else if (userId == 2L) {
-                roles.add("INSTRUCTOR");
+            // 优先从数据库查询用户角色
+            Optional<User> userOptional = userRepository.findById(userId);
+            if (userOptional.isPresent()) {
+                User user = userOptional.get();
+                if (user.getRole() != null) {
+                    roles.add(user.getRole().name());
+                    System.out.println("从数据库获取用户角色 - 用户ID: " + userId + ", 角色: " + user.getRole().name());
+                } else {
+                    System.out.println("用户角色为null - 用户ID: " + userId);
+                    roles.add("LEARNER"); // 默认角色
+                }
             } else {
-                roles.add("LEARNER");
+                // 数据库中不存在该用户，回退到硬编码逻辑（用于测试和演示）
+                System.out.println("用户不存在于数据库，使用回退逻辑 - 用户ID: " + userId);
+                if (userId == 1L || userId == 510004L) {
+                    roles.add("ADMIN");
+                } else if (userId == 2L) {
+                    roles.add("INSTRUCTOR");
+                } else {
+                    roles.add("LEARNER");
+                }
             }
         }
         

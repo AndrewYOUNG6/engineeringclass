@@ -111,28 +111,20 @@ export default {
     }
   },
   methods: {
-    submitFeedback() {
+    async submitFeedback() {
       this.isSubmitting = true
       
-      // 真实的API提交
-      fetch('http://localhost:8081/api/feedback', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(this.feedback)
-      })
-      .then(response => response.json())
-      .then(data => {
+      try {
+        const response = await apiClient.post('/feedback', this.feedback);
+        const data = response.data;
         alert('感谢您的反馈！我们会尽快处理并回复您。')
         this.resetForm()
         this.isSubmitting = false
-      })
-      .catch(error => {
+      } catch (error) {
         console.error('Error submitting feedback:', error)
         alert('提交失败，请稍后重试。')
         this.isSubmitting = false
-      })
+      }
     },
     resetForm() {
       this.feedback = {

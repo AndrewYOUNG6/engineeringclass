@@ -222,7 +222,7 @@ export default {
           if (data.success) {
             // 注册成功，跳转到登录页
             alert('注册成功！即将跳转到登录页。')
-            this.$router.push('/login')
+            window.location.href = '/login'
           } else {
             alert(data.message || '注册失败')
           }

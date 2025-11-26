@@ -53,9 +53,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByStatus(UserStatus status);
     
     /**
+     * 根据状态查找用户（分页）
+     */
+    Page<User> findByStatus(UserStatus status, Pageable pageable);
+    
+    /**
      * 根据角色查找用户
      */
     List<User> findByRole(UserRole role);
+    
+    /**
+     * 根据角色查找用户（分页）
+     */
+    Page<User> findByRole(UserRole role, Pageable pageable);
     
     /**
      * 根据角色和状态查找用户
@@ -113,6 +123,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * 根据用户名模糊查询
      */
     List<User> findByUsernameContainingOrNameContainingOrEmailContaining(String username, String name, String email);
+    
+    /**
+     * 根据用户名或邮箱模糊查询（分页）
+     */
+    Page<User> findByUsernameContainingOrEmailContaining(String username, String email, Pageable pageable);
 
     /**
      * 获取最近注册的用户

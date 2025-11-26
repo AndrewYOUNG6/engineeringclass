@@ -4,6 +4,10 @@ import Register from '../views/auth/Register.vue'
 import ForgotPassword from '../views/auth/ForgotPassword.vue'
 import Model from '../views/model.vue'
 import Admin from '../views/admin/Admin.vue'
+import AdminLayout from '../components/AdminLayout.vue'
+import SystemOverview from '../views/admin/SystemOverview.vue'
+import UserManagement from '../views/admin/UserManagement.vue'
+import FeedbackManagement from '../views/admin/FeedbackManagement.vue'
 import AboutIndex from '../views/AboutIndex.vue'
 import AboutPlatform from '../views/about/Platform.vue'
 import Team from '../views/about/Team.vue'
@@ -49,7 +53,38 @@ const routes = [
     {
         path: '/admin',
         name: 'Admin',
-        component: Admin
+        component: AdminLayout,
+        children: [
+            {
+                path: '',
+                redirect: '/admin/overview'
+            },
+            {
+                path: 'overview',
+                name: 'SystemOverview',
+                component: SystemOverview
+            },
+            {
+                path: 'users',
+                name: 'UserManagement',
+                component: UserManagement
+            },
+            {
+                path: 'feedbacks',
+                name: 'FeedbackManagement',
+                component: FeedbackManagement
+            },
+            {
+                path: 'content',
+                name: 'ContentManagement',
+                component: Admin
+            },
+            {
+                path: 'settings',
+                name: 'SystemSettings',
+                component: Admin
+            }
+        ]
     },
     {
         path: '/about',
@@ -106,6 +141,30 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes
+})
+
+// 全局路由守卫
+router.beforeEach((to, from, next) => {
+    // 检查是否需要管理员权限
+    if (to.path.startsWith('/admin')) {
+        const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
+        
+        // 检查用户是否已登录
+        if (!userInfo.id) {
+            alert('请先登录');
+            next('/login');
+            return;
+        }
+        
+        // 检查是否为管理员
+        if (userInfo.role !== 'ADMIN') {
+            alert('需要管理员权限');
+            next('/');
+            return;
+        }
+    }
+    
+    next();
 })
 
 export default router

@@ -3,8 +3,10 @@ package com.example.computerscience.controller;
 import com.example.computerscience.annotation.RequiresPermission;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserRole;
+import com.example.computerscience.entity.UserStatus;
 import com.example.computerscience.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
@@ -177,18 +179,26 @@ public class UserController {
     
     /**
      * 获取所有用户信息（管理员功能）
+     * 支持分页、搜索和筛选
      */
     @GetMapping("/users")
     @RequiresPermission(resource = "/api/auth/users", action = "READ")
-    public Map<String, Object> getAllUsers() {
+    public Map<String, Object> getAllUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String sortDir,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String status) {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            // 获取所有用户数据（不包含密码）
+            // 获取分页用户数据（不包含密码）
+            Page<User> userPage = userService.findUsersWithPaginationAndFilters(page, size, sortBy, sortDir, search, role, status);
+            
             response.put("success", true);
-            response.put("message", "获取用户列表成功");
-            response.put("users", userService.findAllUsers());
-            response.put("total", userService.countUsers());
+            response.put("data", userPage);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取用户列表失败: " + e.getMessage());
@@ -206,15 +216,89 @@ public class UserController {
         Map<String, Object> response = new HashMap<>();
         
         try {
+            Map<String, Long> usersByRole = userService.countUsersByRole();
+            Map<String, Object> stats = new HashMap<>();
+            stats.put("totalUsers", userService.countUsers());
+            stats.put("activeUsers", userService.countActiveUsers());
+            stats.put("studentUsers", usersByRole.getOrDefault("STUDENT", 0L));
+            stats.put("teacherUsers", usersByRole.getOrDefault("TEACHER", 0L));
+            
             response.put("success", true);
-            response.put("message", "获取用户统计成功");
-            response.put("totalUsers", userService.countUsers());
-            response.put("activeUsers", userService.countActiveUsers());
-            response.put("usersByRole", userService.countUsersByRole());
-            response.put("recentUsers", userService.findRecentUsers(5));
+            response.put("data", stats);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取用户统计失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+
+    /**
+     * 更新用户状态（管理员功能）
+     */
+    @PutMapping("/users/{userId}/status")
+    @RequiresPermission(resource = "/api/auth/users/status", action = "UPDATE")
+    public Map<String, Object> updateUserStatus(@PathVariable Long userId, @RequestBody Map<String, String> statusRequest) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            String statusStr = statusRequest.get("status");
+            if (statusStr == null || statusStr.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "状态不能为空");
+                return response;
+            }
+            
+            // 将前端状态值映射到后端枚举值
+            UserStatus status;
+            switch (statusStr.toLowerCase()) {
+                case "active":
+                    status = UserStatus.ACTIVE;
+                    break;
+                case "inactive":
+                    status = UserStatus.INACTIVE;
+                    break;
+                case "banned":
+                case "suspended":
+                    status = UserStatus.SUSPENDED;
+                    break;
+                default:
+                    response.put("success", false);
+                    response.put("message", "无效的状态值");
+                    return response;
+            }
+            
+            userService.updateUserStatus(userId, status);
+            response.put("success", true);
+            response.put("message", "用户状态更新成功");
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "更新用户状态失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+
+    /**
+     * 删除用户（管理员功能）
+     */
+    @DeleteMapping("/users/{userId}")
+    @RequiresPermission(resource = "/api/auth/users", action = "DELETE")
+    public Map<String, Object> deleteUser(@PathVariable Long userId) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            boolean result = userService.deleteUser(userId);
+            if (result) {
+                response.put("success", true);
+                response.put("message", "用户删除成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "删除用户失败: " + e.getMessage());
         }
         
         return response;

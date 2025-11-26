@@ -91,8 +91,13 @@ export default {
     // 检查用户是否有上传权限
     const checkUploadPermission = () => {
       try {
-        // 从localStorage获取用户信息
-        const userStr = localStorage.getItem('user');
+        // 从localStorage获取用户信息 - 优先使用userInfo键（与登录保持一致）
+        let userStr = localStorage.getItem('userInfo');
+        if (!userStr) {
+          // 如果userInfo不存在，尝试使用user键（向后兼容）
+          userStr = localStorage.getItem('user');
+        }
+        
         if (userStr) {
           const user = JSON.parse(userStr);
           currentUser.value = user;

@@ -1,0 +1,340 @@
+<template>
+  <div class="admin-layout">
+    <!-- 顶部导航栏 -->
+    <nav class="admin-top-nav">
+      <div class="nav-container">
+        <div class="nav-logo">
+          <router-link to="/" class="logo-link">
+            <span>研途管理后台</span>
+          </router-link>
+        </div>
+        <div class="nav-actions">
+          <span class="admin-welcome">欢迎，管理员</span>
+          <button class="logout-btn" @click="logout">
+            <i class="fas fa-sign-out-alt"></i>
+            退出登录
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="layout-container">
+      <!-- 左侧导航栏 -->
+      <aside class="admin-side-nav">
+        <div class="side-nav-header">
+          <h3 class="side-nav-title">管理功能</h3>
+        </div>
+        <ul class="side-nav-menu">
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/overview" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/overview' }"
+            >
+              <span class="nav-icon">📊</span>
+              系统概览
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/users" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/users' }"
+            >
+              <span class="nav-icon">👥</span>
+              用户管理
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/feedbacks" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/feedbacks' }"
+            >
+              <span class="nav-icon">💬</span>
+              意见反馈管理
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/content" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/content' }"
+            >
+              <span class="nav-icon">📝</span>
+              内容管理
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/settings" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/settings' }"
+            >
+              <span class="nav-icon">⚙️</span>
+              系统设置
+            </router-link>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- 右侧内容区 -->
+      <main class="admin-main-content">
+        <div class="content-wrapper">
+          <router-view></router-view>
+        </div>
+      </main>
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  name: 'AdminLayout',
+  methods: {
+    logout() {
+      // 清除本地存储的用户信息
+      localStorage.removeItem('user');
+      localStorage.removeItem('userInfo');
+      
+      // 跳转到登录页面
+      window.location.href = '/login';
+    }
+  }
+}
+</script>
+
+<style scoped>
+/* 现代化样式重置 */
+* {
+  box-sizing: border-box;
+}
+
+.admin-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f5f7fa;
+}
+
+/* 顶部导航栏 - 现代化设计 */
+.admin-top-nav {
+  background: #ffffff;
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.nav-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 70px;
+}
+
+.nav-logo .logo-link {
+  color: #2c3e50;
+  text-decoration: none;
+  font-size: 1.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.3s ease;
+}
+
+.nav-logo .logo-link:hover {
+  color: #3498db;
+  transform: translateY(-1px);
+}
+
+.nav-logo .logo-link::before {
+  content: '🎯';
+  font-size: 1.6rem;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.admin-welcome {
+  color: #666;
+  font-size: 14px;
+}
+
+.logout-btn {
+  background: #e74c3c;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logout-btn:hover {
+  background: #c0392b;
+  transform: translateY(-1px);
+}
+
+/* 布局容器 */
+.layout-container {
+  flex: 1;
+  display: flex;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 20px 40px;
+  gap: 30px;
+}
+
+/* 侧边导航栏 - 现代化设计 */
+.admin-side-nav {
+  width: 280px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  padding: 24px 0;
+  height: fit-content;
+  position: sticky;
+  top: 90px;
+  margin: 20px 0;
+  border: 1px solid #e8e8e8;
+  transition: box-shadow 0.3s ease;
+}
+
+.admin-side-nav:hover {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+
+.side-nav-header {
+  padding: 0 24px 20px;
+  border-bottom: 1px solid #f0f0f0;
+  margin-bottom: 20px;
+}
+
+.side-nav-title {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #2c3e50;
+  font-weight: 600;
+  text-align: center;
+}
+
+.side-nav-menu {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.side-nav-item {
+  margin: 4px 0;
+}
+
+.side-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  color: #666;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  border-radius: 8px;
+  margin: 0 12px;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.side-nav-link:hover {
+  background-color: #f8f9fa;
+  color: #3498db;
+  transform: translateX(4px);
+}
+
+.side-nav-link.active {
+  background: linear-gradient(135deg, #3498db, #2980b9);
+  color: white;
+  box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+}
+
+.side-nav-link.active .nav-icon {
+  filter: brightness(1.2);
+}
+
+.nav-icon {
+  font-size: 1.2rem;
+  width: 24px;
+  text-align: center;
+  transition: transform 0.3s ease;
+}
+
+.side-nav-link:hover .nav-icon {
+  transform: scale(1.1);
+}
+
+/* 主内容区域 */
+.admin-main-content {
+  flex: 1;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  min-height: calc(100vh - 110px);
+  overflow: hidden;
+}
+
+.content-wrapper {
+  padding: 32px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .layout-container {
+    flex-direction: column;
+    padding: 20px;
+  }
+  
+  .admin-side-nav {
+    width: 100%;
+    position: relative;
+    top: 0;
+    margin: 0 0 20px 0;
+  }
+  
+  .nav-container {
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 768px) {
+  .nav-container {
+    padding: 0 15px;
+  }
+  
+  .layout-container {
+    padding: 15px;
+  }
+  
+  .content-wrapper {
+    padding: 20px;
+  }
+  
+  .nav-menu {
+    display: none;
+  }
+}
+</style>

@@ -15,10 +15,9 @@ spring:
         # TiDB优化配置
         jdbc:
           batch_size: 20
+          batch_versioned_data: true
         order_inserts: true
         order_updates: true
-        jdbc:
-          batch_versioned_data: true
         # 二级缓存配置
         cache:
           use_second_level_cache: true

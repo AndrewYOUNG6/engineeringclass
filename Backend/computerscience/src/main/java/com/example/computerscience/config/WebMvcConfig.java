@@ -1,6 +1,7 @@
 package com.example.computerscience.config;
 
 import com.example.computerscience.interceptor.PermissionInterceptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -11,10 +12,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
     
+    @Autowired
+    private PermissionInterceptor permissionInterceptor;
+    
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 注册权限拦截器
-        registry.addInterceptor(new PermissionInterceptor())
+        registry.addInterceptor(permissionInterceptor)
                 .addPathPatterns("/api/**")  // 拦截所有/api开头的请求
                 .excludePathPatterns("/api/auth/login")  // 排除登录接口
                 .excludePathPatterns("/api/auth/register")  // 排除注册接口

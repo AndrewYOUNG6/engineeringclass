@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员功能测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        button { margin: 5px; padding: 8px 15px; cursor: pointer; }
+        .result { margin-top: 10px; padding: 10px; background-color: #f5f5f5; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h1>管理员功能测试页面</h1>
+    
+    <div class="test-section">
+        <h2>1. 模拟登录</h2>
+        <button onclick="simulateLogin()">模拟管理员登录</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 用户管理功能</h2>
+        <button onclick="testUserStats()">测试用户统计</button>
+        <button onclick="testUserList()">测试用户列表</button>
+        <div id="userResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 反馈管理功能</h2>
+        <button onclick="testFeedbackStats()">测试反馈统计</button>
+        <button onclick="testFeedbackList()">测试反馈列表</button>
+        <div id="feedbackResult" class="result"></div>
+    </div>
+
+    <script>
+        // 模拟管理员登录信息
+        const adminInfo = {
+            id: 1,
+            username: 'admin',
+            role: 'ADMIN',
+            email: 'admin3@admin.com'
+        };
+
+        function simulateLogin() {
+            localStorage.setItem('user', JSON.stringify({
+                username: 'admin3',
+                role: 'ADMIN',
+                email: 'admin3@admin.com'
+            }));
+            document.getElementById('loginResult').innerHTML = '<span class="success">管理员登录模拟成功！</span>';
+        }
+
+        async function testUserStats() {
+            try {
+                const response = await fetch('http://localhost:8082/api/auth/users/stats');
+                const data = await response.json();
+                document.getElementById('userResult').innerHTML = '<span class="success">用户统计: ' + JSON.stringify(data, null, 2) + '</span>';
+            } catch (error) {
+                document.getElementById('userResult').innerHTML = '<span class="error">用户统计测试失败: ' + error.message + '</span>';
+            }
+        }
+
+        async function testUserList() {
+            try {
+                const response = await fetch('http://localhost:8082/api/auth/users?page=0&size=10');
+                const data = await response.json();
+                document.getElementById('userResult').innerHTML = '<span class="success">用户列表: ' + JSON.stringify(data, null, 2) + '</span>';
+            } catch (error) {
+                document.getElementById('userResult').innerHTML = '<span class="error">用户列表测试失败: ' + error.message + '</span>';
+            }
+        }
+
+        async function testFeedbackStats() {
+            try {
+                const response = await fetch('http://localhost:8082/api/feedback/stats');
+                const data = await response.json();
+                document.getElementById('feedbackResult').innerHTML = '<span class="success">反馈统计: ' + JSON.stringify(data, null, 2) + '</span>';
+            } catch (error) {
+                document.getElementById('feedbackResult').innerHTML = '<span class="error">反馈统计测试失败: ' + error.message + '</span>';
+            }
+        }
+
+        async function testFeedbackList() {
+            try {
+                const response = await fetch('http://localhost:8082/api/feedback?page=0&size=10');
+                const data = await response.json();
+                document.getElementById('feedbackResult').innerHTML = '<span class="success">反馈列表: ' + JSON.stringify(data, null, 2) + '</span>';
+            } catch (error) {
+                document.getElementById('feedbackResult').innerHTML = '<span class="error">反馈列表测试失败: ' + error.message + '</span>';
+            }
+        }
+
+        // 页面加载时自动模拟登录
+        window.onload = function() {
+            simulateLogin();
+        };
+    </script>
+</body>
+</html>

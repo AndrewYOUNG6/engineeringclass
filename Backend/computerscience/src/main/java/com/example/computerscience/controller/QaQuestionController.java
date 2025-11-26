@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Q&A问答控制器
@@ -118,7 +119,7 @@ public class QaQuestionController {
             
             List<Map<String, Object>> questions = questionPage.getContent().stream()
                     .map(this::convertToMap)
-                    .toList();
+                    .collect(Collectors.toList());
             
             response.put("success", true);
             response.put("message", "获取问题列表成功");
@@ -160,7 +161,7 @@ public class QaQuestionController {
             
             List<Map<String, Object>> questions = questionPage.getContent().stream()
                     .map(this::convertToMap)
-                    .toList();
+                    .collect(Collectors.toList());
             
             response.put("success", true);
             response.put("message", "获取用户问题列表成功");
@@ -224,7 +225,7 @@ public class QaQuestionController {
             
             List<Map<String, Object>> questions = questionPage.getContent().stream()
                     .map(this::convertToMap)
-                    .toList();
+                    .collect(Collectors.toList());
             
             response.put("success", true);
             response.put("message", "搜索问题成功");

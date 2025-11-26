@@ -15,11 +15,9 @@ import java.util.Map;
 /**
  * 数据库连接测试控制器
  * 用于测试TiDB Cloud MySQL连接
- * 
- * 临时禁用 - 等待数据库配置完成
  */
-//@RestController
-//@RequestMapping("/api/db")
+@RestController
+@RequestMapping("/api/db")
 public class DatabaseTestController {
 
     @Autowired

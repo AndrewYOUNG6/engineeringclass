@@ -31,4 +31,9 @@ public interface FeedbackRepository extends JpaRepository<Feedback, Long> {
      * 根据联系方式查询
      */
     List<Feedback> findByContact(String contact);
+
+    /**
+     * 根据标题或内容搜索反馈
+     */
+    List<Feedback> findByTitleContainingOrContentContaining(String title, String content);
 }

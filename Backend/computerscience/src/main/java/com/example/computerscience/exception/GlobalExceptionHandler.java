@@ -46,6 +46,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 处理运行时异常
+     */
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException e) {
+        logger.error("运行时错误: {}", e.getMessage(), e);
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", "操作失败: " + e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    /**
      * 处理所有其他异常
      */
     @ExceptionHandler(Exception.class)
