@@ -5,8 +5,10 @@ import com.example.computerscience.entity.QaQuestion;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.QaAnswerRepository;
 import com.example.computerscience.repository.QaQuestionRepository;
+import com.example.computerscience.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,6 +22,9 @@ public class QaAnswerService {
     
     @Autowired
     private QaQuestionRepository qaQuestionRepository;
+    
+    @Autowired
+    private UserRepository userRepository;
     
     /**
      * 创建回答
@@ -35,16 +40,17 @@ public class QaAnswerService {
             throw new RuntimeException("问题不存在");
         }
         
+        // 查找用户
+        Optional<User> userOpt = userRepository.findById(userId);
+        if (!userOpt.isPresent()) {
+            throw new RuntimeException("用户不存在");
+        }
+        
         // 创建回答
         QaAnswer answer = new QaAnswer();
         answer.setContent(content);
         answer.setQuestion(questionOpt.get());
-        
-        // 这里应该从SecurityContext或其他方式获取当前用户
-        // 为了简化，我们假设有一个根据ID获取用户的方法
-        User user = new User(); // 实际应用中应该从数据库获取用户
-        user.setId(userId);
-        answer.setUser(user);
+        answer.setUser(userOpt.get());
         
         answer.setCreatedAt(LocalDateTime.now());
         answer.setUpdatedAt(LocalDateTime.now());
@@ -129,12 +135,21 @@ public class QaAnswerService {
      * 设置最佳答案
      * @param answerId 回答ID
      */
+    @Transactional
     public void acceptAnswer(Long answerId) {
         Optional<QaAnswer> answerOpt = qaAnswerRepository.findById(answerId);
         if (answerOpt.isPresent()) {
             QaAnswer answer = answerOpt.get();
             answer.setIsAccepted(true);
             qaAnswerRepository.save(answer);
+            
+            // 同时标记问题为已解决
+            QaQuestion question = answer.getQuestion();
+            if (question != null) {
+                question.setIsSolved(true);
+                question.setUpdatedAt(LocalDateTime.now());
+                qaQuestionRepository.save(question);
+            }
         }
     }
 }

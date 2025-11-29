@@ -145,7 +145,7 @@ export default {
       if (isValid) {
         try {
           // 调用真实的登录API
-          const response = await apiClient.post('/auth/login', {
+          const response = await apiClient.post('/api/auth/login', {
             email: this.form.email,
             password: this.form.password
           });

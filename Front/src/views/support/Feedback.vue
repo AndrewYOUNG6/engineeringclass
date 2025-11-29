@@ -112,20 +112,54 @@ export default {
   },
   methods: {
     async submitFeedback() {
-      this.isSubmitting = true
-      
-      try {
-        const response = await apiClient.post('/feedback', this.feedback);
-        const data = response.data;
-        alert('感谢您的反馈！我们会尽快处理并回复您。')
-        this.resetForm()
-        this.isSubmitting = false
-      } catch (error) {
-        console.error('Error submitting feedback:', error)
-        alert('提交失败，请稍后重试。')
-        this.isSubmitting = false
-      }
-    },
+  // 验证表单
+  if (!this.feedback.type) {
+    alert('请选择反馈类型')
+    return
+  }
+  if (!this.feedback.title.trim()) {
+    alert('请输入标题')
+    return
+  }
+  if (!this.feedback.content.trim()) {
+    alert('请输入详细描述')
+    return
+  }
+
+  this.isSubmitting = true
+  
+  try {
+    console.log('提交反馈数据:', this.feedback)
+    
+    const response = await fetch('http://localhost:8080/api/feedback', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify(this.feedback)
+    });
+    
+    console.log('响应状态:', response.status)
+    const data = await response.json();
+    console.log('响应数据:', data)
+    
+    // 修复这里的判断逻辑
+    if (response.ok) {
+      // HTTP状态码在200-299范围内表示成功
+      alert('感谢您的反馈！我们会尽快处理并回复您。')
+      this.resetForm()
+    } else {
+      // 服务器返回了错误状态码
+      alert(data.message || '提交失败，请稍后重试。')
+    }
+  } catch (error) {
+    console.error('提交反馈错误:', error)
+    alert('提交失败，请检查网络连接后重试。')
+  } finally {
+    this.isSubmitting = false
+  }
+},
     resetForm() {
       this.feedback = {
         type: '',

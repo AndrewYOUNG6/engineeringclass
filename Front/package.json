@@ -11,6 +11,8 @@
     "lint:fix": "eslint . --ext .js,.vue,.ts --fix"
   },
   "dependencies": {
+    "@wangeditor/editor": "^5.1.23",
+    "@wangeditor/editor-for-vue": "^5.1.12",
     "axios": "^1.12.2",
     "echarts": "^5.4.0",
     "path": "^0.12.7",

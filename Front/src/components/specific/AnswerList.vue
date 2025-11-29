@@ -49,15 +49,6 @@
         </div>
         
         <div class="answer-actions">
-          <button class="action-btn" @click="likeAnswer(answer.id)">
-            <i class="fas fa-thumbs-up"></i>
-            <span>{{ answer.likeCount || 0 }}</span>
-          </button>
-          
-          <button class="action-btn" @click="dislikeAnswer(answer.id)">
-            <i class="fas fa-thumbs-down"></i>
-          </button>
-          
           <button 
             v-if="userInfo && userInfo.id === answer.user?.id" 
             class="action-btn"
@@ -198,17 +189,7 @@ export default {
       // 简化处理，实际项目中可能需要重新请求数据
     }
     
-    // 点赞回答
-    const likeAnswer = (answerId) => {
-      // 这里可以实现点赞功能
-      console.log('点赞回答:', answerId)
-    }
-    
-    // 点踩回答
-    const dislikeAnswer = (answerId) => {
-      // 这里可以实现点踩功能
-      console.log('点踩回答:', answerId)
-    }
+
     
     // 编辑回答
     const editAnswer = (answerId) => {
@@ -288,8 +269,6 @@ export default {
       formatTime,
       loadAnswers,
       changeSort,
-      likeAnswer,
-      dislikeAnswer,
       editAnswer,
       deleteAnswer,
       acceptAnswer

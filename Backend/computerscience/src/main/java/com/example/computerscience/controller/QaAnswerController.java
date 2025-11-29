@@ -6,10 +6,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/qa/answers")
@@ -19,32 +21,122 @@ public class QaAnswerController {
     @Autowired
     private QaAnswerService qaAnswerService;
     
+    public static class CreateAnswerRequest {
+        private Long questionId;
+        private Long userId;
+        private String content;
+        
+        public CreateAnswerRequest() {}
+        
+        public Long getQuestionId() { return questionId; }
+        public void setQuestionId(Long questionId) { this.questionId = questionId; }
+        
+        public Long getUserId() { return userId; }
+        public void setUserId(Long userId) { this.userId = userId; }
+        
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+    }
+    
+    // 内部类，用于返回给前端的DTO
+    public static class AnswerDTO {
+        private Long id;
+        private String content;
+        private Long questionId;
+        private Long userId;
+        private String userName;
+        private String userEmail;
+        private Boolean isAccepted;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+        
+        public AnswerDTO() {}
+        
+        // 构造函数
+        public AnswerDTO(QaAnswer answer) {
+            this.id = answer.getId();
+            this.content = answer.getContent();
+            this.isAccepted = answer.getIsAccepted();
+            this.createdAt = answer.getCreatedAt();
+            this.updatedAt = answer.getUpdatedAt();
+            
+            // 设置问题ID
+            if (answer.getQuestion() != null) {
+                this.questionId = answer.getQuestion().getId();
+            }
+            
+            // 设置用户信息
+            if (answer.getUser() != null) {
+                this.userId = answer.getUser().getId();
+                this.userName = answer.getUser().getName();
+                this.userEmail = answer.getUser().getEmail();
+            }
+        }
+        
+        // Getters and Setters
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        
+        public Long getQuestionId() { return questionId; }
+        public void setQuestionId(Long questionId) { this.questionId = questionId; }
+        
+        public Long getUserId() { return userId; }
+        public void setUserId(Long userId) { this.userId = userId; }
+        
+        public String getUserName() { return userName; }
+        public void setUserName(String userName) { this.userName = userName; }
+        
+        public String getUserEmail() { return userEmail; }
+        public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
+        
+        public Boolean getIsAccepted() { return isAccepted; }
+        public void setIsAccepted(Boolean isAccepted) { this.isAccepted = isAccepted; }
+        
+        public LocalDateTime getCreatedAt() { return createdAt; }
+        public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+        
+        public LocalDateTime getUpdatedAt() { return updatedAt; }
+        public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    }
+    
     /**
      * 创建回答
-     * @param questionId 问题ID
-     * @param userId 用户ID
-     * @param content 回答内容
+     * @param request 包含问题ID、用户ID和回答内容的请求对象
      * @return 创建结果
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> createAnswer(
-            @RequestParam Long questionId,
-            @RequestParam Long userId,
-            @RequestBody Map<String, String> payload) {
+            @RequestBody CreateAnswerRequest request) {
         
         Map<String, Object> response = new HashMap<>();
         try {
-            String content = payload.get("content");
-            if (content == null || content.trim().isEmpty()) {
+            // 验证参数
+            if (request.getQuestionId() == null) {
+                response.put("success", false);
+                response.put("message", "问题ID不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (request.getUserId() == null) {
+                response.put("success", false);
+                response.put("message", "用户ID不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (request.getContent() == null || request.getContent().trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "回答内容不能为空");
                 return ResponseEntity.badRequest().body(response);
             }
             
-            QaAnswer answer = qaAnswerService.createAnswer(questionId, userId, content);
+            QaAnswer answer = qaAnswerService.createAnswer(request.getQuestionId(), request.getUserId(), request.getContent());
+            AnswerDTO answerDTO = new AnswerDTO(answer);
             response.put("success", true);
             response.put("message", "回答创建成功");
-            response.put("data", answer);
+            response.put("data", answerDTO);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
@@ -63,9 +155,12 @@ public class QaAnswerController {
         Map<String, Object> response = new HashMap<>();
         try {
             List<QaAnswer> answers = qaAnswerService.getAnswersByQuestionId(questionId);
+            List<AnswerDTO> answerDTOs = answers.stream()
+                    .map(AnswerDTO::new)
+                    .collect(Collectors.toList());
             response.put("success", true);
             response.put("message", "获取回答列表成功");
-            response.put("data", answers);
+            response.put("data", answerDTOs);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);

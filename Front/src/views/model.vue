@@ -415,9 +415,6 @@
           <!-- 左侧统计信息 -->
           <div class="side-panel">
             <h3 class="side-header">问答统计</h3>
-            <div class="chart-container">
-              <div id="qa-stats-chart" style="width: 100%; height: 100%"></div>
-            </div>
             
             <div class="stats-grid">
               <div class="stat-card">
@@ -536,37 +533,7 @@
             </div>
           </div>
           
-          <!-- 右侧辅助信息 -->
-          <div class="side-panel">
-            <h3 class="side-header">答题达人榜</h3>
-            <ul class="resource-list-side">
-              <li class="resource-item">
-                <span class="resource-index">1</span>
-                <span class="resource-title">计算机大神</span>
-                <span class="resource-count">142</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">2</span>
-                <span class="resource-title">代码诗人</span>
-                <span class="resource-count">128</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">3</span>
-                <span class="resource-title">算法专家</span>
-                <span class="resource-count">96</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">4</span>
-                <span class="resource-title">网络达人</span>
-                <span class="resource-count">87</span>
-              </li>
-              <li class="resource-item">
-                <span class="resource-index">5</span>
-                <span class="resource-title">数据库专家</span>
-                <span class="resource-count">75</span>
-              </li>
-            </ul>
-          </div>
+
         </div>
       </div>
       
@@ -619,14 +586,23 @@
             
             <div class="form-group">
               <label for="question-content">问题详细 <span class="required">*</span></label>
-              <textarea 
-                id="question-content" 
-                v-model="questionForm.content" 
-                placeholder="请详细描述您的问题..."
-                required
-                rows="8"
-                class="form-textarea"
-              ></textarea>
+              <div style="border: 1px solid #ccc; z-index: 100;">
+                <Toolbar
+                  id="question-content-toolbar"
+                  :editor="editorRef"
+                  :defaultConfig="editorConfig.toolbarConfig || {}"
+                  mode="default"
+                  style="border-bottom: 1px solid #ccc;"
+                />
+                <Editor
+                  id="question-content-editor"
+                  :defaultConfig="editorConfig"
+                  mode="default"
+                  style="height: 300px; overflow-y: hidden;"
+                  @onCreated="handleCreated"
+                  @onChange="handleChange"
+                />
+              </div>
             </div>
             
             <div class="form-group">
@@ -706,7 +682,7 @@
           />
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary" @click="openAnswerModal(selectedQuestion.id)">回答问题</button>
+          <button class="btn btn-primary" @click="openAnswerModal()">回答问题</button>
           <button class="btn btn-outline" @click="closeQuestionDetailModal">关闭</button>
         </div>
       </div>
@@ -726,14 +702,23 @@
           <form @submit.prevent="submitAnswer">
             <div class="form-group">
               <label for="answer-content">您的回答 <span class="required">*</span></label>
-              <textarea 
-                id="answer-content" 
-                v-model="answerForm.content" 
-                placeholder="请输入您的回答..."
-                required
-                rows="8"
-                class="form-textarea"
-              ></textarea>
+              <div style="border: 1px solid #ccc; z-index: 100;">
+                <Toolbar
+                  id="answer-content-toolbar"
+                  :editor="answerEditorRef"
+                  :defaultConfig="answerEditorConfig.toolbarConfig || {}"
+                  mode="default"
+                  style="border-bottom: 1px solid #ccc;"
+                />
+                <Editor
+                  id="answer-content-editor"
+                  :defaultConfig="answerEditorConfig"
+                  mode="default"
+                  style="height: 300px; overflow-y: hidden;"
+                  @onCreated="handleAnswerEditorCreated"
+                  @onChange="handleAnswerChange"
+                />
+              </div>
             </div>
             
             <div class="modal-footer">
@@ -756,6 +741,9 @@
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as echarts from 'echarts'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import '@wangeditor/editor/dist/css/style.css'
+import apiClient from '@/api/request'
 import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
@@ -773,7 +761,9 @@ export default {
     StudentManagement,
     FileUpload,
     AppFooter,
-    AnswerList
+    AnswerList,
+    Editor,
+    Toolbar
   },
   setup() {
     const validPages = [
@@ -825,6 +815,50 @@ export default {
     const tagInput = ref('')
     const selectedQuestion = ref({})
     
+    // wangEditor相关状态
+    const editorRef = ref()
+    const answerEditorRef = ref()
+    const toolbarRef = ref()
+    
+    // wangEditor配置
+    const editorConfig = {
+      placeholder: '请输入问题详细内容...',
+      MENU_CONF: {
+        // 配置图片上传
+        uploadImage: {
+          server: '/api/upload/chunk',
+          fieldName: 'file',
+          maxFileSize: 5 * 1024 * 1024, // 最大文件大小 5M
+          headers: {},
+          withCredentials: false,
+          timeout: 10 * 1000, // 超时时间 10s
+          // 自定义上传图片
+          customUpload(file, insertFn) {
+            uploadImage(file, insertFn)
+          }
+        }
+      }
+    }
+    
+    const answerEditorConfig = {
+      placeholder: '请输入您的回答...',
+      MENU_CONF: {
+        // 配置图片上传
+        uploadImage: {
+          server: '/api/upload/chunk',
+          fieldName: 'file',
+          maxFileSize: 5 * 1024 * 1024, // 最大文件大小 5M
+          headers: {},
+          withCredentials: false,
+          timeout: 10 * 1000, // 超时时间 10s
+          // 自定义上传图片
+          customUpload(file, insertFn) {
+            uploadImage(file, insertFn)
+          }
+        }
+      }
+    }
+    
     // 统计数据
     const stats = ref({
       totalQuestions: 0,
@@ -836,12 +870,7 @@ export default {
     // 热门标签数据
     const hotTags = ref([])
     
-    // 图表数据
-    const chartData = ref({
-      dates: [],
-      questionCounts: [],
-      solvedCounts: []
-    })
+
 
     // 检查用户是否为指导者
     const isInstructor = computed(() => {
@@ -849,6 +878,25 @@ export default {
       const role = userRole.value?.toLowerCase()
       return role === 'instructor' || role === 'admin'
     })
+    
+    // wangEditor回调函数
+    const handleCreated = (editor) => {
+      editorRef.value = editor
+    }
+    
+    const handleAnswerEditorCreated = (editor) => {
+      answerEditorRef.value = editor
+    }
+    
+    const handleChange = (editor) => {
+      // 更新问题内容
+      questionForm.value.content = editor.getHtml()
+    }
+    
+    const handleAnswerChange = (editor) => {
+      // 更新回答内容
+      answerForm.value.content = editor.getHtml()
+    }
 
     // 检查用户是否为管理员
     const isAdmin = computed(() => {
@@ -910,7 +958,6 @@ export default {
         await loadQuestions()
         await fetchStatistics()
         await fetchTagStatistics()
-        await fetchChartData()
       }
       
       // 使用nextTick确保DOM完全渲染后再初始化图表
@@ -960,68 +1007,7 @@ export default {
           })
         }
 
-        // 初始化问题统计图表
-        if (qaChartElement) {
-          const qaChart = echarts.init(qaChartElement)
-          qaChart.setOption({
-            tooltip: {
-              trigger: 'axis'
-            },
-            legend: {
-              data: ['提问数', '解决数'],
-              textStyle: {
-                color: '#1a1a1a'
-              }
-            },
-            grid: {
-              left: '3%',
-              right: '4%',
-              bottom: '3%',
-              containLabel: true
-            },
-            xAxis: {
-              type: 'category',
-              boundaryGap: false,
-              data: chartData.value.dates,
-              axisLine: {
-                lineStyle: {
-                  color: '#909399'
-                }
-              },
-              axisLabel: {
-                color: '#666'
-              }
-            },
-            yAxis: {
-              type: 'value',
-              axisLine: {
-                lineStyle: {
-                  color: '#909399'
-                }
-              },
-              axisLabel: {
-                color: '#666'
-              },
-              splitLine: {
-                lineStyle: {
-                  color: '#f0f2f5'
-                }
-              }
-            },
-            series: [
-              {
-                name: '提问数',
-                type: 'line',
-                data: chartData.value.questionCounts
-              },
-              {
-                name: '解决数',
-                type: 'line',
-                data: chartData.value.solvedCounts
-              }
-            ]
-          })
-        }
+
       })
     })
 
@@ -1110,10 +1096,15 @@ export default {
     }
     
     // 打开回答问题弹窗
-    const openAnswerModal = (questionId) => {
-      selectedQuestion.value.id = questionId
+    const openAnswerModal = () => {
+      // 确保selectedQuestion已经有完整数据
+      if (!selectedQuestion.value || !selectedQuestion.value.id) {
+        alert('问题信息不完整，请重新选择问题')
+        return
+      }
+      
       answerForm.value.content = ''
-      closeQuestionDetailModal()
+      showQuestionDetailModal.value = false
       showAnswerModal.value = true
     }
     
@@ -1125,28 +1116,51 @@ export default {
     
     // 提交回答
     const submitAnswer = async () => {
+      // 检查用户是否已登录
       if (!userInfo.value || !userInfo.value.id) {
         alert('请先登录')
         return
       }
       
+      // 检查回答内容
       if (!answerForm.value.content.trim()) {
         alert('请输入回答内容')
+        return
+      }
+      
+      // 检查问题信息是否完整
+      if (!selectedQuestion.value || !selectedQuestion.value.id) {
+        alert('问题信息不完整，请重新选择问题')
+        return
+      }
+      
+      // 确保questionId和userId是有效数字
+      const questionId = selectedQuestion.value.id;
+      const userId = userInfo.value.id;
+      
+      if (!questionId || isNaN(questionId)) {
+        alert('问题ID无效，请重新选择问题')
+        return
+      }
+      
+      if (!userId || isNaN(userId)) {
+        alert('用户ID无效，请重新登录')
         return
       }
       
       submittingAnswer.value = true
       
       try {
-        const response = await fetch('/api/qa/answers', {
+        // 将所有参数都放在请求体中发送
+        const response = await fetch(`/api/qa/answers`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            content: answerForm.value.content.trim(),
-            questionId: selectedQuestion.value.id,
-            userId: userInfo.value.id
+            questionId: questionId,
+            userId: userId,
+            content: answerForm.value.content.trim()
           })
         })
         
@@ -1339,14 +1353,19 @@ export default {
     // 获取统计数据
     const fetchStatistics = async () => {
       try {
+        console.log('正在获取统计数据...')
         const response = await fetch('/api/qa/statistics')
         const data = await response.json()
         
+        console.log('获取到的统计数据:', data)
+        
         if (data.success) {
           stats.value.totalQuestions = data.data.totalQuestions || 0
-          stats.value.solvedRate = data.data.solvedRate || 0
+          stats.value.solvedRate = data.data.solveRate || 0  // 注意这里字段名是solveRate而不是solvedRate
           stats.value.todayNew = data.data.todayNew || 0
           stats.value.unsolved = data.data.unsolved || 0
+          
+          console.log('更新后的stats对象:', stats.value)
         }
       } catch (error) {
         console.error('获取统计数据失败:', error)
@@ -1376,45 +1395,7 @@ export default {
       }
     }
     
-    // 获取图表数据（近7天数据）
-    const fetchChartData = async () => {
-      try {
-        // 这里可以调用后端API获取真实数据
-        // 暂时使用模拟数据，后续可以替换为真实API调用
-        const dates = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-        const questionCounts = [12, 15, 8, 20, 18, 25, 30]
-        const solvedCounts = [5, 12, 9, 15, 14, 20, 26]
-        
-        chartData.value.dates = dates
-        chartData.value.questionCounts = questionCounts
-        chartData.value.solvedCounts = solvedCounts
-        
-        // 更新图表
-        nextTick(() => {
-          const qaChartElement = document.getElementById('qa-stats-chart')
-          if (qaChartElement) {
-            const qaChart = echarts.getInstanceByDom(qaChartElement) || echarts.init(qaChartElement)
-            qaChart.setOption({
-              xAxis: {
-                data: chartData.value.dates
-              },
-              series: [
-                {
-                  name: '提问数',
-                  data: chartData.value.questionCounts
-                },
-                {
-                  name: '解决数',
-                  data: chartData.value.solvedCounts
-                }
-              ]
-            })
-          }
-        })
-      } catch (error) {
-        console.error('获取图表数据失败:', error)
-      }
-    }
+
     
     // 监听qaFilter变化，重新加载问题
     watch(qaFilter, () => {
@@ -1424,10 +1405,28 @@ export default {
     })
     
         // 处理回答被采纳事件
-    const handleAnswerAccepted = (answerId) => {
+    const handleAnswerAccepted = async (answerId) => {
       console.log('回答被采纳:', answerId)
       // 重新加载问题列表以更新回答数和状态
-      loadQuestions()
+      await loadQuestions()
+      
+      // 更新统计数据（解决率、待解决数量等）
+      await fetchStatistics()
+      
+      // 特别处理当前选中问题的状态更新
+      if (selectedQuestion.value && selectedQuestion.value.id) {
+        try {
+          // 立即获取最新的问题详情，确保状态已更新
+          const response = await fetch(`/api/qa/questions/${selectedQuestion.value.id}`)
+          const data = await response.json()
+          
+          if (data.success) {
+            selectedQuestion.value = data.data
+          }
+        } catch (error) {
+          console.error('更新问题详情失败:', error)
+        }
+      }
     }
     
     // 处理回答被删除事件
@@ -1444,12 +1443,47 @@ export default {
       loadQuestions()
     }
 
-    // 监听currentPage变化，切换到qa页面时加载问题
+    // 监听currentPage变化，切换到qa页面时加载问题和统计数据
     watch(currentPage, (newPage) => {
       if (newPage === 'qa') {
         loadQuestions()
+        fetchStatistics()
       }
     })
+
+    // 上传图片函数
+    const uploadImage = async (file, insertFn) => {
+      // 创建FormData对象
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('fileName', file.name)
+      formData.append('fileIdentifier', Date.now() + '-' + Math.random().toString(36).substr(2, 9))
+      formData.append('chunkNumber', 1)
+      formData.append('totalChunks', 1)
+      
+      try {
+        // 发送上传请求
+        const response = await apiClient.post('/api/upload/chunk', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+        
+        // 检查响应结果
+        if (response.data.success) {
+          // 插入图片到编辑器
+          // 注意：这里需要根据后端返回的数据结构调整
+          const imageUrl = `/api/files/${response.data.filePath || response.data.fileIdentifier}`
+          insertFn(imageUrl)
+        } else {
+          console.error('图片上传失败:', response.data.message)
+          alert('图片上传失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('图片上传异常:', error)
+        alert('图片上传异常: ' + error.message)
+      }
+    }
 
     // 退出登录
     const logout = () => {
@@ -1483,6 +1517,15 @@ export default {
       showAskModal,
       showQuestionDetailModal,
       showAnswerModal,
+      editorRef,
+      answerEditorRef,
+      toolbarRef,
+      editorConfig,
+      answerEditorConfig,
+      handleCreated,
+      handleAnswerEditorCreated,
+      handleChange,
+      handleAnswerChange,
       submittingQuestion,
       submittingAnswer,
       qaLoading,
@@ -1493,7 +1536,7 @@ export default {
       selectedQuestion,
       stats,
       hotTags,
-      chartData,
+
       switchPage,
       selectSubject,
       setFilter,
@@ -1516,7 +1559,8 @@ export default {
       formatDate,
       fetchStatistics,
       fetchTagStatistics,
-      fetchChartData,
+      uploadImage,
+
       handleAnswerAccepted,
       handleAnswerDeleted,
       handleAnswerUpdated
@@ -2138,10 +2182,7 @@ body {
   color: var(--text-dark);
 }
 
-.chart-container {
-  height: 20rem;
-  margin-bottom: 2rem;
-}
+
 
 .stats-grid {
   display: grid;
