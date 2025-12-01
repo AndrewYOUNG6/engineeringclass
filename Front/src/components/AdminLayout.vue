@@ -57,6 +57,16 @@
           </li>
           <li class="side-nav-item">
             <router-link 
+              to="/admin/resources" 
+              class="side-nav-link"
+              :class="{ active: $route.path === '/admin/resources' }"
+            >
+              <span class="nav-icon">📚</span>
+              学习资源管理
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
               to="/admin/content" 
               class="side-nav-link"
               :class="{ active: $route.path === '/admin/content' }"

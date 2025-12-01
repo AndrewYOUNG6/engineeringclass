@@ -7,6 +7,7 @@ public class FileUploadResponse {
     private String message;
     private String fileIdentifier;
     private String filePath;
+    private String fileUrl; // 文件访问URL
     private UploadProgress progress;
 
     public static class UploadProgress {
@@ -77,5 +78,13 @@ public class FileUploadResponse {
 
     public void setProgress(UploadProgress progress) {
         this.progress = progress;
+    }
+
+    public String getFileUrl() {
+        return fileUrl;
+    }
+
+    public void setFileUrl(String fileUrl) {
+        this.fileUrl = fileUrl;
     }
 }

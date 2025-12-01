@@ -1,10 +1,17 @@
 package com.example.computerscience.controller;
 
-import com.example.computerscience.annotation.RequiresPermission;
 import com.example.computerscience.entity.Resource;
+import com.example.computerscience.model.FileUploadRequest;
+import com.example.computerscience.model.FileUploadResponse;
 import com.example.computerscience.service.ResourceService;
+import com.example.computerscience.service.UploadService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,14 +23,18 @@ import java.util.Map;
 @RequestMapping("/api/resources")
 public class ResourceController {
     
-    private final ResourceService resourceService = new ResourceService();
+    @Autowired
+    private ResourceService resourceService;
+    
+    @Autowired
+    private UploadService uploadService;
 
     /**
      * 获取所有学习资源
+     * 所有用户都可以访问
      * @return 包含学习资源列表的响应
      */
     @GetMapping
-    @RequiresPermission(resource = "/api/resources", action = "READ")
     public Map<String, Object> getAllResources() {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -40,11 +51,11 @@ public class ResourceController {
 
     /**
      * 根据学科领域获取学习资源
+     * 所有用户都可以访问
      * @param subject 学科领域
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/subject/{subject}")
-    @RequiresPermission(resource = "/api/resources/subject", action = "READ")
     public Map<String, Object> getResourcesBySubject(@PathVariable String subject) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -61,11 +72,11 @@ public class ResourceController {
 
     /**
      * 根据资源类型获取学习资源
+     * 所有用户都可以访问
      * @param type 资源类型
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/type/{type}")
-    @RequiresPermission(resource = "/api/resources/type", action = "READ")
     public Map<String, Object> getResourcesByType(@PathVariable String type) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -82,12 +93,12 @@ public class ResourceController {
 
     /**
      * 根据学科领域和资源类型获取学习资源
+     * 所有用户都可以访问
      * @param subject 学科领域
      * @param type 资源类型
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/subject/{subject}/type/{type}")
-    @RequiresPermission(resource = "/api/resources/subject/type", action = "READ")
     public Map<String, Object> getResourcesBySubjectAndType(
             @PathVariable String subject, 
             @PathVariable String type) {
@@ -106,11 +117,11 @@ public class ResourceController {
 
     /**
      * 搜索学习资源
+     * 所有用户都可以访问
      * @param keyword 搜索关键词
      * @return 包含匹配学习资源列表的响应
      */
     @GetMapping("/search")
-    @RequiresPermission(resource = "/api/resources/search", action = "READ")
     public Map<String, Object> searchResources(@RequestParam String keyword) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -127,11 +138,11 @@ public class ResourceController {
 
     /**
      * 根据ID获取学习资源
+     * 所有用户都可以访问
      * @param id 资源ID
      * @return 包含学习资源的响应
      */
     @GetMapping("/{id}")
-    @RequiresPermission(resource = "/api/resources/id", action = "READ")
     public Map<String, Object> getResourceById(@PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -147,6 +158,472 @@ public class ResourceController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 创建学习资源（不包含文件上传）
+     * @param resource 资源对象
+     * @param userIdStr 用户ID（从请求头获取）
+     * @return 包含创建结果的响应
+     */
+    @PostMapping
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> createResource(
+            @RequestBody Resource resource,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略格式错误
+                }
+            }
+            
+            Resource createdResource = resourceService.createResource(resource, userId);
+            response.put("success", true);
+            response.put("message", "创建学习资源成功");
+            response.put("data", createdResource);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "创建学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 更新学习资源
+     * 权限：教师只能更新自己发布的资源，管理员可以更新所有资源
+     * @param id 资源ID
+     * @param resource 更新的资源对象
+     * @param userIdStr 用户ID（从请求头获取，用于权限检查）
+     * @param userRole 用户角色（从请求头获取，用于权限检查）
+     * @return 包含更新结果的响应
+     */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> updateResource(
+            @PathVariable Long id, 
+            @RequestBody Resource resource,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "缺少用户ID");
+                return response;
+            }
+            
+            // 检查权限（需要先获取资源以检查创建者）
+            Resource existingResource = resourceService.getResourceByIdForUpdate(id);
+            if (existingResource == null) {
+                response.put("success", false);
+                response.put("message", "未找到指定的学习资源");
+                return response;
+            }
+            
+            if (!resourceService.canManageResource(existingResource, userId, userRole)) {
+                response.put("success", false);
+                response.put("message", "您没有权限修改此资源");
+                return response;
+            }
+            
+            Resource updatedResource = resourceService.updateResource(id, resource);
+            if (updatedResource != null) {
+                response.put("success", true);
+                response.put("message", "更新学习资源成功");
+                response.put("data", updatedResource);
+            } else {
+                response.put("success", false);
+                response.put("message", "更新失败");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "更新学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 删除学习资源
+     * 权限：教师只能删除自己发布的资源，管理员可以删除所有资源
+     * @param id 资源ID
+     * @param userIdStr 用户ID（从请求头获取，用于权限检查）
+     * @param userRole 用户角色（从请求头获取，用于权限检查）
+     * @return 包含删除结果的响应
+     */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> deleteResource(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "缺少用户ID");
+                return response;
+            }
+            
+            // 检查权限（需要先获取资源以检查创建者）
+            Resource existingResource = resourceService.getResourceByIdForUpdate(id);
+            if (existingResource == null) {
+                response.put("success", false);
+                response.put("message", "未找到指定的学习资源");
+                return response;
+            }
+            
+            if (!resourceService.canManageResource(existingResource, userId, userRole)) {
+                response.put("success", false);
+                response.put("message", "您没有权限删除此资源");
+                return response;
+            }
+            
+            boolean deleted = resourceService.deleteResource(id);
+            if (deleted) {
+                response.put("success", true);
+                response.put("message", "删除学习资源成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "删除失败");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "删除学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 上传文件并创建学习资源
+     * 该接口将文件上传和资源创建合并为一个操作
+     * @param file 上传的文件
+     * @param title 资源标题
+     * @param description 资源描述
+     * @param subject 学科领域
+     * @param type 资源类型（video/document/exercise等）
+     * @param difficulty 难度等级
+     * @param duration 时长（分钟，可选）
+     * @param tags 标签（逗号分隔，可选）
+     * @return 包含创建结果的响应
+     */
+    @PostMapping("/upload")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> uploadResourceFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("title") String title,
+            @RequestParam(value = "description", required = false) String description,
+            @RequestParam("subject") String subject,
+            @RequestParam("type") String type,
+            @RequestParam("difficulty") String difficulty,
+            @RequestParam(value = "duration", required = false) Long duration,
+            @RequestParam(value = "tags", required = false) String tags,
+            @RequestParam(value = "chapter", required = false) String chapter,
+            @RequestParam(value = "status", required = false, defaultValue = "PUBLISHED") String status,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 1. 上传文件（使用分片上传逻辑，但这里简化处理，直接上传整个文件）
+            // 注意：对于大文件，应该使用分片上传，这里先实现简单版本
+            String fileName = file.getOriginalFilename();
+            if (fileName == null || fileName.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "文件名不能为空");
+                return response;
+            }
+
+            // 生成文件标识符
+            String fileIdentifier = fileName + "_" + System.currentTimeMillis();
+            
+            // 创建文件上传请求（简化版：将整个文件作为一个分片上传）
+            FileUploadRequest uploadRequest = new FileUploadRequest();
+            uploadRequest.setFile(file);
+            uploadRequest.setFileName(fileName);
+            uploadRequest.setFileIdentifier(fileIdentifier);
+            uploadRequest.setChunkNumber(1);
+            uploadRequest.setTotalChunks(1);
+            uploadRequest.setFileSize(file.getSize());
+
+            // 上传文件
+            FileUploadResponse uploadResponse = uploadService.uploadChunk(uploadRequest);
+            
+            if (!uploadResponse.isSuccess() || uploadResponse.getFileUrl() == null) {
+                response.put("success", false);
+                response.put("message", "文件上传失败: " + uploadResponse.getMessage());
+                return response;
+            }
+
+            // 2. 创建资源记录
+            Resource resource = new Resource();
+            resource.setTitle(title);
+            resource.setDescription(description != null ? description : "");
+            resource.setSubject(subject);
+            resource.setChapter(chapter); // 设置章节
+            resource.setType(type);
+            resource.setResourceMode("FILE"); // 文件资源
+            resource.setStatus(status); // 设置发布状态
+            resource.setDifficulty(difficulty);
+            resource.setUrl(uploadResponse.getFileUrl()); // 保存文件访问URL
+            resource.setFileName(fileName); // 保存原始文件名
+            resource.setFileSize(file.getSize()); // 保存文件大小
+            resource.setDuration(duration != null ? duration : 0L);
+            resource.setDownloadCount(0);
+            resource.setViewCount(0);
+            
+            // 处理标签
+            if (tags != null && !tags.trim().isEmpty()) {
+                List<String> tagList = Arrays.asList(tags.split(","));
+                resource.setTags(tagList);
+            } else {
+                resource.setTags(new ArrayList<>());
+            }
+
+            // 获取用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略格式错误，继续执行
+                }
+            }
+
+            // 保存资源（关联用户）
+            Resource createdResource = resourceService.createResource(resource, userId);
+
+            response.put("success", true);
+            response.put("message", "文件上传并创建资源成功");
+            response.put("data", createdResource);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "上传资源失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+    
+    /**
+     * 创建纯文本资源
+     * @param resource 资源对象（包含content字段）
+     * @param userIdStr 用户ID（从请求头获取）
+     * @return 包含创建结果的响应
+     */
+    @PostMapping("/text")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> createTextResource(
+            @RequestBody Resource resource,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略格式错误
+                }
+            }
+            
+            Resource createdResource = resourceService.createTextResource(resource, userId);
+            response.put("success", true);
+            response.put("message", "创建纯文本资源成功");
+            response.put("data", createdResource);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "创建纯文本资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+    
+    /**
+     * 根据学科和章节获取学习资源
+     * 所有用户都可以访问（仅已发布的）
+     * @param subject 学科领域
+     * @param chapter 章节名称
+     * @return 包含学习资源列表的响应
+     */
+    @GetMapping("/subject/{subject}/chapter/{chapter}")
+    public Map<String, Object> getResourcesByChapter(
+            @PathVariable String subject,
+            @PathVariable String chapter) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<Resource> resources = resourceService.getResourcesBySubjectAndChapter(subject, chapter);
+            response.put("success", true);
+            response.put("message", "获取学习资源成功");
+            response.put("data", resources);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+    
+    /**
+     * 获取我的资源（教师查看自己发布的资源，包括草稿）
+     * @param userIdStr 用户ID（从请求头获取）
+     * @return 包含学习资源列表的响应
+     */
+    @GetMapping("/my-resources")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> getMyResources(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "缺少用户ID");
+                return response;
+            }
+            
+            List<Resource> resources = resourceService.getMyResources(userId);
+            response.put("success", true);
+            response.put("message", "获取我的资源成功");
+            response.put("data", resources);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取我的资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+    
+    /**
+     * 更新资源状态（发布/草稿）
+     * 权限：教师只能更新自己发布的资源状态，管理员可以更新所有资源状态
+     * @param id 资源ID
+     * @param status 新状态（PUBLISHED/DRAFT）
+     * @param userIdStr 用户ID（从请求头获取，用于权限检查）
+     * @param userRole 用户角色（从请求头获取，用于权限检查）
+     * @return 包含更新结果的响应
+     */
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    public Map<String, Object> updateResourceStatus(
+            @PathVariable Long id,
+            @RequestParam String status,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "缺少用户ID");
+                return response;
+            }
+            
+            // 验证状态值
+            if (!"PUBLISHED".equals(status) && !"DRAFT".equals(status)) {
+                response.put("success", false);
+                response.put("message", "无效的状态值，必须是PUBLISHED或DRAFT");
+                return response;
+            }
+            
+            // 检查权限（需要先获取资源以检查创建者）
+            Resource existingResource = resourceService.getResourceByIdForUpdate(id);
+            if (existingResource == null) {
+                response.put("success", false);
+                response.put("message", "未找到指定的学习资源");
+                return response;
+            }
+            
+            if (!resourceService.canManageResource(existingResource, userId, userRole)) {
+                response.put("success", false);
+                response.put("message", "您没有权限修改此资源");
+                return response;
+            }
+            
+            boolean updated = resourceService.updateResourceStatus(id, status);
+            if (updated) {
+                response.put("success", true);
+                response.put("message", "更新资源状态成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "更新失败");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "更新资源状态失败: " + e.getMessage());
+        }
+        return response;
+    }
+    
+    /**
+     * 获取指定学科的所有章节列表
+     * 所有用户都可以访问
+     * @param subject 学科领域
+     * @return 包含章节列表的响应
+     */
+    @GetMapping("/chapters/{subject}")
+    public Map<String, Object> getChaptersBySubject(@PathVariable String subject) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 定义章节映射（可以后续改为从数据库读取）
+            Map<String, List<String>> subjectChapters = new HashMap<>();
+            subjectChapters.put("数据结构", Arrays.asList("线性表", "栈和队列", "树与二叉树", "图", "查找", "排序"));
+            subjectChapters.put("操作系统", Arrays.asList("进程管理", "内存管理", "文件系统", "设备管理", "死锁"));
+            subjectChapters.put("计算机网络", Arrays.asList("物理层", "数据链路层", "网络层", "传输层", "应用层"));
+            subjectChapters.put("计算机组成原理", Arrays.asList("数据表示", "运算器", "存储器", "指令系统", "CPU"));
+            subjectChapters.put("算法设计与分析", Arrays.asList("排序算法", "查找算法", "图算法", "动态规划", "贪心算法"));
+            subjectChapters.put("算法", Arrays.asList("排序算法", "查找算法", "图算法", "动态规划", "贪心算法"));
+            
+            List<String> chapters = subjectChapters.get(subject);
+            if (chapters == null) {
+                chapters = new ArrayList<>();
+            }
+            
+            response.put("success", true);
+            response.put("message", "获取章节列表成功");
+            response.put("data", chapters);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取章节列表失败: " + e.getMessage());
         }
         return response;
     }

@@ -24,7 +24,6 @@
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
-          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'upload' }" @click="switchPage('upload')">文件上传</a></li>
           <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
         </ul>
         
@@ -57,17 +56,6 @@
 
       <!-- 主内容区域 - 使用互斥条件渲染 -->
       <main class="main-content">
-        <!-- 文件上传页面 -->
-        <div v-show="currentPage === 'upload'" class="page-content">
-          <div class="section-header">
-            <h2>大文件上传</h2>
-            <button class="btn btn-outline" @click="switchPage('home')">
-              ← 返回模型管理
-            </button>
-          </div>
-          <FileUpload />
-        </div>
-
         <!-- 首页 -->
         <div v-show="currentPage === 'home'" class="page-container">
           <div class="page-title">
@@ -155,72 +143,287 @@
             <div class="sidebar-header">知识体系</div>
             <div class="tree-nav">
               <!-- 数据结构 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'data-structure' }" @click="selectSubject('data-structure')">
+              <div class="tree-node" :class="{ active: selectedSubject === 'data-structure' }" @click="toggleSubject('data-structure')">
                 <i class="fas fa-book"></i>
                 <span class="tree-node-label">数据结构</span>
-                <span class="tree-node-count">128</span>
+                <span class="tree-node-count">{{ getSubjectCount('数据结构') }}</span>
+                <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('data-structure') }"></i>
               </div>
-              <div class="tree-subnodes" v-if="selectedSubject === 'data-structure'">
-                <div class="tree-node">
+              <div class="tree-subnodes" v-if="expandedSubjects.includes('data-structure')">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '线性表' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '线性表')"
+                >
                   <i class="fas fa-bookmark"></i>
                   <span class="tree-node-label">线性表</span>
-                  <span class="tree-node-count">36</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '线性表') }}</span>
                 </div>
-                <div class="tree-node">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '栈和队列' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '栈和队列')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">栈和队列</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '栈和队列') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '树与二叉树' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '树与二叉树')"
+                >
                   <i class="fas fa-bookmark"></i>
                   <span class="tree-node-label">树与二叉树</span>
-                  <span class="tree-node-count">42</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '树与二叉树') }}</span>
                 </div>
-                <div class="tree-node">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '图' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '图')"
+                >
                   <i class="fas fa-bookmark"></i>
                   <span class="tree-node-label">图</span>
-                  <span class="tree-node-count">25</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '图') }}</span>
                 </div>
-                <div class="tree-node">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '查找' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '查找')"
+                >
                   <i class="fas fa-bookmark"></i>
                   <span class="tree-node-label">查找</span>
-                  <span class="tree-node-count">15</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '查找') }}</span>
                 </div>
-                <div class="tree-node">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '排序' && selectedSubject === 'data-structure' }" 
+                  @click.stop="selectChapter('数据结构', '排序')"
+                >
                   <i class="fas fa-bookmark"></i>
                   <span class="tree-node-label">排序</span>
-                  <span class="tree-node-count">10</span>
+                  <span class="tree-node-count">{{ getChapterCount('数据结构', '排序') }}</span>
                 </div>
               </div>
               
               <!-- 操作系统 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'os' }" @click="selectSubject('os')">
+              <div class="tree-node" :class="{ active: selectedSubject === 'os' }" @click="toggleSubject('os')">
                 <i class="fas fa-desktop"></i>
                 <span class="tree-node-label">操作系统</span>
-                <span class="tree-node-count">98</span>
+                <span class="tree-node-count">{{ getSubjectCount('操作系统') }}</span>
+                <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('os') }"></i>
+              </div>
+              <div class="tree-subnodes" v-if="expandedSubjects.includes('os')">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '进程管理' && selectedSubject === 'os' }" 
+                  @click.stop="selectChapter('操作系统', '进程管理')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">进程管理</span>
+                  <span class="tree-node-count">{{ getChapterCount('操作系统', '进程管理') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '内存管理' && selectedSubject === 'os' }" 
+                  @click.stop="selectChapter('操作系统', '内存管理')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">内存管理</span>
+                  <span class="tree-node-count">{{ getChapterCount('操作系统', '内存管理') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '文件系统' && selectedSubject === 'os' }" 
+                  @click.stop="selectChapter('操作系统', '文件系统')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">文件系统</span>
+                  <span class="tree-node-count">{{ getChapterCount('操作系统', '文件系统') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '设备管理' && selectedSubject === 'os' }" 
+                  @click.stop="selectChapter('操作系统', '设备管理')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">设备管理</span>
+                  <span class="tree-node-count">{{ getChapterCount('操作系统', '设备管理') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '死锁' && selectedSubject === 'os' }" 
+                  @click.stop="selectChapter('操作系统', '死锁')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">死锁</span>
+                  <span class="tree-node-count">{{ getChapterCount('操作系统', '死锁') }}</span>
+                </div>
               </div>
               
               <!-- 计算机网络 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'network' }" @click="selectSubject('network')">
+              <div class="tree-node" :class="{ active: selectedSubject === 'network' }" @click="toggleSubject('network')">
                 <i class="fas fa-network-wired"></i>
                 <span class="tree-node-label">计算机网络</span>
-                <span class="tree-node-count">85</span>
+                <span class="tree-node-count">{{ getSubjectCount('计算机网络') }}</span>
+                <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('network') }"></i>
+              </div>
+              <div class="tree-subnodes" v-if="expandedSubjects.includes('network')">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '物理层' && selectedSubject === 'network' }" 
+                  @click.stop="selectChapter('计算机网络', '物理层')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">物理层</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机网络', '物理层') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '数据链路层' && selectedSubject === 'network' }" 
+                  @click.stop="selectChapter('计算机网络', '数据链路层')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">数据链路层</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机网络', '数据链路层') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '网络层' && selectedSubject === 'network' }" 
+                  @click.stop="selectChapter('计算机网络', '网络层')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">网络层</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机网络', '网络层') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '传输层' && selectedSubject === 'network' }" 
+                  @click.stop="selectChapter('计算机网络', '传输层')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">传输层</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机网络', '传输层') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '应用层' && selectedSubject === 'network' }" 
+                  @click.stop="selectChapter('计算机网络', '应用层')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">应用层</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机网络', '应用层') }}</span>
+                </div>
               </div>
               
               <!-- 计算机组成原理 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'architecture' }" @click="selectSubject('architecture')">
+              <div class="tree-node" :class="{ active: selectedSubject === 'architecture' }" @click="toggleSubject('architecture')">
                 <i class="fas fa-microchip"></i>
                 <span class="tree-node-label">计算机组成原理</span>
-                <span class="tree-node-count">76</span>
+                <span class="tree-node-count">{{ getSubjectCount('计算机组成原理') }}</span>
+                <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('architecture') }"></i>
+              </div>
+              <div class="tree-subnodes" v-if="expandedSubjects.includes('architecture')">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '数据表示' && selectedSubject === 'architecture' }" 
+                  @click.stop="selectChapter('计算机组成原理', '数据表示')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">数据表示</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机组成原理', '数据表示') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '运算器' && selectedSubject === 'architecture' }" 
+                  @click.stop="selectChapter('计算机组成原理', '运算器')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">运算器</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机组成原理', '运算器') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '存储器' && selectedSubject === 'architecture' }" 
+                  @click.stop="selectChapter('计算机组成原理', '存储器')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">存储器</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机组成原理', '存储器') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '指令系统' && selectedSubject === 'architecture' }" 
+                  @click.stop="selectChapter('计算机组成原理', '指令系统')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">指令系统</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机组成原理', '指令系统') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === 'CPU' && selectedSubject === 'architecture' }" 
+                  @click.stop="selectChapter('计算机组成原理', 'CPU')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">CPU</span>
+                  <span class="tree-node-count">{{ getChapterCount('计算机组成原理', 'CPU') }}</span>
+                </div>
               </div>
               
               <!-- 算法设计与分析 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'algorithm' }" @click="selectSubject('algorithm')">
+              <div class="tree-node" :class="{ active: selectedSubject === 'algorithm' }" @click="toggleSubject('algorithm')">
                 <i class="fas fa-code"></i>
                 <span class="tree-node-label">算法设计与分析</span>
-                <span class="tree-node-count">105</span>
+                <span class="tree-node-count">{{ getSubjectCount('算法') }}</span>
+                <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('algorithm') }"></i>
               </div>
-              
-              <!-- C/C++程序设计 -->
-              <div class="tree-node" :class="{ active: selectedSubject === 'programming' }" @click="selectSubject('programming')">
-                <i class="fas fa-terminal"></i>
-                <span class="tree-node-label">C/C++程序设计</span>
-                <span class="tree-node-count">67</span>
+              <div class="tree-subnodes" v-if="expandedSubjects.includes('algorithm')">
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '排序算法' && selectedSubject === 'algorithm' }" 
+                  @click.stop="selectChapter('算法设计与分析', '排序算法')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">排序算法</span>
+                  <span class="tree-node-count">{{ getChapterCount('算法设计与分析', '排序算法') }}</span>
+              </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '查找算法' && selectedSubject === 'algorithm' }" 
+                  @click.stop="selectChapter('算法设计与分析', '查找算法')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">查找算法</span>
+                  <span class="tree-node-count">{{ getChapterCount('算法设计与分析', '查找算法') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '图算法' && selectedSubject === 'algorithm' }" 
+                  @click.stop="selectChapter('算法设计与分析', '图算法')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">图算法</span>
+                  <span class="tree-node-count">{{ getChapterCount('算法设计与分析', '图算法') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '动态规划' && selectedSubject === 'algorithm' }" 
+                  @click.stop="selectChapter('算法设计与分析', '动态规划')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">动态规划</span>
+                  <span class="tree-node-count">{{ getChapterCount('算法设计与分析', '动态规划') }}</span>
+                </div>
+                <div 
+                  class="tree-node chapter-node" 
+                  :class="{ active: selectedChapter === '贪心算法' && selectedSubject === 'algorithm' }" 
+                  @click.stop="selectChapter('算法设计与分析', '贪心算法')"
+                >
+                  <i class="fas fa-bookmark"></i>
+                  <span class="tree-node-label">贪心算法</span>
+                  <span class="tree-node-count">{{ getChapterCount('算法设计与分析', '贪心算法') }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -233,6 +436,9 @@
                   <div class="filter-btn" :class="{ active: currentFilter === 'all' }" @click="setFilter('all')">
                     <i class="fas fa-book-open"></i>全部
                   </div>
+                  <div class="filter-btn" :class="{ active: currentFilter === 'my' }" @click="setFilter('my')" v-if="isInstructor">
+                    <i class="fas fa-user"></i>我的发布
+                  </div>
                   <div class="filter-btn" :class="{ active: currentFilter === 'video' }" @click="setFilter('video')">
                     <i class="fas fa-play-circle"></i>视频课程
                   </div>
@@ -244,11 +450,6 @@
                   </div>
                   <div class="filter-btn" :class="{ active: currentFilter === 'test' }" @click="setFilter('test')">
                     <i class="fas fa-vials"></i>模拟试题
-                  </div>
-                  
-                  <!-- 上传资源按钮，仅指导者可见 -->
-                  <div class="filter-btn" v-if="isInstructor" @click="handleUploadResource">
-                    <i class="fas fa-upload"></i>上传资源
                   </div>
                 </div>
                 
@@ -263,97 +464,435 @@
               </div>
             </div>
             
+            <!-- 资源搜索框 -->
+            <div class="resource-search-box">
+              <div class="search-input-wrapper">
+                <i class="fas fa-search search-icon"></i>
+                <input 
+                  type="text" 
+                  v-model="resourceSearchQuery" 
+                  placeholder="搜索资源标题、描述或标签..."
+                  class="search-input"
+                  @input="handleResourceSearch"
+                />
+                <button 
+                  v-if="resourceSearchQuery" 
+                  @click="resourceSearchQuery = ''" 
+                  class="clear-search-btn"
+                >
+                  <i class="fas fa-times"></i>
+                </button>
+                  </div>
+            </div>
+
+            <!-- 资源发布区域（仅教师可见） -->
+            <div v-if="isInstructor" class="resource-publish-section">
+              <div class="publish-header">
+                <h3 class="publish-title">
+                  <i class="fas fa-plus-circle"></i> 发布新资源
+                </h3>
+                <div class="publish-mode-tabs">
+                  <button 
+                    class="mode-tab" 
+                    :class="{ active: publishMode === 'text' }"
+                    @click="publishMode = 'text'"
+                  >
+                    <i class="fas fa-file-alt"></i> 纯文本资源
+                  </button>
+                  <button 
+                    class="mode-tab" 
+                    :class="{ active: publishMode === 'file' }"
+                    @click="publishMode = 'file'"
+                  >
+                    <i class="fas fa-upload"></i> 文件资源
+                  </button>
+                </div>
+              </div>
+              
+              <!-- 纯文本资源发布表单 -->
+              <div v-if="publishMode === 'text'" class="publish-form text-resource-form">
+                <form @submit.prevent="handlePublishTextResource">
+                  <div class="form-group">
+                    <label>标题 <span class="required">*</span></label>
+                    <input v-model="textResourceForm.title" type="text" required placeholder="请输入资源标题" />
+                  </div>
+                  
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label>科目 <span class="required">*</span></label>
+                      <select v-model="textResourceForm.subject" required @change="loadChaptersForSubject(textResourceForm.subject)">
+                        <option value="">请选择</option>
+                        <option value="数据结构">数据结构</option>
+                        <option value="操作系统">操作系统</option>
+                        <option value="计算机网络">计算机网络</option>
+                        <option value="计算机组成原理">计算机组成原理</option>
+                        <option value="算法设计与分析">算法设计与分析</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>章节 <span class="required">*</span></label>
+                      <select v-model="textResourceForm.chapter" required :disabled="!textResourceForm.subject || loadingChapters">
+                        <option value="">
+                          {{ !textResourceForm.subject ? '请先选择科目' : (loadingChapters ? '加载中...' : (chaptersLoadError ? '加载失败，请重试' : (availableChapters.length === 0 ? '暂无章节' : '请选择章节'))) }}
+                        </option>
+                        <option v-for="chapter in availableChapters" :key="chapter" :value="chapter">
+                          {{ chapter }}
+                        </option>
+                      </select>
+                      <div v-if="chaptersLoadError" class="error-message" style="color: #f56c6c; font-size: 12px; margin-top: 4px;">
+                        {{ chaptersLoadError }}
+                      </div>
+                    </div>
+              </div>
+              
+                  <div class="form-group">
+                    <label>内容 <span class="required">*</span></label>
+                    <div class="editor-wrapper">
+                      <Toolbar 
+                        :editor="textResourceEditorRef" 
+                        :defaultConfig="textResourceEditorConfig.toolbarConfig || {}"
+                        style="border-bottom: 1px solid #ccc;"
+                      />
+                      <Editor
+                        v-model="textResourceForm.content"
+                        :defaultConfig="textResourceEditorConfig"
+                        style="height: 300px; overflow-y: hidden;"
+                        @onCreated="handleTextResourceEditorCreated"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div class="form-group">
+                    <label>标签（逗号分隔）</label>
+                    <input v-model="textResourceForm.tags" type="text" placeholder="例如：基础,入门,导论" />
+              </div>
+              
+                  <div class="form-group">
+                    <label>发布状态</label>
+                    <select v-model="textResourceForm.status">
+                      <option value="PUBLISHED">立即发布</option>
+                      <option value="DRAFT">保存为草稿</option>
+                    </select>
+                  </div>
+                  
+                  <div class="form-actions">
+                    <button type="button" @click="resetTextForm" class="btn-cancel">取消</button>
+                    <button type="submit" class="btn-submit" :disabled="publishingTextResource">
+                      <i class="fas fa-spinner fa-spin" v-if="publishingTextResource"></i>
+                      {{ textResourceForm.status === 'DRAFT' ? '保存草稿' : '发布资源' }}
+                    </button>
+                </div>
+                </form>
+              </div>
+              
+              <!-- 文件资源上传表单 -->
+              <div v-if="publishMode === 'file'" class="publish-form file-resource-form">
+                <form @submit.prevent="handlePublishFileResource">
+                  <div class="form-group">
+                    <label>标题 <span class="required">*</span></label>
+                    <input v-model="uploadForm.title" type="text" required placeholder="请输入资源标题" />
+                  </div>
+                  
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label>科目 <span class="required">*</span></label>
+                      <select v-model="uploadForm.subject" required @change="loadChaptersForSubject(uploadForm.subject)">
+                        <option value="">请选择</option>
+                        <option value="数据结构">数据结构</option>
+                        <option value="操作系统">操作系统</option>
+                        <option value="计算机网络">计算机网络</option>
+                        <option value="计算机组成原理">计算机组成原理</option>
+                        <option value="算法设计与分析">算法设计与分析</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>章节 <span class="required">*</span></label>
+                      <select v-model="uploadForm.chapter" required :disabled="!uploadForm.subject || loadingChapters">
+                        <option value="">
+                          {{ !uploadForm.subject ? '请先选择科目' : (loadingChapters ? '加载中...' : (chaptersLoadError ? '加载失败，请重试' : (availableChapters.length === 0 ? '暂无章节' : '请选择章节'))) }}
+                        </option>
+                        <option v-for="chapter in availableChapters" :key="chapter" :value="chapter">
+                          {{ chapter }}
+                        </option>
+                      </select>
+                      <div v-if="chaptersLoadError" class="error-message" style="color: #f56c6c; font-size: 12px; margin-top: 4px;">
+                        {{ chaptersLoadError }}
+                      </div>
+                    </div>
+              </div>
+              
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label>资源类型 <span class="required">*</span></label>
+                      <select v-model="uploadForm.type" required>
+                        <option value="">请选择</option>
+                        <option value="video">视频课程</option>
+                        <option value="document">讲义资料</option>
+                        <option value="exercise">习题精讲</option>
+                        <option value="test">模拟试题</option>
+                        <option value="image">图片</option>
+                        <option value="other">其他</option>
+                      </select>
+                  </div>
+                    <div class="form-group">
+                      <label>难度等级</label>
+                      <select v-model="uploadForm.difficulty">
+                        <option value="初级">初级</option>
+                        <option value="中级">中级</option>
+                        <option value="高级">高级</option>
+                      </select>
+                </div>
+              </div>
+                  
+                  <div class="form-group">
+                    <label>文件 <span class="required">*</span></label>
+                    <div class="file-upload-area" @click="triggerFileInput" :class="{ 'has-file': selectedFile }">
+                      <input 
+                        ref="fileInput" 
+                        type="file" 
+                        @change="handleFileSelect" 
+                        style="display: none;"
+                        accept=".pdf,.doc,.docx,.mp4,.avi,.mov,.jpg,.jpeg,.png,.gif"
+                      />
+                      <div v-if="!selectedFile" class="file-upload-placeholder">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <p>点击选择文件或拖拽文件到此处</p>
+                        <p class="file-hint">支持 PDF、DOC、MP4、JPG 等格式</p>
+                      </div>
+                      <div v-else class="file-selected">
+                        <i class="fas fa-file"></i>
+                        <span>{{ selectedFile.name }}</span>
+                        <span class="file-size">({{ formatFileSize(selectedFile.size) }})</span>
+                        <button type="button" @click.stop="clearSelectedFile" class="btn-remove-file">
+                          <i class="fas fa-times"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="form-group">
+                    <label>描述</label>
+                    <textarea v-model="uploadForm.description" rows="3" placeholder="请输入资源描述"></textarea>
+                  </div>
+                  
+                  <div class="form-group">
+                    <label>标签（逗号分隔）</label>
+                    <input v-model="uploadForm.tags" type="text" placeholder="例如：基础,入门,导论" />
+                  </div>
+                  
+                  <div class="form-group">
+                    <label>发布状态</label>
+                    <select v-model="uploadForm.status">
+                      <option value="PUBLISHED">立即发布</option>
+                      <option value="DRAFT">保存为草稿</option>
+                    </select>
+                  </div>
+                  
+                  <div v-if="uploading" class="upload-progress">
+                    <div class="progress-bar">
+                      <div class="progress-fill" :style="{ width: uploadProgress + '%' }"></div>
+                    </div>
+                    <p>上传进度: {{ uploadProgress }}%</p>
+                  </div>
+                  
+                  <div class="form-actions">
+                    <button type="button" @click="resetFileForm" class="btn-cancel">取消</button>
+                    <button type="submit" class="btn-submit" :disabled="uploading || !selectedFile">
+                      <i class="fas fa-spinner fa-spin" v-if="uploading"></i>
+                      {{ uploadForm.status === 'DRAFT' ? '保存草稿' : '上传资源' }}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
             <div class="resource-list">
-              <!-- 资源项1 -->
-              <div class="item-card">
-                <div class="item-prefix">01</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">数据结构导论 - 基础数据结构总览与核心概念详解</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 1.5小时</div>
-                    <div class="tag difficulty-easy">初级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 1024次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 2150次浏览</div>
+              <!-- 加载状态 -->
+              <div v-if="resourcesLoading" class="loading-state">
+                <div class="loading-spinner">
+                  <i class="fas fa-spinner fa-spin"></i>
+                </div>
+                <p>加载中...</p>
+              </div>
+              
+              <!-- 空状态 -->
+              <div v-else-if="filteredResources.length === 0" class="empty-state">
+                <div class="empty-icon">
+                  <i class="fas fa-folder-open"></i>
+                </div>
+                <h3>暂无学习资源</h3>
+                <p v-if="resourceSearchQuery">没有找到与"{{ resourceSearchQuery }}"相关的资源</p>
+                <p v-else-if="selectedSubject || currentFilter !== 'all'">当前筛选条件下没有资源，试试其他筛选条件</p>
+                <p v-else>还没有上传任何学习资源</p>
+              </div>
+              
+              <!-- 资源列表 -->
+              <div v-else class="resource-cards">
+                <div 
+                  v-for="(resource, index) in paginatedResources" 
+                  :key="resource.id" 
+                  class="resource-card"
+                  :class="{ 'draft-resource': resource.status === 'DRAFT' }"
+                >
+                  <!-- 资源类型图标 -->
+                  <div class="resource-icon" :class="'type-' + resource.type">
+                    <i :class="getResourceTypeIcon(resource)"></i>
+                  </div>
+                  
+                  <!-- 资源内容 -->
+                  <div class="resource-content">
+                    <div class="resource-header">
+                      <h3 class="resource-title">
+                        <a 
+                          v-if="resource.url || resource.resourceMode === 'TEXT'" 
+                          href="javascript:void(0)"
+                          @click="previewResource(resource)"
+                        >
+                          {{ resource.title }}
+                        </a>
+                        <span v-else>{{ resource.title }}</span>
+                        <span v-if="resource.status === 'DRAFT'" class="draft-badge">草稿</span>
+                      </h3>
+                      <div class="resource-actions" v-if="canManageResource(resource)">
+                        <button 
+                          class="action-btn" 
+                          @click="editResource(resource)" 
+                          title="编辑"
+                        >
+                          <i class="fas fa-edit"></i>
+                        </button>
+                        <button 
+                          class="action-btn" 
+                          @click="deleteResource(resource.id)" 
+                          title="删除"
+                        >
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </div>
+                      <div class="resource-actions" v-else>
+                        <button 
+                          class="action-btn" 
+                          @click="previewResource(resource)" 
+                          title="预览"
+                          v-if="isPreviewable(resource.type) || resource.resourceMode === 'TEXT'"
+                        >
+                          <i class="fas fa-eye"></i>
+                        </button>
+                        <button 
+                          class="action-btn" 
+                          @click="downloadResource(resource)" 
+                          title="下载"
+                          v-if="resource.url"
+                        >
+                          <i class="fas fa-download"></i>
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <!-- 章节标签 -->
+                    <div v-if="resource.chapter" class="resource-chapter">
+                      <i class="fas fa-bookmark"></i> {{ resource.chapter }}
+                    </div>
+                    
+                    <!-- 文本资源：显示摘要 -->
+                    <div v-if="resource.resourceMode === 'TEXT'" class="resource-text-preview">
+                      <div v-html="getTextPreview(resource.content)"></div>
+                    </div>
+                    
+                    <!-- 文件资源：显示文件信息 -->
+                    <div v-else-if="resource.resourceMode === 'FILE'">
+                      <p v-if="resource.description" class="resource-description">{{ resource.description }}</p>
+                      <div class="file-meta">
+                        <span v-if="resource.fileSize">
+                          <i class="fas fa-file"></i> {{ formatFileSize(resource.fileSize) }}
+                        </span>
+                        <span v-if="resource.fileName">
+                          <i class="fas fa-file-alt"></i> {{ resource.fileName }}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <!-- 视频资源：显示缩略图 -->
+                    <div v-if="resource.type === 'video' && resource.url" class="resource-video-thumbnail">
+                      <img :src="getVideoThumbnail(resource.url)" alt="视频缩略图" @error="handleImageError" />
+                      <div class="play-overlay">
+                        <i class="fas fa-play"></i>
+                      </div>
+                    </div>
+                    
+                    <!-- 图片资源：显示缩略图 -->
+                    <div v-if="resource.type === 'image' && resource.url" class="resource-image-thumbnail">
+                      <img :src="getResourceFileUrl(resource.url)" :alt="resource.title" @error="handleImageError" />
+                    </div>
+                    
+                    <!-- 标签 -->
+                    <div class="resource-tags" v-if="resource.tags && resource.tags.length > 0">
+                      <span v-for="tag in resource.tags.slice(0, 5)" :key="tag" class="tag-item">
+                        <i class="fas fa-tag"></i> {{ tag }}
+                      </span>
+                      <span v-if="resource.tags.length > 5" class="tag-more">+{{ resource.tags.length - 5 }}</span>
+                    </div>
+                    
+                    <!-- 元信息 -->
+                    <div class="resource-meta">
+                      <span class="meta-item">
+                        <i class="fas fa-book"></i> {{ resource.subject }}
+                      </span>
+                      <span class="meta-item" :class="'difficulty-' + getDifficultyClass(resource.difficulty)" v-if="resource.difficulty">
+                        <i class="fas fa-signal"></i> {{ resource.difficulty }}
+                      </span>
+                      <span class="meta-item" v-if="resource.fileSize">
+                        <i class="fas fa-file"></i> {{ formatFileSize(resource.fileSize) }}
+                      </span>
+                      <span class="meta-item" v-if="resource.duration">
+                        <i class="far fa-clock"></i> {{ formatDuration(resource.duration) }}
+                      </span>
+                    </div>
+                    
+                    <!-- 统计信息 -->
+                    <div class="resource-stats">
+                      <span class="stat-item">
+                        <i class="far fa-eye"></i> {{ resource.viewCount || 0 }} 次浏览
+                      </span>
+                      <span class="stat-item">
+                        <i class="fas fa-download"></i> {{ resource.downloadCount || 0 }} 次下载
+                      </span>
+                      <span class="stat-item" v-if="resource.createdAt">
+                        <i class="far fa-calendar"></i> {{ formatDate(resource.createdAt) }}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
               
-              <!-- 资源项2 -->
-              <div class="item-card">
-                <div class="item-prefix">02</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">线索二叉树与二叉树非递归遍历专题讲解</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 2小时</div>
-                    <div class="tag difficulty-medium">中级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 864次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 1862次浏览</div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 资源项3 -->
-              <div class="item-card">
-                <div class="item-prefix">03</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">图论算法实战：最短路径、最小生成树解题思路</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 3小时</div>
-                    <div class="tag difficulty-hard">高级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 726次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 1560次浏览</div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 资源项4 -->
-              <div class="item-card">
-                <div class="item-prefix">04</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">排序算法大比拼：从插入排序到堆排序的全面解析</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 1.8小时</div>
-                    <div class="tag difficulty-medium">中级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 920次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 1890次浏览</div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 资源项5 -->
-              <div class="item-card">
-                <div class="item-prefix">05</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">2023考研数据结构真题解析 - 清华大学</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 1.2小时</div>
-                    <div class="tag difficulty-hard">高级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 1054次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 2560次浏览</div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 资源项6 -->
-              <div class="item-card">
-                <div class="item-prefix">06</div>
-                <div class="item-main">
-                  <h3 class="item-title"><a href="#">内部排序算法的性能比较与应用场景分析</a></h3>
-                  <div class="item-meta">
-                    <div class="tag"><i class="far fa-clock"></i> 1.5小时</div>
-                    <div class="tag difficulty-medium">中级</div>
-                    <div class="tag"><i class="fas fa-download"></i> 832次下载</div>
-                    <div class="tag"><i class="far fa-eye"></i> 1720次浏览</div>
-                  </div>
-                </div>
+              <!-- 分页 -->
+              <div class="pagination" v-if="totalPages > 1">
+                <button 
+                  class="page-btn" 
+                  @click="goToPage(currentPageNum - 1)" 
+                  :disabled="currentPageNum === 1"
+                >
+                  <i class="fas fa-chevron-left"></i> 上一页
+                </button>
+                <span class="page-info">第 {{ currentPageNum }} / {{ totalPages }} 页（共 {{ filteredResources.length }} 条）</span>
+                <button 
+                  class="page-btn" 
+                  @click="goToPage(currentPageNum + 1)" 
+                  :disabled="currentPageNum === totalPages"
+                >
+                  下一页 <i class="fas fa-chevron-right"></i>
+                </button>
               </div>
             </div>
           </div>
           
           <!-- 右侧辅助信息 -->
           <div class="side-panel">
-            <h3 class="side-header">我的学习进度</h3>
-            <div class="chart-container" id="learning-progress-chart"></div>
+            <!-- 只在学生界面显示"我的学习进度" -->
+            <div v-if="!isInstructor">
+              <h3 class="side-header">我的学习进度</h3>
+              <div class="chart-container" id="learning-progress-chart"></div>
+            </div>
             
             <div class="stats-grid">
               <div class="stat-card">
@@ -374,35 +913,227 @@
               </div>
             </div>
             
-            <div style="margin-top: 3rem">
+            <div style="margin-top: 3rem" v-if="recommendedResources.length > 0">
               <h3 class="side-header">推荐资源</h3>
               <ul class="resource-list-side">
-                <li class="resource-item">
-                  <div class="resource-index">1</div>
-                  <div class="resource-name">经典排序算法动图演示合集</div>
-                  <div class="resource-difficulty difficulty-easy-bg">简单</div>
-                </li>
-                <li class="resource-item">
-                  <div class="resource-index">2</div>
-                  <div class="resource-name">红黑树原理与实现专题讲解</div>
-                  <div class="resource-difficulty difficulty-hard-bg">困难</div>
-                </li>
-                <li class="resource-item">
-                  <div class="resource-index">3</div>
-                  <div class="resource-name">2022年考研操作系统真题分析</div>
-                  <div class="resource-difficulty difficulty-medium-bg">中等</div>
-                </li>
-                <li class="resource-item">
-                  <div class="resource-index">4</div>
-                  <div class="resource-name">计算机组成原理核心概念30讲</div>
-                  <div class="resource-difficulty difficulty-medium-bg">中等</div>
-                </li>
-                <li class="resource-item">
-                  <div class="resource-index">5</div>
-                  <div class="resource-name">TCP/IP协议栈详解</div>
-                  <div class="resource-difficulty difficulty-easy-bg">简单</div>
+                <li 
+                  v-for="(resource, index) in recommendedResources" 
+                  :key="resource.id" 
+                  class="resource-item"
+                  @click="viewResource(resource)"
+                >
+                  <div class="resource-index">{{ index + 1 }}</div>
+                  <div class="resource-name">{{ resource.title }}</div>
+                  <div class="resource-difficulty" :class="'difficulty-' + getDifficultyClass(resource.difficulty) + '-bg'">
+                    {{ resource.difficulty }}
+                  </div>
                 </li>
               </ul>
+            </div>
+            
+            <!-- 最近浏览 -->
+            <div style="margin-top: 3rem" v-if="recentResources.length > 0">
+              <h3 class="side-header">最近浏览</h3>
+              <ul class="resource-list-side">
+                <li 
+                  v-for="resource in recentResources.slice(0, 5)" 
+                  :key="resource.id" 
+                  class="resource-item recent-item"
+                  @click="viewResource(resource)"
+                >
+                  <div class="resource-name">{{ resource.title }}</div>
+                  <i class="fas fa-chevron-right"></i>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 上传资源对话框 -->
+        <div v-if="showUploadDialog" class="modal-overlay" @click="closeUploadDialog">
+          <div class="modal-content" @click.stop>
+            <div class="modal-header">
+              <h3>上传学习资源</h3>
+              <button @click="closeUploadDialog" class="close-btn">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+            <form @submit.prevent="handleResourceUpload" class="resource-upload-form">
+              <!-- 文件选择 -->
+              <div class="form-group">
+                <label>文件 <span class="required">*</span></label>
+                <input 
+                  type="file" 
+                  ref="fileInput"
+                  @change="handleFileSelect"
+                  required
+                  class="file-input"
+                />
+                <div v-if="selectedFile" class="file-info">
+                  <p>文件名: {{ selectedFile.name }}</p>
+                  <p>文件大小: {{ formatFileSize(selectedFile.size) }}</p>
+                </div>
+              </div>
+              
+              <!-- 资源信息表单 -->
+              <div class="form-group">
+                <label>标题 <span class="required">*</span></label>
+                <input v-model="uploadForm.title" type="text" required placeholder="请输入资源标题" />
+              </div>
+              
+              <div class="form-group">
+                <label>描述</label>
+                <textarea v-model="uploadForm.description" rows="3" placeholder="请输入资源描述"></textarea>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label>学科 <span class="required">*</span></label>
+                  <select v-model="uploadForm.subject" required>
+                    <option value="">请选择</option>
+                    <option value="数据结构">数据结构</option>
+                    <option value="操作系统">操作系统</option>
+                    <option value="计算机网络">计算机网络</option>
+                    <option value="计算机组成原理">计算机组成原理</option>
+                    <option value="算法">算法</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>类型 <span class="required">*</span></label>
+                  <select v-model="uploadForm.type" required>
+                    <option value="">请选择</option>
+                    <option value="video">视频</option>
+                    <option value="document">文档</option>
+                    <option value="exercise">习题</option>
+                    <option value="image">图片</option>
+                    <option value="other">其他</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label>难度 <span class="required">*</span></label>
+                  <select v-model="uploadForm.difficulty" required>
+                    <option value="">请选择</option>
+                    <option value="初级">初级</option>
+                    <option value="中级">中级</option>
+                    <option value="高级">高级</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>时长（分钟）</label>
+                  <input v-model.number="uploadForm.duration" type="number" min="0" placeholder="可选" />
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label>标签（逗号分隔）</label>
+                <input v-model="uploadForm.tags" type="text" placeholder="例如：数据结构,基础,导论" />
+              </div>
+              
+              <!-- 上传进度 -->
+              <div v-if="uploading" class="upload-progress">
+                <div class="progress-bar">
+                  <div class="progress-fill" :style="{ width: uploadProgress + '%' }"></div>
+                </div>
+                <p>上传进度: {{ uploadProgress }}%</p>
+              </div>
+              
+              <!-- 提交按钮 -->
+              <div class="form-actions">
+                <button type="button" @click="closeUploadDialog" class="btn-cancel">取消</button>
+                <button type="submit" :disabled="uploading || !selectedFile" class="btn-submit">
+                  {{ uploading ? '上传中...' : '上传资源' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 资源预览模态框 -->
+      <div v-if="showResourcePreview && selectedResource" class="modal-overlay" @click="closeResourcePreview">
+        <div class="modal-content resource-preview-modal" @click.stop>
+          <div class="modal-header">
+            <h3>{{ selectedResource.title }}</h3>
+            <button @click="closeResourcePreview" class="close-btn">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            <div v-if="selectedResource.description" class="resource-preview-description">
+              <p>{{ selectedResource.description }}</p>
+            </div>
+            
+            <div class="resource-preview-meta">
+              <div class="meta-row">
+                <span class="meta-label">学科：</span>
+                <span class="meta-value">{{ selectedResource.subject }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-label">类型：</span>
+                <span class="meta-value">
+                  <i :class="getResourceTypeIcon(selectedResource.type)"></i>
+                  {{ getResourceTypeLabel(selectedResource.type) }}
+                </span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-label">难度：</span>
+                <span class="meta-value" :class="'difficulty-' + getDifficultyClass(selectedResource.difficulty)">
+                  {{ selectedResource.difficulty }}
+                </span>
+              </div>
+              <div class="meta-row" v-if="selectedResource.fileSize">
+                <span class="meta-label">文件大小：</span>
+                <span class="meta-value">{{ formatFileSize(selectedResource.fileSize) }}</span>
+              </div>
+              <div class="meta-row" v-if="selectedResource.duration">
+                <span class="meta-label">时长：</span>
+                <span class="meta-value">{{ formatDuration(selectedResource.duration) }}</span>
+              </div>
+            </div>
+            
+            <div v-if="selectedResource.tags && selectedResource.tags.length > 0" class="resource-preview-tags">
+              <span class="tags-label">标签：</span>
+              <span v-for="tag in selectedResource.tags" :key="tag" class="tag-item">
+                <i class="fas fa-tag"></i> {{ tag }}
+              </span>
+            </div>
+            
+            <!-- 视频预览 -->
+            <div v-if="selectedResource.type === 'video' && selectedResource.url" class="resource-preview-video">
+              <video :src="getResourceFileUrl(selectedResource.url)" controls class="preview-video">
+                您的浏览器不支持视频播放。
+              </video>
+            </div>
+            
+            <!-- 图片预览 -->
+            <div v-if="selectedResource.type === 'image' && selectedResource.url" class="resource-preview-image">
+              <img :src="getResourceFileUrl(selectedResource.url)" :alt="selectedResource.title" class="preview-image" />
+            </div>
+            
+            <!-- 文档预览提示 -->
+            <div v-if="selectedResource.type === 'document' && selectedResource.url" class="resource-preview-document">
+              <div class="document-preview-info">
+                <i class="fas fa-file-alt"></i>
+                <p>文档文件，请点击下方按钮查看或下载</p>
+              </div>
+            </div>
+            
+            <div class="resource-preview-actions">
+              <button class="btn-preview-action" @click="downloadResource(selectedResource)" v-if="selectedResource.url">
+                <i class="fas fa-download"></i> 下载资源
+              </button>
+              <a 
+                :href="getResourceFileUrl(selectedResource.url)" 
+                target="_blank" 
+                class="btn-preview-action"
+                v-if="selectedResource.url"
+                @click="recordResourceView(selectedResource)"
+              >
+                <i class="fas fa-external-link-alt"></i> 在新窗口打开
+              </a>
             </div>
           </div>
         </div>
@@ -748,7 +1479,6 @@ import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
 import StudentManagement from '@/components/specific/StudentManagement.vue'
-import FileUpload from '@/components/specific/FileUpload.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import AnswerList from '@/components/specific/AnswerList.vue'
 
@@ -759,7 +1489,6 @@ export default {
     ExamSimulation,
     WrongQuestions,
     StudentManagement,
-    FileUpload,
     AppFooter,
     AnswerList,
     Editor,
@@ -773,7 +1502,6 @@ export default {
       'learning-path', 
       'exam-simulation', 
       'wrong-questions', 
-      'upload', 
       'student-management'
     ]
 
@@ -791,10 +1519,14 @@ export default {
     const showUserMenu = ref(false) // 是否显示用户菜单
     const searchQuery = ref('')
     const selectedSubject = ref('data-structure')
+    const selectedChapter = ref(null) // 选中的章节
+    const expandedSubjects = ref(['data-structure']) // 展开的科目列表
     const currentFilter = ref('all')
     const sortBy = ref('newest')
     const qaFilter = ref('newest')
     const qaSortBy = ref('comprehensive')
+    const resources = ref([]) // 学习资源列表
+    const resourcesLoading = ref(false) // 资源加载状态
     
     // 提问相关状态
     const showAskModal = ref(false)
@@ -859,6 +1591,26 @@ export default {
       }
     }
     
+    // 纯文本资源编辑器配置
+    const textResourceEditorConfig = {
+      placeholder: '请输入资源内容...',
+      MENU_CONF: {
+        // 配置图片上传
+        uploadImage: {
+          server: '/api/upload/chunk',
+          fieldName: 'file',
+          maxFileSize: 5 * 1024 * 1024, // 最大文件大小 5M
+          headers: {},
+          withCredentials: false,
+          timeout: 10 * 1000, // 超时时间 10s
+          // 自定义上传图片
+          customUpload(file, insertFn) {
+            uploadImage(file, insertFn)
+          }
+        }
+      }
+    }
+    
     // 统计数据
     const stats = ref({
       totalQuestions: 0,
@@ -875,8 +1627,9 @@ export default {
     // 检查用户是否为指导者
     const isInstructor = computed(() => {
       // 支持大小写不敏感的角色判断
+      // 只包含教师，不包含管理员（管理员有独立的管理后台）
       const role = userRole.value?.toLowerCase()
-      return role === 'instructor' || role === 'admin'
+      return role === 'instructor' || role === 'teacher'
     })
     
     // wangEditor回调函数
@@ -886,6 +1639,12 @@ export default {
     
     const handleAnswerEditorCreated = (editor) => {
       answerEditorRef.value = editor
+    }
+    
+    // 纯文本资源编辑器创建回调
+    const handleTextResourceEditorCreated = (editor) => {
+      textResourceEditorRef.value = editor
+      console.log('纯文本资源编辑器初始化成功')
     }
     
     const handleChange = (editor) => {
@@ -936,8 +1695,9 @@ export default {
         // 将用户信息保存到响应式变量中
         if (Object.keys(storedUserInfo).length > 0) {
           userInfo.value = storedUserInfo
-          // 设置用户角色，默认为'student'
-          userRole.value = storedUserInfo.role || 'student'
+          // 设置用户角色，默认为'student'，统一转换为小写
+          const role = storedUserInfo.role
+          userRole.value = role ? role.toLowerCase() : 'student'
           
           // 用户角色更新后，再次验证页面权限
           if (currentPage.value === 'student-management' && !isInstructor.value) {
@@ -1059,12 +1819,105 @@ export default {
       }
     )
 
+    // 科目和章节映射
+    const subjectMap = {
+      'data-structure': '数据结构',
+      'os': '操作系统',
+      'network': '计算机网络',
+      'architecture': '计算机组成原理',
+      'algorithm': '算法设计与分析'
+    }
+    
+    // 切换科目展开/收起
+    const toggleSubject = (subject) => {
+      const index = expandedSubjects.value.indexOf(subject)
+      if (index > -1) {
+        expandedSubjects.value.splice(index, 1)
+        // 如果收起科目，清除章节选择
+        if (selectedSubject.value === subject) {
+          selectedChapter.value = null
+        }
+      } else {
+        expandedSubjects.value.push(subject)
+      }
+      selectedSubject.value = subject
+    }
+    
+    // 选择章节
+    const selectChapter = async (subject, chapter) => {
+      selectedChapter.value = chapter
+      // 根据科目和章节加载资源
+      await loadResourcesByChapter(subject, chapter)
+    }
+    
+    // 根据章节加载资源
+    const loadResourcesByChapter = async (subject, chapter) => {
+      resourcesLoading.value = true
+      try {
+        const response = await apiClient.get(`/api/resources/subject/${encodeURIComponent(subject)}/chapter/${encodeURIComponent(chapter)}`)
+        if (response.data.success) {
+          resources.value = response.data.data || []
+        } else {
+          console.error('加载章节资源失败:', response.data.message)
+        }
+      } catch (error) {
+        console.error('加载章节资源失败:', error)
+      } finally {
+        resourcesLoading.value = false
+      }
+    }
+    
+    // 获取章节资源数量
+    const getChapterCount = (subject, chapter) => {
+      if (!resources.value || resources.value.length === 0) return 0
+      return resources.value.filter(r => r.subject === subject && r.chapter === chapter).length
+    }
+
     const selectSubject = (subject) => {
       selectedSubject.value = subject
+      selectedChapter.value = null // 清除章节选择
     }
 
     const setFilter = (filter) => {
       currentFilter.value = filter
+      if (filter === 'my' && isInstructor.value) {
+        loadMyResources()
+      } else {
+        loadResources()  // 重新加载所有资源
+      }
+    }
+    
+    // "我的发布"相关状态
+    const myResources = ref([])  // 存储"我的发布"列表
+    const loadingMyResources = ref(false)
+    
+    // 加载我的发布
+    const loadMyResources = async () => {
+      if (!isInstructor.value || !userInfo.value) {
+        return
+      }
+      
+      loadingMyResources.value = true
+      try {
+        const response = await apiClient.get('/api/resources/my-resources', {
+          headers: {
+            'X-User-Id': userInfo.value.id
+          }
+        })
+        
+        if (response.data.success) {
+          myResources.value = response.data.data || []
+          console.log('加载我的发布成功:', myResources.value.length)
+        } else {
+          console.error('加载我的发布失败:', response.data.message)
+          myResources.value = []
+        }
+      } catch (error) {
+        console.error('加载我的发布异常:', error)
+        myResources.value = []
+      } finally {
+        loadingMyResources.value = false
+      }
     }
 
     const setQAFilter = (filter) => {
@@ -1078,12 +1931,790 @@ export default {
       }
     }
 
-    // 处理上传资源按钮点击事件
-    const handleUploadResource = () => {
-      // 使用组件内部状态切换到文件上传页面
-      console.log('切换到文件上传页面')
-      switchPage('upload')
+    // 加载学习资源
+    const loadResources = async () => {
+      resourcesLoading.value = true
+      try {
+        const response = await apiClient.get('/api/resources')
+        if (response.data.success) {
+          resources.value = response.data.data || []
+        } else {
+          console.error('加载资源失败:', response.data.message)
+        }
+      } catch (error) {
+        console.error('加载资源失败:', error)
+      } finally {
+        resourcesLoading.value = false
+      }
     }
+
+    // 资源发布相关状态
+    const publishMode = ref('text') // 'text' 或 'file'
+    const availableChapters = ref([]) // 当前科目可用的章节列表
+    const loadingChapters = ref(false) // 正在加载章节列表
+    const chaptersLoadError = ref('') // 章节加载错误信息
+    const publishingTextResource = ref(false) // 正在发布纯文本资源
+    
+    // 纯文本资源表单
+    const textResourceForm = ref({
+      title: '',
+      subject: '',
+      chapter: '',
+      content: '',
+      tags: '',
+      status: 'PUBLISHED'
+    })
+    
+    // 富文本编辑器实例
+    const textResourceEditorRef = ref(null)
+    
+    // 上传资源相关状态
+    const showUploadDialog = ref(false)
+    const selectedFile = ref(null)
+    const uploading = ref(false)
+    const uploadProgress = ref(0)
+    const fileInput = ref(null)
+    const uploadForm = ref({
+      title: '',
+      description: '',
+      subject: '',
+      chapter: '',
+      type: '',
+      difficulty: '',
+      tags: '',
+      status: 'PUBLISHED',
+      duration: null,
+      tags: ''
+    })
+
+    // 处理上传资源按钮点击事件（保留兼容性，但实际使用新的发布区域）
+    const handleUploadResource = () => {
+      // 滚动到发布区域
+      publishMode.value = 'file'
+      nextTick(() => {
+        const publishSection = document.querySelector('.resource-publish-section')
+        if (publishSection) {
+          publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+      })
+    }
+
+    // 关闭上传对话框
+    const closeUploadDialog = () => {
+      showUploadDialog.value = false
+      selectedFile.value = null
+      uploadForm.value = {
+        title: '',
+        description: '',
+        subject: '',
+        type: '',
+        difficulty: '',
+        duration: null,
+        tags: ''
+      }
+      uploadProgress.value = 0
+      if (fileInput.value) {
+        fileInput.value.value = ''
+      }
+    }
+
+    // 处理文件选择
+    const handleFileSelect = (event) => {
+      selectedFile.value = event.target.files[0]
+    }
+
+    // 格式化文件大小
+    const formatFileSize = (bytes) => {
+      if (bytes === 0) return '0 Bytes'
+      const k = 1024
+      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
+      const i = Math.floor(Math.log(bytes) / Math.log(k))
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+    }
+
+    // 处理资源上传（文件资源）
+    const handleResourceUpload = async () => {
+      if (!selectedFile.value) {
+        alert('请选择文件')
+        return
+      }
+      
+      uploading.value = true
+      uploadProgress.value = 0
+      
+      try {
+        const formData = new FormData()
+        formData.append('file', selectedFile.value)
+        formData.append('title', uploadForm.value.title)
+        formData.append('description', uploadForm.value.description || '')
+        formData.append('subject', uploadForm.value.subject)
+        formData.append('chapter', uploadForm.value.chapter || '')
+        formData.append('type', uploadForm.value.type)
+        formData.append('difficulty', uploadForm.value.difficulty)
+        formData.append('status', uploadForm.value.status || 'PUBLISHED')
+        if (uploadForm.value.duration) {
+          formData.append('duration', uploadForm.value.duration)
+        }
+        if (uploadForm.value.tags) {
+          formData.append('tags', uploadForm.value.tags)
+        }
+        
+        // 注意：FormData 会自动设置正确的 Content-Type（包括 boundary）
+        // 请求拦截器会删除默认的 application/json，让浏览器自动设置
+        const response = await apiClient.post('/api/resources/upload', formData, {
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) {
+              uploadProgress.value = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+            }
+          }
+        })
+        
+        if (response.data.success) {
+          alert('资源上传成功！')
+          resetFileForm()
+          // 重新加载资源列表
+          await loadResources()
+          // 如果当前在"我的发布"模式，也重新加载我的发布
+          if (currentFilter.value === 'my' && isInstructor.value) {
+            await loadMyResources()
+          }
+        } else {
+          alert('上传失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('上传失败:', error)
+        alert('上传失败: ' + (error.response?.data?.message || error.message))
+      } finally {
+        uploading.value = false
+        uploadProgress.value = 0
+      }
+    }
+    
+    // 处理文件资源发布（新表单）
+    const handlePublishFileResource = async () => {
+      if (!selectedFile.value) {
+        alert('请选择文件')
+        return
+      }
+      await handleResourceUpload()
+    }
+    
+    // 处理纯文本资源发布
+    const handlePublishTextResource = async () => {
+      if (!textResourceForm.value.title || !textResourceForm.value.subject || !textResourceForm.value.chapter) {
+        alert('请填写完整的资源信息')
+        return
+      }
+      
+      // 直接使用 v-model 绑定的内容，编辑器会自动更新
+      const content = textResourceForm.value.content
+      if (!content || content.trim() === '' || content === '<p><br></p>') {
+        alert('请输入资源内容')
+        return
+      }
+      
+      publishingTextResource.value = true
+      
+      try {
+        const resourceData = {
+          title: textResourceForm.value.title,
+          subject: textResourceForm.value.subject,
+          chapter: textResourceForm.value.chapter,
+          content: content,
+          type: 'text',
+          resourceMode: 'TEXT',
+          status: textResourceForm.value.status || 'PUBLISHED',
+          tags: textResourceForm.value.tags ? textResourceForm.value.tags.split(',').map(t => t.trim()) : []
+        }
+        
+        const response = await apiClient.post('/api/resources/text', resourceData)
+        
+        if (response.data.success) {
+          alert('资源发布成功！')
+          resetTextForm()
+          // 重新加载资源列表
+          await loadResources()
+          // 如果当前在"我的发布"模式，也重新加载我的发布
+          if (currentFilter.value === 'my' && isInstructor.value) {
+            await loadMyResources()
+          }
+        } else {
+          alert('发布失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('发布失败:', error)
+        alert('发布失败: ' + (error.response?.data?.message || error.message))
+      } finally {
+        publishingTextResource.value = false
+      }
+    }
+    
+    // 加载指定科目的章节列表
+    const loadChaptersForSubject = async (subject) => {
+      // 清除之前的章节选择
+      if (publishMode.value === 'text') {
+        textResourceForm.value.chapter = ''
+      } else {
+        uploadForm.value.chapter = ''
+      }
+      
+      if (!subject) {
+        availableChapters.value = []
+        loadingChapters.value = false
+        chaptersLoadError.value = ''
+        return
+      }
+      
+      loadingChapters.value = true
+      chaptersLoadError.value = ''
+      availableChapters.value = []
+      
+      try {
+        console.log('开始加载章节，科目:', subject)
+        console.log('API URL:', `/api/resources/chapters/${encodeURIComponent(subject)}`)
+        
+        const response = await apiClient.get(`/api/resources/chapters/${encodeURIComponent(subject)}`, {
+          timeout: 10000  // 10秒超时
+        })
+        
+        console.log('章节API响应状态:', response.status)
+        console.log('章节API响应数据:', response.data)
+        
+        if (response.data && response.data.success) {
+          availableChapters.value = response.data.data || []
+          console.log('加载章节成功:', subject, '章节数量:', availableChapters.value.length, availableChapters.value)
+          if (availableChapters.value.length === 0) {
+            chaptersLoadError.value = '该科目暂无章节数据，请联系管理员添加'
+          } else {
+            chaptersLoadError.value = ''  // 清除错误信息
+          }
+        } else {
+          const errorMsg = response.data?.message || '未知错误'
+          console.error('加载章节失败 - 响应数据:', response.data)
+          chaptersLoadError.value = `加载失败: ${errorMsg}`
+          availableChapters.value = []
+        }
+      } catch (error) {
+        console.error('加载章节异常 - 完整错误信息:', error)
+        console.error('错误响应:', error.response)
+        console.error('错误状态码:', error.response?.status)
+        console.error('错误数据:', error.response?.data)
+        
+        let errorMsg = '网络错误，请检查后端服务是否正常运行'
+        if (error.response) {
+          // 服务器返回了响应
+          errorMsg = error.response.data?.message || `服务器错误 (${error.response.status})`
+        } else if (error.request) {
+          // 请求已发出但没有收到响应
+          errorMsg = '无法连接到服务器，请检查后端服务是否启动（端口 8082）'
+        } else {
+          // 请求配置出错
+          errorMsg = error.message || '请求配置错误'
+        }
+        
+        chaptersLoadError.value = `加载失败: ${errorMsg}`
+        availableChapters.value = []
+        
+        // 如果是 401 错误，可能是权限问题，但不应该退出登录（因为这是公开接口）
+        if (error.response?.status === 401) {
+          console.warn('章节接口返回401，但这是公开接口，可能是配置问题')
+          chaptersLoadError.value = '权限错误：章节接口应该是公开的，请联系管理员检查配置'
+        }
+      } finally {
+        loadingChapters.value = false
+        console.log('章节加载完成，最终状态:', {
+          loading: loadingChapters.value,
+          chapters: availableChapters.value.length,
+          error: chaptersLoadError.value
+        })
+      }
+    }
+    
+    // 重置纯文本资源表单
+    const resetTextForm = () => {
+      textResourceForm.value = {
+        title: '',
+        subject: '',
+        chapter: '',
+        content: '',
+        tags: '',
+        status: 'PUBLISHED'
+      }
+      if (textResourceEditorRef.value) {
+        textResourceEditorRef.value.clear()
+      }
+      availableChapters.value = []
+    }
+    
+    // 重置文件资源表单
+    const resetFileForm = () => {
+      uploadForm.value = {
+        title: '',
+        description: '',
+        subject: '',
+        chapter: '',
+        type: '',
+        difficulty: '',
+        tags: '',
+        status: 'PUBLISHED',
+        duration: null
+      }
+      selectedFile.value = null
+      uploadProgress.value = 0
+      if (fileInput.value) {
+        fileInput.value.value = ''
+      }
+      availableChapters.value = []
+    }
+    
+    // 监听科目变化，自动加载章节（使用 watch 作为备用方案）
+    watch(() => textResourceForm.value.subject, (newSubject) => {
+      if (newSubject && publishMode.value === 'text') {
+        loadChaptersForSubject(newSubject)
+      }
+    })
+    
+    watch(() => uploadForm.value.subject, (newSubject) => {
+      if (newSubject && publishMode.value === 'file') {
+        loadChaptersForSubject(newSubject)
+      }
+    })
+    
+    // 触发文件选择
+    const triggerFileInput = () => {
+      if (fileInput.value) {
+        fileInput.value.click()
+      }
+    }
+    
+    // 清除选中的文件
+    const clearSelectedFile = () => {
+      selectedFile.value = null
+      if (fileInput.value) {
+        fileInput.value.value = ''
+      }
+    }
+    
+
+    // 获取文件URL
+    const getResourceFileUrl = (url) => {
+      if (!url) return '#'
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        return url
+      }
+      if (url.startsWith('/api/files/')) {
+        return url
+      }
+      return `/api/files/${url}`
+    }
+
+    // 获取过滤后的资源
+    const filteredResources = computed(() => {
+      // 根据筛选条件选择数据源
+      let sourceResources = []
+      if (currentFilter.value === 'my' && isInstructor.value) {
+        // "我的发布"模式：使用 myResources
+        sourceResources = myResources.value
+      } else {
+        // 其他模式：使用 resources
+        sourceResources = resources.value
+      }
+      
+      let filtered = sourceResources
+
+      // 搜索过滤
+      if (resourceSearchQuery.value && resourceSearchQuery.value.trim()) {
+        const query = resourceSearchQuery.value.toLowerCase().trim()
+        filtered = filtered.filter(r => {
+          const titleMatch = r.title?.toLowerCase().includes(query)
+          const descMatch = r.description?.toLowerCase().includes(query)
+          const tagMatch = r.tags?.some(tag => tag.toLowerCase().includes(query))
+          const subjectMatch = r.subject?.toLowerCase().includes(query)
+          return titleMatch || descMatch || tagMatch || subjectMatch
+        })
+      }
+
+      // 按学科过滤
+      const subjectMap = {
+        'data-structure': '数据结构',
+        'os': '操作系统',
+        'network': '计算机网络',
+        'architecture': '计算机组成原理',
+        'algorithm': '算法',
+        'programming': 'C/C++程序设计'
+      }
+      const subjectName = subjectMap[selectedSubject.value]
+      if (subjectName) {
+        filtered = filtered.filter(r => r.subject === subjectName)
+      }
+
+      // 按类型过滤（排除"我的发布"筛选）
+      if (currentFilter.value !== 'all' && currentFilter.value !== 'my') {
+        const typeMap = {
+          'video': 'video',
+          'document': 'document',
+          'exercise': 'exercise',
+          'test': 'exercise' // 模拟试题也归类为exercise
+        }
+        const type = typeMap[currentFilter.value]
+        if (type) {
+          filtered = filtered.filter(r => r.type === type)
+        }
+      }
+
+      // 排序
+      if (sortBy.value === 'newest') {
+        filtered = [...filtered].sort((a, b) => {
+          // 优先按创建时间排序，如果没有则按ID
+          if (a.createdAt && b.createdAt) {
+            return new Date(b.createdAt) - new Date(a.createdAt)
+          }
+          return (b.id || 0) - (a.id || 0)
+        })
+      } else if (sortBy.value === 'popular') {
+        filtered = [...filtered].sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+      } else if (sortBy.value === 'easy-hard') {
+        const difficultyOrder = { '初级': 1, '中级': 2, '高级': 3 }
+        filtered = [...filtered].sort((a, b) => 
+          (difficultyOrder[a.difficulty] || 0) - (difficultyOrder[b.difficulty] || 0)
+        )
+      } else if (sortBy.value === 'hard-easy') {
+        const difficultyOrder = { '初级': 1, '中级': 2, '高级': 3 }
+        filtered = [...filtered].sort((a, b) => 
+          (difficultyOrder[b.difficulty] || 0) - (difficultyOrder[a.difficulty] || 0)
+        )
+      }
+
+      return filtered
+    })
+
+    // 资源搜索相关
+    const resourceSearchQuery = ref('')
+    const currentPageNum = ref(1)
+    const pageSize = ref(10)
+    
+    // 处理资源搜索
+    const handleResourceSearch = () => {
+      currentPageNum.value = 1 // 搜索时重置到第一页
+    }
+    
+    // 分页后的资源列表
+    const paginatedResources = computed(() => {
+      const start = (currentPageNum.value - 1) * pageSize.value
+      const end = start + pageSize.value
+      return filteredResources.value.slice(start, end)
+    })
+    
+    // 总页数
+    const totalPages = computed(() => {
+      return Math.ceil(filteredResources.value.length / pageSize.value)
+    })
+    
+    // 跳转到指定页
+    const goToPage = (page) => {
+      if (page >= 1 && page <= totalPages.value) {
+        currentPageNum.value = page
+        // 滚动到顶部
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    
+    // 获取资源类型图标
+    const getResourceTypeIcon = (resource) => {
+      // 如果传入的是对象，获取其类型
+      const type = typeof resource === 'string' ? resource : (resource?.type || 'other')
+      const resourceMode = typeof resource === 'object' ? resource?.resourceMode : null
+      
+      // 文本资源使用特殊图标
+      if (resourceMode === 'TEXT' || type === 'text') {
+        return 'fas fa-file-alt'
+      }
+      
+      const iconMap = {
+        'video': 'fas fa-play-circle',
+        'document': 'fas fa-file-alt',
+        'exercise': 'fas fa-list-ul',
+        'image': 'fas fa-image',
+        'text': 'fas fa-file-alt',
+        'other': 'fas fa-file'
+      }
+      return iconMap[type] || 'fas fa-file'
+    }
+    
+    // 获取文本资源预览（前200字）
+    const getTextPreview = (content) => {
+      if (!content) return ''
+      // 移除HTML标签，获取纯文本
+      const text = content.replace(/<[^>]*>/g, '')
+      // 截取前200字
+      const preview = text.length > 200 ? text.substring(0, 200) + '...' : text
+      return preview
+    }
+    
+    // 检查用户是否有权限管理资源
+    const canManageResource = (resource) => {
+      if (!isInstructor.value) return false
+      if (!userInfo.value) return false
+      
+      // 管理员可以管理所有资源
+      if (userRole.value?.toLowerCase() === 'admin') {
+        return true
+      }
+      
+      // 教师只能管理自己发布的资源
+      const userId = userInfo.value.id
+      // 优先使用 createdById（后端返回的字段），如果没有则尝试从 createdBy 对象获取
+      const createdById = resource.createdById || 
+                         (resource.createdBy && (typeof resource.createdBy === 'object' ? resource.createdBy.id : resource.createdBy))
+      
+      if (!createdById) return false
+      
+      return userId === createdById
+    }
+    
+    // 编辑资源
+    const editResource = (resource) => {
+      if (resource.resourceMode === 'TEXT') {
+        // 编辑纯文本资源
+        publishMode.value = 'text'
+        textResourceForm.value = {
+          title: resource.title,
+          subject: resource.subject,
+          chapter: resource.chapter || '',
+          content: resource.content || '',
+          tags: resource.tags ? resource.tags.join(',') : '',
+          status: resource.status || 'PUBLISHED'
+        }
+        // 滚动到发布区域
+        nextTick(() => {
+          const publishSection = document.querySelector('.resource-publish-section')
+          if (publishSection) {
+            publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          // 编辑器内容会通过 v-model 自动更新，如果需要手动设置可以使用：
+          if (textResourceEditorRef.value && resource.content) {
+            textResourceEditorRef.value.setHtml(resource.content)
+            // 同时更新表单数据
+            textResourceForm.value.content = resource.content
+          }
+        })
+      } else {
+        // 编辑文件资源
+        publishMode.value = 'file'
+        uploadForm.value = {
+          title: resource.title,
+          description: resource.description || '',
+          subject: resource.subject,
+          chapter: resource.chapter || '',
+          type: resource.type || '',
+          difficulty: resource.difficulty || '',
+          tags: resource.tags ? resource.tags.join(',') : '',
+          status: resource.status || 'PUBLISHED',
+          duration: resource.duration || null
+        }
+        // 滚动到发布区域
+        nextTick(() => {
+          const publishSection = document.querySelector('.resource-publish-section')
+          if (publishSection) {
+            publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        })
+      }
+    }
+    
+    // 删除资源
+    const deleteResource = async (resourceId) => {
+      if (!confirm('确定要删除这个资源吗？此操作不可恢复。')) {
+        return
+      }
+      
+      try {
+        const response = await apiClient.delete(`/api/resources/${resourceId}`)
+        if (response.data.success) {
+          alert('资源删除成功')
+          await loadResources()
+          // 如果当前在"我的发布"模式，也重新加载我的发布
+          if (currentFilter.value === 'my' && isInstructor.value) {
+            await loadMyResources()
+          }
+        } else {
+          alert('删除失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('删除失败:', error)
+        alert('删除失败: ' + (error.response?.data?.message || error.message))
+      }
+    }
+    
+    // 获取视频缩略图（占位符）
+    const getVideoThumbnail = (url) => {
+      // 这里可以后续实现视频缩略图生成
+      // 暂时返回一个占位图
+      return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgZmlsbD0iIzMzMzMzMyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5LiK5LygPC90ZXh0Pjwvc3ZnPg=='
+    }
+    
+    // 处理图片加载错误
+    const handleImageError = (event) => {
+      event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgZmlsbD0iI2VlZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5Zu+54mH5pyq5Yqg6L29PC90ZXh0Pjwvc3ZnPg=='
+    }
+    
+    // 获取资源类型标签
+    const getResourceTypeLabel = (type) => {
+      const labelMap = {
+        'video': '视频',
+        'document': '文档',
+        'exercise': '习题',
+        'image': '图片',
+        'other': '其他'
+      }
+      return labelMap[type] || '其他'
+    }
+    
+    // 获取难度样式类
+    const getDifficultyClass = (difficulty) => {
+      if (difficulty === '初级') return 'easy'
+      if (difficulty === '中级') return 'medium'
+      if (difficulty === '高级') return 'hard'
+      return 'easy'
+    }
+    
+    // 格式化时长
+    const formatDuration = (minutes) => {
+      if (!minutes) return ''
+      const hours = Math.floor(minutes / 60)
+      const mins = minutes % 60
+      if (hours > 0) {
+        return `${hours}小时${mins}分钟`
+      }
+      return `${mins}分钟`
+    }
+    
+    // 判断资源是否可预览
+    const isPreviewable = (type) => {
+      return ['video', 'image', 'document'].includes(type)
+    }
+    
+    // 预览资源
+    const previewResource = (resource) => {
+      selectedResource.value = resource
+      showResourcePreview.value = true
+    }
+    
+    // 下载资源
+    const downloadResource = async (resource) => {
+      if (!resource.url) {
+        alert('资源文件不存在')
+        return
+      }
+      
+      try {
+        // 尝试增加下载次数（如果接口存在）
+        try {
+          await apiClient.post(`/api/resources/${resource.id}/download`)
+        } catch (e) {
+          // 如果接口不存在，忽略错误
+          console.log('下载统计接口不存在，跳过')
+        }
+        // 打开下载链接
+        const link = document.createElement('a')
+        link.href = getResourceFileUrl(resource.url)
+        link.download = resource.fileName || resource.title
+        link.target = '_blank'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        // 刷新资源列表以更新下载次数
+        setTimeout(() => {
+          loadResources()
+        }, 500)
+      } catch (error) {
+        console.error('下载失败:', error)
+        // 即使API失败，也尝试直接下载
+        window.open(getResourceFileUrl(resource.url), '_blank')
+      }
+    }
+    
+    // 记录资源浏览
+    const recordResourceView = async (resource) => {
+      try {
+        await apiClient.get(`/api/resources/${resource.id}`)
+        // 添加到最近浏览
+        addToRecentResources(resource)
+      } catch (error) {
+        console.error('记录浏览失败:', error)
+      }
+    }
+    
+    // 添加到最近浏览
+    const addToRecentResources = (resource) => {
+      try {
+        let recent = JSON.parse(localStorage.getItem('recentResources') || '[]')
+        // 移除已存在的相同资源
+        recent = recent.filter(r => r.id !== resource.id)
+        // 添加到开头
+        recent.unshift({
+          id: resource.id,
+          title: resource.title,
+          url: resource.url
+        })
+        // 只保留最近10个
+        recent = recent.slice(0, 10)
+        localStorage.setItem('recentResources', JSON.stringify(recent))
+      } catch (error) {
+        console.error('保存最近浏览失败:', error)
+      }
+    }
+    
+    // 获取最近浏览的资源
+    const recentResources = computed(() => {
+      try {
+        const recent = JSON.parse(localStorage.getItem('recentResources') || '[]')
+        // 从当前资源列表中匹配完整信息
+        return recent.map(r => {
+          return resources.value.find(res => res.id === r.id) || r
+        }).filter(r => r)
+      } catch (error) {
+        return []
+      }
+    })
+    
+    // 获取推荐资源（热门资源）
+    const recommendedResources = computed(() => {
+      // 按浏览次数排序，取前5个
+      return [...resources.value]
+        .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+        .slice(0, 5)
+    })
+    
+    // 获取学科资源数量
+    const getSubjectCount = (subjectName) => {
+      return resources.value.filter(r => r.subject === subjectName).length
+    }
+    
+    // 查看资源
+    const viewResource = (resource) => {
+      if (resource.url) {
+        recordResourceView(resource)
+        window.open(getResourceFileUrl(resource.url), '_blank')
+      } else {
+        previewResource(resource)
+      }
+    }
+    
+    // 资源预览相关
+    const showResourcePreview = ref(false)
+    const selectedResource = ref(null)
+    
+    // 关闭资源预览
+    const closeResourcePreview = () => {
+      showResourcePreview.value = false
+      selectedResource.value = null
+    }
+    
+    // 监听筛选条件变化，重置页码
+    watch([selectedSubject, currentFilter, sortBy, resourceSearchQuery], () => {
+      currentPageNum.value = 1
+    })
 
     // 处理回答问题按钮点击事件
     const handleAnswerQuestion = (questionId) => {
@@ -1448,6 +3079,15 @@ export default {
       if (newPage === 'qa') {
         loadQuestions()
         fetchStatistics()
+      } else if (newPage === 'learning-resources') {
+        loadResources()
+      }
+    })
+
+    // 组件挂载时加载资源
+    onMounted(() => {
+      if (currentPage.value === 'learning-resources') {
+        loadResources()
       }
     })
 
@@ -1510,6 +3150,8 @@ export default {
       isAdmin,
       searchQuery,
       selectedSubject,
+      selectedChapter,
+      expandedSubjects,
       currentFilter,
       sortBy,
       qaFilter,
@@ -1522,8 +3164,10 @@ export default {
       toolbarRef,
       editorConfig,
       answerEditorConfig,
+      textResourceEditorConfig,
       handleCreated,
       handleAnswerEditorCreated,
+      handleTextResourceEditorCreated,
       handleChange,
       handleAnswerChange,
       submittingQuestion,
@@ -1539,10 +3183,75 @@ export default {
 
       switchPage,
       selectSubject,
+      toggleSubject,
+      selectChapter,
+      loadResourcesByChapter,
+      getChapterCount,
       setFilter,
       setQAFilter,
       performSearch,
       handleUploadResource,
+      resources,
+      resourcesLoading,
+      filteredResources,
+      loadResources,
+      getResourceFileUrl,
+      showUploadDialog,
+      selectedFile,
+      uploading,
+      uploadProgress,
+      fileInput,
+      uploadForm,
+      closeUploadDialog,
+      handleFileSelect,
+      formatFileSize,
+      handleResourceUpload,
+      // 资源发布相关
+      publishMode,
+      textResourceForm,
+      textResourceEditorRef,
+      publishingTextResource,
+      availableChapters,
+      loadingChapters,
+      chaptersLoadError,
+      handlePublishTextResource,
+      handlePublishFileResource,
+      loadChaptersForSubject,
+      resetTextForm,
+      resetFileForm,
+      triggerFileInput,
+      clearSelectedFile,
+      // 我的发布相关
+      myResources,
+      loadingMyResources,
+      loadMyResources,
+      // 新增的资源相关功能
+      resourceSearchQuery,
+      handleResourceSearch,
+      paginatedResources,
+      currentPageNum,
+      totalPages,
+      goToPage,
+      getResourceTypeIcon,
+      getTextPreview,
+      canManageResource,
+      editResource,
+      deleteResource,
+      getVideoThumbnail,
+      handleImageError,
+      getDifficultyClass,
+      formatDuration,
+      isPreviewable,
+      previewResource,
+      downloadResource,
+      recordResourceView,
+      recentResources,
+      recommendedResources,
+      getSubjectCount,
+      showResourcePreview,
+      selectedResource,
+      closeResourcePreview,
+      getResourceTypeLabel,
       handleAnswerQuestion,
       openAnswerModal,
       closeAnswerModal,
@@ -1563,7 +3272,8 @@ export default {
 
       handleAnswerAccepted,
       handleAnswerDeleted,
-      handleAnswerUpdated
+      handleAnswerUpdated,
+      viewResource
     }
   }
 }
@@ -2061,6 +3771,8 @@ body {
 .filter-section {
   display: flex;
   gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .filter-btn {
@@ -2083,6 +3795,46 @@ body {
   border-color: var(--primary-color);
 }
 
+/* 上传资源按钮特殊样式 */
+.upload-resource-btn {
+  background-color: #28a745;
+  color: var(--white);
+  border-color: #28a745;
+  font-weight: 600;
+  margin-left: auto; /* 自动靠右对齐 */
+}
+
+.upload-resource-btn:hover {
+  background-color: #218838;
+  border-color: #1e7e34;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+}
+
+.upload-resource-btn i {
+  font-size: 1.1em;
+}
+
+/* 上传资源按钮特殊样式 */
+.upload-resource-btn {
+  background-color: #28a745;
+  color: var(--white);
+  border-color: #28a745;
+  font-weight: 600;
+  margin-left: auto; /* 自动靠右对齐 */
+}
+
+.upload-resource-btn:hover {
+  background-color: #218838;
+  border-color: #1e7e34;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+}
+
+.upload-resource-btn i {
+  font-size: 1.1em;
+}
+
 .sort-select {
   padding: 1rem 1.5rem;
   border: 1px solid var(--border-color);
@@ -2092,12 +3844,358 @@ body {
   cursor: pointer;
 }
 
+/* 资源搜索框 */
+.resource-search-box {
+  margin-bottom: 2rem;
+}
+
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-wrapper .search-icon {
+  position: absolute;
+  left: 1.5rem;
+  color: var(--text-light);
+  font-size: 1.4rem;
+}
+
+.search-input {
+  width: 100%;
+  padding: 1.2rem 1.5rem 1.2rem 4.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  font-size: 1.4rem;
+  transition: var(--transition);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1);
+}
+
+.clear-search-btn {
+  position: absolute;
+  right: 1.5rem;
+  background: none;
+  border: none;
+  color: var(--text-light);
+  cursor: pointer;
+  padding: 0.5rem;
+  font-size: 1.2rem;
+  transition: var(--transition);
+}
+
+.clear-search-btn:hover {
+  color: var(--text-dark);
+}
+
+/* 资源列表 */
 .resource-list {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
+.resource-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.resource-card {
+  display: flex;
+  align-items: flex-start;
+  padding: 2rem;
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  transition: var(--transition);
+  gap: 1.5rem;
+}
+
+.resource-card:hover {
+  border-color: var(--primary-color);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.1);
+  transform: translateY(-2px);
+}
+
+/* 资源类型图标 */
+.resource-icon {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4rem;
+  flex-shrink: 0;
+}
+
+.resource-icon.type-video {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.resource-icon.type-document {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: white;
+}
+
+.resource-icon.type-exercise {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  color: white;
+}
+
+.resource-icon.type-image {
+  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+  color: white;
+}
+
+.resource-icon.type-other {
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  color: white;
+}
+
+/* 资源内容 */
+.resource-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.resource-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  gap: 1rem;
+}
+
+.resource-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+}
+
+.resource-title a {
+  color: var(--text-dark);
+  text-decoration: none;
+  transition: var(--transition);
+}
+
+.resource-title a:hover {
+  color: var(--primary-color);
+}
+
+.resource-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+  background: var(--white);
+  color: var(--text-medium);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.action-btn:hover {
+  background: var(--primary-color);
+  color: var(--white);
+  border-color: var(--primary-color);
+}
+
+.resource-description {
+  font-size: 1.4rem;
+  color: var(--text-medium);
+  margin-bottom: 1rem;
+  line-height: 1.6;
+}
+
+/* 资源标签 */
+.resource-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.tag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 1rem;
+  background: var(--bg-light);
+  border-radius: 1.6rem;
+  font-size: 1.2rem;
+  color: var(--text-medium);
+}
+
+.tag-item i {
+  font-size: 1rem;
+  color: var(--primary-color);
+}
+
+.tag-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 1rem;
+  color: var(--text-light);
+  font-size: 1.2rem;
+}
+
+/* 资源元信息 */
+.resource-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.2rem;
+  color: var(--text-medium);
+}
+
+.meta-item i {
+  color: var(--text-light);
+}
+
+/* 资源统计 */
+.resource-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.2rem;
+  color: var(--text-light);
+}
+
+.stat-item i {
+  color: var(--text-light);
+}
+
+/* 加载状态 */
+.loading-state {
+  text-align: center;
+  padding: 4rem 2rem;
+}
+
+.loading-spinner {
+  font-size: 3rem;
+  color: var(--primary-color);
+  margin-bottom: 1rem;
+}
+
+/* 空状态 */
+.empty-state {
+  text-align: center;
+  padding: 6rem 2rem;
+}
+
+.empty-icon {
+  font-size: 6rem;
+  color: var(--text-light);
+  margin-bottom: 2rem;
+  opacity: 0.5;
+}
+
+.empty-state h3 {
+  font-size: 2rem;
+  color: var(--text-dark);
+  margin-bottom: 1rem;
+}
+
+.empty-state p {
+  font-size: 1.4rem;
+  color: var(--text-medium);
+  margin-bottom: 2rem;
+}
+
+.btn-upload-empty {
+  padding: 1.2rem 2.4rem;
+  background: #28a745;
+  color: white;
+  border: none;
+  border-radius: 0.8rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.btn-upload-empty:hover {
+  background: #218838;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+/* 分页 */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2rem;
+  margin-top: 3rem;
+  padding: 2rem;
+}
+
+.page-btn {
+  padding: 1rem 2rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  background: var(--white);
+  color: var(--text-dark);
+  font-size: 1.4rem;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: var(--primary-color);
+  color: var(--white);
+  border-color: var(--primary-color);
+}
+
+.page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-info {
+  font-size: 1.4rem;
+  color: var(--text-medium);
+}
+
+/* 旧样式保留（兼容） */
 .item-card {
   display: flex;
   align-items: center;
@@ -2505,6 +4603,12 @@ body {
     justify-content: center;
   }
   
+  .upload-resource-btn {
+    margin-left: 0; /* 在小屏幕上取消自动靠右 */
+    width: 100%;
+    justify-content: center;
+  }
+  
   .qa-actions {
     flex-direction: column;
     gap: 2rem;
@@ -2871,4 +4975,627 @@ body {
 .answer-modal .modal-body {
   padding: 3rem;
 }
+/* 上传资源对话框样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #333;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close-btn:hover {
+  color: #333;
+}
+
+.resource-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-weight: 500;
+  color: #333;
+  font-size: 14px;
+}
+
+.form-group .required {
+  color: #f56c6c;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #409EFF;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.file-input {
+  padding: 8px;
+}
+
+.file-info {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #f5f5f5;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+.file-info p {
+  margin: 4px 0;
+}
+
+.upload-progress {
+  margin-top: 10px;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 8px;
+  background-color: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  background-color: #409EFF;
+  transition: width 0.3s;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #e0e0e0;
+}
+
+.btn-cancel,
+.btn-submit {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s;
+}
+
+.btn-cancel {
+  background-color: #f5f5f5;
+  color: #333;
+}
+
+.btn-cancel:hover {
+  background-color: #e0e0e0;
+}
+
+.btn-submit {
+  background-color: #409EFF;
+  color: white;
+}
+
+.btn-submit:hover:not(:disabled) {
+  background-color: #66b1ff;
+}
+
+.btn-submit:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+/* 资源预览模态框样式 */
+.resource-preview-modal {
+  max-width: 900px;
+  width: 95%;
+}
+
+.resource-preview-description {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: var(--bg-light);
+  border-radius: 0.8rem;
+}
+
+.resource-preview-description p {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.6;
+  color: var(--text-dark);
+}
+
+.resource-preview-meta {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: var(--bg-light);
+  border-radius: 0.8rem;
+}
+
+.meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.meta-label {
+  font-weight: 600;
+  color: var(--text-medium);
+  font-size: 1.3rem;
+}
+
+.meta-value {
+  color: var(--text-dark);
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.resource-preview-tags {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: var(--bg-light);
+  border-radius: 0.8rem;
+}
+
+.tags-label {
+  font-weight: 600;
+  color: var(--text-medium);
+  font-size: 1.3rem;
+  margin-right: 1rem;
+}
+
+.resource-preview-video,
+.resource-preview-image {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.preview-video {
+  width: 100%;
+  max-width: 800px;
+  border-radius: 0.8rem;
+  background: #000;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 500px;
+  border-radius: 0.8rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.resource-preview-document {
+  margin-bottom: 2rem;
+  padding: 3rem;
+  text-align: center;
+  background: var(--bg-light);
+  border-radius: 0.8rem;
+}
+
+.document-preview-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.document-preview-info i {
+  font-size: 4rem;
+  color: var(--primary-color);
+}
+
+.document-preview-info p {
+  font-size: 1.4rem;
+  color: var(--text-medium);
+  margin: 0;
+}
+
+.resource-preview-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.btn-preview-action {
+  padding: 1rem 2rem;
+  border: none;
+  border-radius: 0.8rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  text-decoration: none;
+}
+
+.btn-preview-action:first-child {
+  background: var(--primary-color);
+  color: white;
+}
+
+.btn-preview-action:first-child:hover {
+  background: #0056b3;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+}
+
+.btn-preview-action:last-child {
+  background: var(--white);
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+}
+
+.btn-preview-action:last-child:hover {
+  background: var(--primary-color);
+  color: white;
+}
+
+/* 最近浏览项样式 */
+.recent-item {
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.recent-item:hover {
+  background: var(--bg-light);
+  padding-left: 1rem;
+}
+
+.recent-item i {
+  color: var(--text-light);
+  font-size: 1.2rem;
+}
+
+.difficulty-easy-bg {
+  background: rgba(82, 196, 26, 0.1);
+  color: #52c41a;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.difficulty-medium-bg {
+  background: rgba(250, 173, 20, 0.1);
+  color: #faad14;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.difficulty-hard-bg {
+  background: rgba(245, 34, 45, 0.1);
+  color: #f5222d;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+/* 资源发布区域样式 */
+.resource-publish-section {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid #e0e0e0;
+}
+
+.publish-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.publish-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #333;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.publish-mode-tabs {
+  display: flex;
+  gap: 12px;
+}
+
+.mode-tab {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.mode-tab:hover {
+  border-color: #4caf50;
+  color: #4caf50;
+}
+
+.mode-tab.active {
+  background: #4caf50;
+  color: white;
+  border-color: #4caf50;
+}
+
+.file-upload-area {
+  border: 2px dashed #ddd;
+  border-radius: 8px;
+  padding: 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: white;
+}
+
+.file-upload-area:hover {
+  border-color: #4caf50;
+  background: #f0f9f0;
+}
+
+.file-upload-area.has-file {
+  border-color: #4caf50;
+  background: #f0f9f0;
+}
+
+.file-upload-placeholder {
+  color: #666;
+}
+
+.file-upload-placeholder i {
+  font-size: 48px;
+  color: #999;
+  margin-bottom: 12px;
+}
+
+.file-hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 8px;
+}
+
+.file-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: white;
+  border-radius: 6px;
+}
+
+.file-selected i {
+  font-size: 24px;
+  color: #4caf50;
+}
+
+.file-size {
+  color: #999;
+  font-size: 12px;
+}
+
+.btn-remove-file {
+  background: #f56c6c;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+/* 章节节点样式 */
+.chapter-node {
+  padding-left: 32px !important;
+  font-size: 14px;
+}
+
+.chapter-node.active {
+  background: #e8f5e9;
+  color: #4caf50;
+  font-weight: 600;
+}
+
+.expand-icon {
+  margin-left: auto;
+  transition: transform 0.3s;
+  font-size: 12px;
+}
+
+.expand-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* 草稿资源样式 */
+.draft-resource {
+  opacity: 0.8;
+  border-left: 4px solid #ff9800;
+}
+
+.draft-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #ff9800;
+  color: white;
+  border-radius: 4px;
+  font-size: 12px;
+  margin-left: 8px;
+  font-weight: normal;
+}
+
+/* 资源章节标签 */
+.resource-chapter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: #e3f2fd;
+  color: #1976d2;
+  border-radius: 12px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* 文本资源预览 */
+.resource-text-preview {
+  margin: 12px 0;
+  padding: 12px;
+  background: #f5f5f5;
+  border-radius: 6px;
+  color: #666;
+  font-size: 14px;
+  line-height: 1.6;
+  max-height: 120px;
+  overflow: hidden;
+}
+
+/* 视频/图片缩略图 */
+.resource-video-thumbnail,
+.resource-image-thumbnail {
+  margin: 12px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  max-height: 200px;
+}
+
+.resource-video-thumbnail img,
+.resource-image-thumbnail img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.play-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.file-meta {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #666;
+}
+
+.file-meta span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 编辑器包装器 */
+.editor-wrapper {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.editor-wrapper .w-e-text-container {
+  min-height: 300px;
+}
+
 </style>

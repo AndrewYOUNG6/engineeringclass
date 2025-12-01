@@ -4,27 +4,28 @@
 spring:
   # TiDB Cloud 数据源配置
   datasource:
-    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&connectTimeout=60000&socketTimeout=120000&autoReconnect=true&failOverReadOnly=false&maxReconnects=3&initialTimeout=2&useServerPrepStmts=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048&rewriteBatchedStatements=true
     username: 3idqV6EkMzFU5KX.root
     password: ypLMSQl9cpyFlTQe
     driver-class-name: com.mysql.cj.jdbc.Driver
     # Hikari 连接池配置
     hikari:
       maximum-pool-size: 20
-      minimum-idle: 10
-      connection-timeout: 30000
+      minimum-idle: 5  # 减少初始连接数，避免启动时过多连接
+      connection-timeout: 60000  # 增加到60秒
       idle-timeout: 600000
-      max-lifetime: 1800000
+      max-lifetime: 3600000  # 增加到1小时
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 10000  # 增加到10秒
       leak-detection-threshold: 60000
+      keepalive-time: 300000  # 连接保活时间（5分钟）
 
   # JPA 配置
   jpa:
     database-platform: org.hibernate.dialect.MySQL8Dialect
     show-sql: true
     hibernate:
-      ddl-auto: update
+      ddl-auto: update  # 自动创建/更新表结构
     properties:
       hibernate:
         format_sql: true
@@ -35,6 +36,10 @@ spring:
         # TiDB 优化配置
         dialect: org.hibernate.dialect.MySQL8Dialect
         storage_engine: innodb
+        # 优化元数据获取
+        jdbc.use_get_generated_keys: true
+        temp.use_jdbc_metadata_defaults: false
+        connection.provider_disables_autocommit: false
 
   # Redis 配置
   data:
@@ -62,7 +67,7 @@ spring:
 
 # 服务器配置
 server:
-  port: 8080
+  port: 8082
   servlet:
     context-path: /
     encoding:

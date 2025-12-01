@@ -52,22 +52,13 @@
         </div>
       </div>
       
-      <div class="card">
-        <h2>文件上传</h2>
-        <FileUpload />
-      </div>
     </div>
   </div>
 </template>
 
 <script>
-import FileUpload from '@/components/specific/FileUpload.vue'
-
 export default {
-  name: 'Admin',
-  components: {
-    FileUpload
-  }
+  name: 'Admin'
 }
 </script>
 

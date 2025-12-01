@@ -41,7 +41,17 @@ public class UploadService {
             redisProgressService.markChunkUploaded(request.getFileIdentifier(), request.getChunkNumber());
 
             // 检查是否所有分片都已上传完成
-            if (redisProgressService.isUploadComplete(request.getFileIdentifier())) {
+            // 对于单分片文件（totalChunks = 1），直接合并，不依赖 Redis
+            boolean isComplete = false;
+            if (request.getTotalChunks() == 1) {
+                // 单分片文件，直接完成
+                isComplete = true;
+            } else {
+                // 多分片文件，检查 Redis 进度
+                isComplete = redisProgressService.isUploadComplete(request.getFileIdentifier());
+            }
+
+            if (isComplete) {
                 // 合并所有分片
                 String filePath = fileStorageService.mergeChunks(
                         request.getFileIdentifier(),
@@ -52,10 +62,14 @@ public class UploadService {
                 // 清理Redis中的进度记录
                 redisProgressService.clearProgress(request.getFileIdentifier());
 
+                // 生成文件访问URL
+                String fileUrl = "/api/files/" + request.getFileName();
+
                 response.setSuccess(true);
                 response.setMessage("文件上传完成");
                 response.setFileIdentifier(request.getFileIdentifier());
                 response.setFilePath(filePath);
+                response.setFileUrl(fileUrl);
             } else {
                 // 返回当前上传进度
                 double percentage = redisProgressService.getUploadPercentage(request.getFileIdentifier());
@@ -73,6 +87,9 @@ public class UploadService {
                 response.setProgress(progress);
             }
         } catch (IOException e) {
+            response.setSuccess(false);
+            response.setMessage("文件上传失败: " + e.getMessage());
+        } catch (Exception e) {
             response.setSuccess(false);
             response.setMessage("文件上传失败: " + e.getMessage());
         }

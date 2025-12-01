@@ -1,71 +1,71 @@
 package com.example.computerscience.service;
 
 import com.example.computerscience.entity.Resource;
+import com.example.computerscience.entity.User;
+import com.example.computerscience.repository.ResourceRepository;
+import com.example.computerscience.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import java.util.ArrayList;
-import java.util.Arrays;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 /**
  * 学习资源服务类
+ * 使用TiDB数据库存储资源信息
  */
 @Service
 public class ResourceService {
-    // 模拟数据库存储
-    private static final List<Resource> resourceDatabase = new ArrayList<>();
+    
+    @Autowired
+    private ResourceRepository resourceRepository;
+    
+    @Autowired
+    private UserRepository userRepository;
     
     @Autowired
     private CacheService cacheService;
 
-    // 初始化一些测试数据
-    static {
-        resourceDatabase.add(new Resource(1L, "数据结构导论 - 基础数据结构总览与核心概念详解", 
-            "数据结构是计算机科学的基础，本课程将介绍各种基础数据结构的概念和应用", 
-            "数据结构", "video", "初级", "/resources/video/1", 90L, 1024, 2150, 
-            Arrays.asList("数据结构", "基础", "导论")));
-        
-        resourceDatabase.add(new Resource(2L, "线索二叉树与二叉树非递归遍历专题讲解", 
-            "深入讲解线索二叉树的概念和应用，以及二叉树的非递归遍历算法实现", 
-            "数据结构", "video", "中级", "/resources/video/2", 120L, 864, 1862, 
-            Arrays.asList("二叉树", "遍历", "线索二叉树")));
-        
-        resourceDatabase.add(new Resource(3L, "图论算法实战：最短路径、最小生成树解题思路", 
-            "通过实际案例讲解图论中的经典算法，包括最短路径和最小生成树问题", 
-            "数据结构", "video", "高级", "/resources/video/3", 180L, 726, 1560, 
-            Arrays.asList("图论", "最短路径", "最小生成树")));
-        
-        resourceDatabase.add(new Resource(4L, "排序算法大比拼：从插入排序到堆排序的全面解析", 
-            "详细解析各种排序算法的原理和实现，比较它们的时间复杂度和适用场景", 
-            "数据结构", "document", "中级", "/resources/document/4", 108L, 920, 1890, 
-            Arrays.asList("排序", "算法比较", "时间复杂度")));
-        
-        resourceDatabase.add(new Resource(5L, "2023考研数据结构真题解析 - 清华大学", 
-            "清华大学2023年考研数据结构真题详细解析，帮助考生掌握解题思路", 
-            "数据结构", "exercise", "高级", "/resources/exercise/5", 72L, 1054, 2560, 
-            Arrays.asList("真题", "清华大学", "考研")));
-        
-        resourceDatabase.add(new Resource(6L, "内部排序算法的性能比较与应用场景分析", 
-            "分析各种内部排序算法的性能特点，探讨在不同场景下的应用选择", 
-            "数据结构", "video", "中级", "/resources/video/6", 90L, 832, 1720, 
-            Arrays.asList("排序", "性能分析", "应用场景")));
-    }
-
     /**
-     * 获取所有学习资源
+     * 获取所有学习资源（仅已发布的，供学生查看）
      * @return 学习资源列表
      */
+    @SuppressWarnings("unchecked")
     public List<Resource> getAllResources() {
         // 检查缓存
-        String cacheKey = "all_resources";
+        String cacheKey = "all_published_resources";
         List<Resource> cachedResources = (List<Resource>) cacheService.get(cacheKey);
         if (cachedResources != null) {
             return cachedResources;
         }
         
-        // 缓存未命中，查询数据库
-        List<Resource> resources = new ArrayList<>(resourceDatabase);
+        // 缓存未命中，查询数据库（只查询已发布的资源）
+        List<Resource> resources = resourceRepository.findByStatus("PUBLISHED");
+        
+        // 缓存结果
+        cacheService.set(cacheKey, resources, 3600); // 1小时缓存
+        
+        return resources;
+    }
+    
+    /**
+     * 获取所有学习资源（包括草稿，供管理员和教师查看）
+     * @return 学习资源列表
+     */
+    @SuppressWarnings("unchecked")
+    public List<Resource> getAllResourcesIncludingDrafts() {
+        // 检查缓存
+        String cacheKey = "all_resources_including_drafts";
+        List<Resource> cachedResources = (List<Resource>) cacheService.get(cacheKey);
+        if (cachedResources != null) {
+            return cachedResources;
+        }
+        
+        // 缓存未命中，查询数据库（所有资源）
+        List<Resource> resources = resourceRepository.findAll();
         
         // 缓存结果
         cacheService.set(cacheKey, resources, 3600); // 1小时缓存
@@ -74,14 +74,41 @@ public class ResourceService {
     }
 
     /**
-     * 根据学科领域获取学习资源
+     * 分页获取所有学习资源
+     * @param pageable 分页参数
+     * @return 分页资源列表
+     */
+    public Page<Resource> getResources(Pageable pageable) {
+        return resourceRepository.findAll(pageable);
+    }
+
+    /**
+     * 根据学科领域获取学习资源（仅已发布的）
      * @param subject 学科领域
      * @return 学习资源列表
      */
     public List<Resource> getResourcesBySubject(String subject) {
-        return resourceDatabase.stream()
-                .filter(resource -> resource.getSubject().equals(subject))
-                .collect(Collectors.toList());
+        return resourceRepository.findBySubjectAndStatus(subject, "PUBLISHED");
+    }
+    
+    /**
+     * 根据学科领域和章节获取学习资源（仅已发布的）
+     * @param subject 学科领域
+     * @param chapter 章节名称
+     * @return 学习资源列表
+     */
+    public List<Resource> getResourcesBySubjectAndChapter(String subject, String chapter) {
+        return resourceRepository.findBySubjectAndChapterAndStatus(subject, chapter, "PUBLISHED");
+    }
+    
+    /**
+     * 根据学科领域和章节获取学习资源（包括草稿，供管理员和教师查看）
+     * @param subject 学科领域
+     * @param chapter 章节名称
+     * @return 学习资源列表
+     */
+    public List<Resource> getResourcesBySubjectAndChapterIncludingDrafts(String subject, String chapter) {
+        return resourceRepository.findBySubjectAndChapter(subject, chapter);
     }
 
     /**
@@ -90,35 +117,44 @@ public class ResourceService {
      * @return 学习资源列表
      */
     public List<Resource> getResourcesByType(String type) {
-        return resourceDatabase.stream()
-                .filter(resource -> resource.getType().equals(type))
-                .collect(Collectors.toList());
+        return resourceRepository.findByType(type);
     }
 
     /**
-     * 根据ID获取学习资源
+     * 根据ID获取学习资源（并增加浏览次数）
      * @param id 资源ID
      * @return 学习资源
      */
+    @Transactional
     public Resource getResourceById(Long id) {
-        // 检查缓存
-        Resource cachedResource = (Resource) cacheService.getResourceCache(id);
-        if (cachedResource != null) {
-            return cachedResource;
+        Optional<Resource> optional = resourceRepository.findById(id);
+        if (optional.isPresent()) {
+            Resource resource = optional.get();
+            // 增加浏览次数
+            resource.incrementViewCount();
+            resourceRepository.save(resource);
+            return resource;
         }
-        
-        // 缓存未命中，查询数据库
-        Resource resource = resourceDatabase.stream()
-                .filter(r -> r.getId().equals(id))
-                .findFirst()
-                .orElse(null);
-        
-        // 如果找到资源，缓存它
-        if (resource != null) {
-            cacheService.setResourceCache(id, resource);
+        return null;
+    }
+    
+    /**
+     * 根据ID获取学习资源（用于更新/删除操作，会加载 createdBy 字段）
+     * @param id 资源ID
+     * @return 学习资源
+     */
+    @Transactional
+    public Resource getResourceByIdForUpdate(Long id) {
+        Optional<Resource> optional = resourceRepository.findById(id);
+        if (optional.isPresent()) {
+            Resource resource = optional.get();
+            // 强制加载 createdBy 字段（用于权限检查）
+            if (resource.getCreatedBy() != null) {
+                resource.getCreatedBy().getId(); // 触发懒加载
+            }
+            return resource;
         }
-        
-        return resource;
+        return null;
     }
 
     /**
@@ -128,9 +164,7 @@ public class ResourceService {
      * @return 学习资源列表
      */
     public List<Resource> getResourcesBySubjectAndType(String subject, String type) {
-        return resourceDatabase.stream()
-                .filter(resource -> resource.getSubject().equals(subject) && resource.getType().equals(type))
-                .collect(Collectors.toList());
+        return resourceRepository.findBySubjectAndType(subject, type);
     }
 
     /**
@@ -139,12 +173,284 @@ public class ResourceService {
      * @return 匹配的学习资源列表
      */
     public List<Resource> searchResources(String keyword) {
-        return resourceDatabase.stream()
-                .filter(resource -> 
-                    resource.getTitle().toLowerCase().contains(keyword.toLowerCase()) ||
-                    resource.getDescription().toLowerCase().contains(keyword.toLowerCase()) ||
-                    resource.getTags().stream().anyMatch(tag -> tag.toLowerCase().contains(keyword.toLowerCase()))
-                )
-                .collect(Collectors.toList());
+        return resourceRepository.searchByKeyword(keyword);
+    }
+
+    /**
+     * 创建学习资源
+     * @param resource 资源对象
+     * @param createdById 创建者ID（可选）
+     * @return 创建的资源
+     */
+    @Transactional
+    public Resource createResource(Resource resource, Long createdById) {
+        // 设置创建者
+        if (createdById != null && createdById > 0) {
+            Optional<User> user = userRepository.findById(createdById);
+            user.ifPresent(resource::setCreatedBy);
+        }
+        
+        // 设置默认值
+        if (resource.getDownloadCount() == null) {
+            resource.setDownloadCount(0);
+        }
+        if (resource.getViewCount() == null) {
+            resource.setViewCount(0);
+        }
+        if (resource.getDuration() == null) {
+            resource.setDuration(0L);
+        }
+        if (resource.getTags() == null) {
+            resource.setTags(new java.util.ArrayList<>());
+        }
+        
+        // 保存到数据库
+        Resource saved = resourceRepository.save(resource);
+        
+        // 清除缓存
+        clearResourceCache();
+        
+        return saved;
+    }
+
+    /**
+     * 更新学习资源
+     * @param id 资源ID
+     * @param updatedResource 更新的资源对象
+     * @return 更新后的资源，如果不存在则返回null
+     */
+    @Transactional
+    public Resource updateResource(Long id, Resource updatedResource) {
+        if (id == null || id <= 0) {
+            return null;
+        }
+        
+        Optional<Resource> optional = resourceRepository.findById(id);
+        if (!optional.isPresent()) {
+            return null;
+        }
+        
+        Resource existing = optional.get();
+        
+        // 更新字段（只更新非空字段）
+        if (updatedResource.getTitle() != null) {
+            existing.setTitle(updatedResource.getTitle());
+        }
+        if (updatedResource.getDescription() != null) {
+            existing.setDescription(updatedResource.getDescription());
+        }
+        if (updatedResource.getSubject() != null) {
+            existing.setSubject(updatedResource.getSubject());
+        }
+        if (updatedResource.getChapter() != null) {
+            existing.setChapter(updatedResource.getChapter());
+        }
+        if (updatedResource.getType() != null) {
+            existing.setType(updatedResource.getType());
+        }
+        if (updatedResource.getResourceMode() != null) {
+            existing.setResourceMode(updatedResource.getResourceMode());
+        }
+        if (updatedResource.getContent() != null) {
+            existing.setContent(updatedResource.getContent());
+        }
+        if (updatedResource.getStatus() != null) {
+            existing.setStatus(updatedResource.getStatus());
+        }
+        if (updatedResource.getDifficulty() != null) {
+            existing.setDifficulty(updatedResource.getDifficulty());
+        }
+        if (updatedResource.getUrl() != null) {
+            existing.setUrl(updatedResource.getUrl());
+        }
+        if (updatedResource.getFileName() != null) {
+            existing.setFileName(updatedResource.getFileName());
+        }
+        if (updatedResource.getFileSize() != null) {
+            existing.setFileSize(updatedResource.getFileSize());
+        }
+        if (updatedResource.getDuration() != null) {
+            existing.setDuration(updatedResource.getDuration());
+        }
+        if (updatedResource.getTags() != null) {
+            existing.setTags(updatedResource.getTags());
+        }
+        
+        // 保存更新
+        Resource saved = resourceRepository.save(existing);
+        
+        // 清除缓存
+        clearResourceCache();
+        
+        return saved;
+    }
+
+    /**
+     * 删除学习资源
+     * @param id 资源ID
+     * @return 是否删除成功
+     */
+    @Transactional
+    public boolean deleteResource(Long id) {
+        if (id == null || id <= 0) {
+            return false;
+        }
+        
+        if (resourceRepository.existsById(id)) {
+            resourceRepository.deleteById(id);
+            // 清除缓存
+            clearResourceCache();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 增加下载次数
+     * @param id 资源ID
+     */
+    @Transactional
+    public void incrementDownloadCount(Long id) {
+        if (id != null && id > 0) {
+            resourceRepository.incrementDownloadCount(id);
+        }
+    }
+
+    /**
+     * 获取热门资源（按浏览次数）
+     * @param limit 返回数量
+     * @return 热门资源列表
+     */
+    public List<Resource> getPopularResources(int limit) {
+        return resourceRepository.findTop10ByOrderByViewCountDesc()
+                .stream()
+                .limit(limit)
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    /**
+     * 获取最新资源
+     * @param limit 返回数量
+     * @return 最新资源列表
+     */
+    public List<Resource> getLatestResources(int limit) {
+        return resourceRepository.findTop10ByOrderByCreatedAtDesc()
+                .stream()
+                .limit(limit)
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    /**
+     * 获取我的资源（教师查看自己发布的资源，包括草稿）
+     * @param userId 用户ID
+     * @return 资源列表
+     */
+    public List<Resource> getMyResources(Long userId) {
+        if (userId == null || userId <= 0) {
+            return new java.util.ArrayList<>();
+        }
+        return resourceRepository.findByCreatedByIdOrderByCreatedAtDesc(userId);
+    }
+    
+    /**
+     * 更新资源状态（发布/草稿）
+     * @param id 资源ID
+     * @param status 新状态
+     * @return 是否更新成功
+     */
+    @Transactional
+    public boolean updateResourceStatus(Long id, String status) {
+        if (id == null || id <= 0 || status == null) {
+            return false;
+        }
+        
+        Optional<Resource> optional = resourceRepository.findById(id);
+        if (!optional.isPresent()) {
+            return false;
+        }
+        
+        Resource resource = optional.get();
+        resource.setStatus(status);
+        resourceRepository.save(resource);
+        
+        // 清除缓存
+        clearResourceCache();
+        
+        return true;
+    }
+    
+    /**
+     * 检查用户是否有权限管理资源
+     * @param resource 资源对象
+     * @param userId 用户ID
+     * @param userRole 用户角色
+     * @return 是否有权限
+     */
+    public boolean canManageResource(Resource resource, Long userId, String userRole) {
+        if (resource == null || userId == null) {
+            return false;
+        }
+        
+        // 管理员可以管理所有资源
+        if ("ADMIN".equalsIgnoreCase(userRole) || "ROLE_ADMIN".equalsIgnoreCase(userRole)) {
+            return true;
+        }
+        
+        // 教师只能管理自己发布的资源
+        if ("TEACHER".equalsIgnoreCase(userRole) || 
+            "INSTRUCTOR".equalsIgnoreCase(userRole) || 
+            "ROLE_TEACHER".equalsIgnoreCase(userRole)) {
+            try {
+                // 处理懒加载的 createdBy 字段
+                User createdBy = resource.getCreatedBy();
+                if (createdBy == null) {
+                    // 如果 createdBy 为 null，尝试从数据库查询
+                    Resource fullResource = resourceRepository.findById(resource.getId()).orElse(null);
+                    if (fullResource != null) {
+                        createdBy = fullResource.getCreatedBy();
+                    }
+                }
+                
+                // 检查是否是资源创建者
+                return createdBy != null && createdBy.getId().equals(userId);
+            } catch (Exception e) {
+                // 如果获取 createdBy 失败，返回 false
+                return false;
+            }
+        }
+        
+        // 学生没有管理权限
+        return false;
+    }
+    
+    /**
+     * 创建纯文本资源
+     * @param resource 资源对象（包含content字段）
+     * @param createdById 创建者ID
+     * @return 创建的资源
+     */
+    @Transactional
+    public Resource createTextResource(Resource resource, Long createdById) {
+        // 设置资源模式为TEXT
+        resource.setResourceMode("TEXT");
+        // 如果没有设置类型，默认为text
+        if (resource.getType() == null || resource.getType().isEmpty()) {
+            resource.setType("text");
+        }
+        // 如果没有设置状态，默认为PUBLISHED
+        if (resource.getStatus() == null || resource.getStatus().isEmpty()) {
+            resource.setStatus("PUBLISHED");
+        }
+        
+        return createResource(resource, createdById);
+    }
+    
+    /**
+     * 清除资源相关缓存
+     */
+    private void clearResourceCache() {
+        cacheService.delete("all_resources");
+        cacheService.delete("all_published_resources");
+        cacheService.delete("all_resources_including_drafts");
     }
 }

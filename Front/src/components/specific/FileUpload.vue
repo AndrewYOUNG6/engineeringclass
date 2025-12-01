@@ -66,6 +66,29 @@
     <div v-if="canUpload && message" class="message" :class="{ 'success': messageType === 'success', 'error': messageType === 'error' }">
       {{ message }}
     </div>
+
+    <!-- 上传成功后的文件访问区域 -->
+    <div v-if="canUpload && uploadedFileUrl" class="upload-success">
+      <h3>文件上传成功！</h3>
+      <div class="file-access">
+        <p><strong>文件名：</strong>{{ selectedFile?.name }}</p>
+        <a :href="uploadedFileUrl" target="_blank" class="file-link">查看/下载文件</a>
+        
+        <!-- 视频文件播放器 -->
+        <div v-if="isVideoFile" class="video-player-container">
+          <h4>视频预览：</h4>
+          <video :src="uploadedFileUrl" controls class="video-player">
+            您的浏览器不支持视频播放。
+          </video>
+        </div>
+        
+        <!-- 图片文件预览 -->
+        <div v-if="isImageFile" class="image-preview-container">
+          <h4>图片预览：</h4>
+          <img :src="uploadedFileUrl" :alt="selectedFile?.name" class="image-preview" />
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -87,6 +110,7 @@ export default {
     const messageType = ref('');
     const canUpload = ref(false); // 是否有上传权限
     const currentUser = ref(null); // 当前用户信息
+    const uploadedFileUrl = ref(''); // 上传成功后的文件访问URL
 
     // 检查用户是否有上传权限
     const checkUploadPermission = () => {
@@ -188,8 +212,10 @@ export default {
         }
 
         if (currentChunk.value >= totalChunks.value) {
-          // 后端会自动在所有分片上传完成后合并文件，无需单独调用merge接口
-        showMessage('文件上传成功！', 'success');
+          // 后端会自动在所有分片上传完成后合并文件
+          // 最后一个分片上传完成后，响应中会包含fileUrl
+          // 由于我们在uploadChunk中已经保存了fileUrl，这里不需要再次获取
+          showMessage('文件上传成功！', 'success');
         }
       } catch (error) {
         console.error('上传失败:', error);
@@ -211,11 +237,28 @@ export default {
       currentChunk.value = 0;
       uploadProgress.value = 0;
       selectedFile.value = null;
+      uploadedFileUrl.value = '';
       message.value = '';
       if (fileInput.value) {
         fileInput.value.value = '';
       }
     };
+
+    // 判断是否为视频文件
+    const isVideoFile = computed(() => {
+      if (!selectedFile.value) return false;
+      const videoExtensions = ['mp4', 'webm', 'ogg', 'avi', 'mov', 'wmv', 'flv', 'mkv'];
+      const extension = selectedFile.value.name.split('.').pop()?.toLowerCase();
+      return extension && videoExtensions.includes(extension);
+    });
+
+    // 判断是否为图片文件
+    const isImageFile = computed(() => {
+      if (!selectedFile.value) return false;
+      const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'];
+      const extension = selectedFile.value.name.split('.').pop()?.toLowerCase();
+      return extension && imageExtensions.includes(extension);
+    });
 
     // 使用相对路径，通过 Vite 代理或 Nginx 转发到后端
     // 开发模式：通过 vite.config.js 的 proxy 配置转发到后端
@@ -284,6 +327,11 @@ export default {
         throw new Error(data.message || '分片上传失败');
       }
 
+      // 如果上传完成，保存文件URL
+      if (data.fileUrl) {
+        uploadedFileUrl.value = data.fileUrl;
+      }
+
       return data;
     };
 
@@ -315,6 +363,9 @@ export default {
       message,
       messageType,
       canUpload,
+      uploadedFileUrl,
+      isVideoFile,
+      isImageFile,
       handleFileSelect,
       handleDrop,
       startUpload,
@@ -509,5 +560,75 @@ export default {
   margin: 0;
   font-size: 16px;
   line-height: 1.5;
+}
+
+.upload-success {
+  margin-top: 20px;
+  padding: 20px;
+  background-color: #d4edda;
+  border: 1px solid #c3e6cb;
+  border-radius: 8px;
+}
+
+.upload-success h3 {
+  margin-top: 0;
+  color: #155724;
+}
+
+.file-access {
+  margin-top: 15px;
+}
+
+.file-access p {
+  margin: 10px 0;
+  color: #155724;
+}
+
+.file-link {
+  display: inline-block;
+  margin: 10px 0;
+  padding: 10px 20px;
+  background-color: #007bff;
+  color: white;
+  text-decoration: none;
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+.file-link:hover {
+  background-color: #0056b3;
+}
+
+.video-player-container {
+  margin-top: 20px;
+}
+
+.video-player-container h4 {
+  margin-bottom: 10px;
+  color: #155724;
+}
+
+.video-player {
+  width: 100%;
+  max-width: 800px;
+  height: auto;
+  border-radius: 4px;
+  background-color: #000;
+}
+
+.image-preview-container {
+  margin-top: 20px;
+}
+
+.image-preview-container h4 {
+  margin-bottom: 10px;
+  color: #155724;
+}
+
+.image-preview {
+  max-width: 100%;
+  max-height: 500px;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 </style>

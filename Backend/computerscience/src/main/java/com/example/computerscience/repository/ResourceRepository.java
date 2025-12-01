@@ -1,0 +1,158 @@
+package com.example.computerscience.repository;
+
+import com.example.computerscience.entity.Resource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+/**
+ * 学习资源数据访问层
+ * 继承JpaRepository获得基本的CRUD操作
+ */
+@Repository
+public interface ResourceRepository extends JpaRepository<Resource, Long> {
+    
+    /**
+     * 根据学科查询资源
+     */
+    List<Resource> findBySubject(String subject);
+    
+    /**
+     * 根据学科查询资源（分页）
+     */
+    Page<Resource> findBySubject(String subject, Pageable pageable);
+    
+    /**
+     * 根据类型查询资源
+     */
+    List<Resource> findByType(String type);
+    
+    /**
+     * 根据类型查询资源（分页）
+     */
+    Page<Resource> findByType(String type, Pageable pageable);
+    
+    /**
+     * 根据学科和类型查询资源
+     */
+    List<Resource> findBySubjectAndType(String subject, String type);
+    
+    /**
+     * 根据学科和类型查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndType(String subject, String type, Pageable pageable);
+    
+    /**
+     * 根据难度查询资源
+     */
+    List<Resource> findByDifficulty(String difficulty);
+    
+    /**
+     * 根据上传者查询资源
+     */
+    List<Resource> findByCreatedById(Long userId);
+    
+    /**
+     * 根据上传者查询资源（分页）
+     */
+    Page<Resource> findByCreatedById(Long userId, Pageable pageable);
+    
+    /**
+     * 搜索：标题或描述包含关键词
+     */
+    @Query("SELECT r FROM Resource r WHERE r.title LIKE %:keyword% OR r.description LIKE %:keyword%")
+    List<Resource> searchByKeyword(@Param("keyword") String keyword);
+    
+    /**
+     * 搜索：标题或描述包含关键词（分页）
+     */
+    @Query("SELECT r FROM Resource r WHERE r.title LIKE %:keyword% OR r.description LIKE %:keyword%")
+    Page<Resource> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+    
+    /**
+     * 增加浏览次数
+     */
+    @Modifying
+    @Query("UPDATE Resource r SET r.viewCount = r.viewCount + 1 WHERE r.id = :id")
+    void incrementViewCount(@Param("id") Long id);
+    
+    /**
+     * 增加下载次数
+     */
+    @Modifying
+    @Query("UPDATE Resource r SET r.downloadCount = r.downloadCount + 1 WHERE r.id = :id")
+    void incrementDownloadCount(@Param("id") Long id);
+    
+    
+    /**
+     * 按创建时间倒序查询（最新资源）
+     */
+    List<Resource> findTop10ByOrderByCreatedAtDesc();
+    
+    /**
+     * 按浏览次数倒序查询（热门资源）
+     */
+    List<Resource> findTop10ByOrderByViewCountDesc();
+    
+    /**
+     * 按下载次数倒序查询（热门下载）
+     */
+    List<Resource> findTop10ByOrderByDownloadCountDesc();
+    
+    /**
+     * 根据章节查询资源
+     */
+    List<Resource> findBySubjectAndChapter(String subject, String chapter);
+    
+    /**
+     * 根据章节查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndChapter(String subject, String chapter, Pageable pageable);
+    
+    /**
+     * 根据状态查询资源
+     */
+    List<Resource> findByStatus(String status);
+    
+    /**
+     * 根据状态查询资源（分页）
+     */
+    Page<Resource> findByStatus(String status, Pageable pageable);
+    
+    /**
+     * 根据学科和状态查询资源
+     */
+    List<Resource> findBySubjectAndStatus(String subject, String status);
+    
+    /**
+     * 根据学科、章节和状态查询资源
+     */
+    List<Resource> findBySubjectAndChapterAndStatus(String subject, String chapter, String status);
+    
+    /**
+     * 根据创建者和状态查询资源
+     */
+    List<Resource> findByCreatedByIdAndStatus(Long userId, String status);
+    
+    /**
+     * 根据创建者查询资源（包含所有状态）
+     */
+    List<Resource> findByCreatedByIdOrderByCreatedAtDesc(Long userId);
+    
+    /**
+     * 查询已发布的资源（按创建时间倒序）
+     */
+    List<Resource> findByStatusOrderByCreatedAtDesc(String status);
+    
+    /**
+     * 查询已发布的资源（按浏览次数倒序）
+     */
+    List<Resource> findByStatusOrderByViewCountDesc(String status);
+}
+
