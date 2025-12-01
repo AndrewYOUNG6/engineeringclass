@@ -125,7 +125,7 @@ public class Resource {
     
     // 构造函数
     public Resource() {}
-    
+
     public Resource(Long id, String title, String description, String subject, String type, 
                    String difficulty, String url, Long duration, Integer downloadCount, 
                    Integer viewCount, List<String> tags) {

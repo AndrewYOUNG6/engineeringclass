@@ -151,9 +151,9 @@ const router = createRouter({
 
 // 全局路由守卫
 router.beforeEach((to, from, next) => {
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
+        const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
     const userRole = userInfo.role?.toUpperCase();
-    
+        
     // 检查管理员访问权限
     if (to.path.startsWith('/admin')) {
         // 检查用户是否已登录

@@ -1,5 +1,6 @@
 package com.example.computerscience.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import javax.persistence.*;
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ public class User {
     private String email;
     
     @Column(nullable = false)
+    @JsonIgnore  // 防止密码被序列化返回，避免安全问题
     private String password;
     
     @Column(name = "name", length = 50)
@@ -55,6 +57,7 @@ public class User {
     private LocalDateTime updatedAt;
     
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnore  // 防止懒加载关联导致序列化问题
     private Set<StudyRecord> studyRecords = new HashSet<>();
     
     @PrePersist

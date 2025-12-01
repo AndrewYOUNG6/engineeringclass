@@ -56,12 +56,14 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     /**
      * 根据上传者查询资源
      */
-    List<Resource> findByCreatedById(Long userId);
+    @Query("SELECT r FROM Resource r WHERE r.createdBy.id = :userId")
+    List<Resource> findByCreatedById(@Param("userId") Long userId);
     
     /**
      * 根据上传者查询资源（分页）
      */
-    Page<Resource> findByCreatedById(Long userId, Pageable pageable);
+    @Query("SELECT r FROM Resource r WHERE r.createdBy.id = :userId")
+    Page<Resource> findByCreatedById(@Param("userId") Long userId, Pageable pageable);
     
     /**
      * 搜索：标题或描述包含关键词
@@ -138,12 +140,14 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     /**
      * 根据创建者和状态查询资源
      */
-    List<Resource> findByCreatedByIdAndStatus(Long userId, String status);
+    @Query("SELECT r FROM Resource r WHERE r.createdBy.id = :userId AND r.status = :status")
+    List<Resource> findByCreatedByIdAndStatus(@Param("userId") Long userId, @Param("status") String status);
     
     /**
      * 根据创建者查询资源（包含所有状态）
      */
-    List<Resource> findByCreatedByIdOrderByCreatedAtDesc(Long userId);
+    @Query("SELECT r FROM Resource r WHERE r.createdBy.id = :userId ORDER BY r.createdAt DESC")
+    List<Resource> findByCreatedByIdOrderByCreatedAtDesc(@Param("userId") Long userId);
     
     /**
      * 查询已发布的资源（按创建时间倒序）

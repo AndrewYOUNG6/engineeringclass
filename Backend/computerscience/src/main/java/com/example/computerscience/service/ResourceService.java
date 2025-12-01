@@ -50,7 +50,7 @@ public class ResourceService {
         
         return resources;
     }
-    
+
     /**
      * 获取所有学习资源（包括草稿，供管理员和教师查看）
      * @return 学习资源列表
@@ -136,8 +136,8 @@ public class ResourceService {
             return resource;
         }
         return null;
-    }
-    
+        }
+        
     /**
      * 根据ID获取学习资源（用于更新/删除操作，会加载 createdBy 字段）
      * @param id 资源ID
@@ -152,7 +152,7 @@ public class ResourceService {
             if (resource.getCreatedBy() != null) {
                 resource.getCreatedBy().getId(); // 触发懒加载
             }
-            return resource;
+        return resource;
         }
         return null;
     }

@@ -31,12 +31,30 @@ public class UserController {
         
         Map<String, Object> response = new HashMap<>();
         
+        // 参数验证
+        if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "邮箱和密码不能为空");
+            return response;
+        }
+        
         User user = null;
+        String errorMessage = null;
         try {
             user = userService.login(email, password);
         } catch (RuntimeException e) {
+            // 记录异常信息，便于调试
+            errorMessage = e.getMessage();
+            System.err.println("登录失败: " + email + ", 错误: " + errorMessage);
+            e.printStackTrace();
             // 登录失败，user保持为null
+        } catch (Exception e) {
+            // 捕获其他异常
+            errorMessage = e.getMessage();
+            System.err.println("登录异常: " + email + ", 错误: " + errorMessage);
+            e.printStackTrace();
         }
+        
         if (user != null) {
             response.put("success", true);
             response.put("message", "登录成功");
@@ -58,7 +76,16 @@ public class UserController {
             response.put("redirectPage", redirectPage);
         } else {
             response.put("success", false);
-            response.put("message", "邮箱或密码错误");
+            // 根据错误信息返回更具体的提示
+            if (errorMessage != null && errorMessage.contains("不存在")) {
+                response.put("message", "用户不存在");
+            } else if (errorMessage != null && errorMessage.contains("密码")) {
+                response.put("message", "密码错误");
+            } else if (errorMessage != null && errorMessage.contains("状态")) {
+                response.put("message", "用户状态异常，无法登录");
+            } else {
+                response.put("message", "邮箱或密码错误");
+            }
         }
         
         return response;
