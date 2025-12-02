@@ -16,6 +16,9 @@ public class UploadService {
 
     @Autowired
     private FileStorageService fileStorageService;
+    
+    @Autowired(required = false)
+    private CloudStorageService cloudStorageService;
 
     public FileUploadResponse uploadChunk(FileUploadRequest request) {
         FileUploadResponse response = new FileUploadResponse();
@@ -63,7 +66,20 @@ public class UploadService {
                 redisProgressService.clearProgress(request.getFileIdentifier());
 
                 // 生成文件访问URL
-                String fileUrl = "/api/files/" + request.getFileName();
+                String fileUrl;
+                if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
+                    // 云存储：filePath应该是 /api/files/{filename} 格式
+                    // 如果返回的是旧格式 /api/files/url/{filename}，需要修复
+                    if (filePath != null && filePath.startsWith("/api/files/url/")) {
+                        // 修复旧格式URL
+                        fileUrl = filePath.replace("/api/files/url/", "/api/files/");
+                    } else {
+                        fileUrl = filePath;
+                    }
+                } else {
+                    // 本地存储：返回本地路径
+                    fileUrl = "/api/files/" + request.getFileName();
+                }
 
                 response.setSuccess(true);
                 response.setMessage("文件上传完成");

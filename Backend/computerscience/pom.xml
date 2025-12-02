@@ -186,6 +186,20 @@
     <version>${spring.boot.version}</version>
     <scope>runtime</scope>
 </dependency>
+    
+    <!-- 腾讯云COS SDK -->
+    <dependency>
+      <groupId>com.qcloud</groupId>
+      <artifactId>cos_api</artifactId>
+      <version>5.6.89</version>
+    </dependency>
+    
+    <!-- dotenv-java: 自动加载.env文件 -->
+    <dependency>
+      <groupId>io.github.cdimascio</groupId>
+      <artifactId>dotenv-java</artifactId>
+      <version>3.0.0</version>
+    </dependency>
   </dependencies>
 
   <build>

@@ -1,6 +1,7 @@
 package com.example.computerscience.controller;
 
 import com.example.computerscience.config.FileUploadConfig;
+import com.example.computerscience.service.CloudStorageService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -14,31 +15,199 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.InputStreamResource;
+
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 静态文件访问控制器
  * 提供对上传文件的访问支持，支持视频播放和正确的MIME类型
+ * 支持云存储（腾讯云COS）和本地存储两种模式
  */
 @RestController
 @RequestMapping("/api/files")
 public class StaticFileController {
 
+    private static final Logger logger = LoggerFactory.getLogger(StaticFileController.class);
+
     @Autowired
     private FileUploadConfig fileUploadConfig;
+    
+    @Autowired(required = false)
+    private CloudStorageService cloudStorageService;
+
+    /**
+     * 获取文件访问URL（支持云存储和本地存储）
+     * 如果使用云存储，返回带签名的临时URL
+     * 如果使用本地存储，返回本地路径
+     */
+    @GetMapping("/url/{filename:.+}")
+    public ResponseEntity<Map<String, String>> getFileUrl(@PathVariable String filename) {
+        Map<String, String> response = new HashMap<>();
+        
+        try {
+            String fileUrl;
+            
+            // 如果启用了云存储，生成临时URL
+            if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
+                // 生成1小时有效的临时URL
+                fileUrl = cloudStorageService.getFileUrl(filename, 3600000);
+                if (fileUrl == null) {
+                    return ResponseEntity.notFound().build();
+                }
+            } else {
+                // 本地存储，返回本地路径
+                File file = Paths.get(fileUploadConfig.getStorageDir(), filename).toFile();
+                if (!file.exists()) {
+                    return ResponseEntity.notFound().build();
+                }
+                fileUrl = "/api/files/" + filename;
+            }
+            
+            response.put("url", fileUrl);
+            response.put("filename", filename);
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
 
     /**
      * 访问上传的文件
+     * 如果使用云存储，重定向到临时URL
+     * 如果使用本地存储，直接返回文件
      * @param filename 文件名
      * @param rangeHeader Range请求头，用于视频断点续传
-     * @return 文件资源
+     * @return 文件资源或重定向
      */
     @GetMapping("/{filename:.+}")
-    public ResponseEntity<Resource> getFile(
+    public ResponseEntity<?> getFile(
             @PathVariable String filename,
             @RequestHeader(value = "Range", required = false) String rangeHeader) {
+        
+        // 兼容旧格式URL：/api/files/url/{filename} -> /api/files/{filename}
+        if (filename.startsWith("url/")) {
+            filename = filename.substring(4); // 移除 "url/" 前缀
+            logger.info("检测到旧格式URL，已修复: {}", filename);
+        }
+        
+        logger.info("文件访问请求: filename={}, rangeHeader={}, cloudStorageEnabled={}", 
+            filename, rangeHeader, cloudStorageService != null && cloudStorageService.isCloudStorageEnabled());
+        
+        // 如果使用云存储，代理文件内容（而不是重定向，因为重定向对img/video标签不工作）
+        if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
+            logger.info("使用云存储模式，文件名: {}", filename);
+            
+            // 检查文件是否存在于COS
+            boolean exists = cloudStorageService.fileExists(filename);
+            logger.info("文件存在于COS检查结果: filename={}, exists={}", filename, exists);
+            
+            if (!exists) {
+                logger.warn("文件不存在于COS: {}", filename);
+                return ResponseEntity.notFound().build();
+            }
+            
+            logger.info("文件存在于COS，开始生成临时URL: {}", filename);
+            
+            // 生成临时URL（1小时有效）
+            String tempUrl = cloudStorageService.getFileUrl(filename, 3600000);
+            if (tempUrl == null) {
+                logger.error("无法生成文件临时URL: {}", filename);
+                return ResponseEntity.notFound().build();
+            }
+            
+            logger.info("已生成临时URL: {}", tempUrl.substring(0, Math.min(100, tempUrl.length())) + "...");
+            
+            try {
+                // 从COS临时URL获取文件流
+                URL url = new URL(tempUrl);
+                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000); // 10秒连接超时
+                connection.setReadTimeout(60000); // 60秒读取超时
+                
+                // 处理Range请求（视频播放需要）
+                if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                    connection.setRequestProperty("Range", rangeHeader);
+                    logger.info("设置Range请求头: {}", rangeHeader);
+                }
+                
+                int responseCode = connection.getResponseCode();
+                logger.info("COS响应码: {}, filename={}", responseCode, filename);
+                
+                // 如果是206 Partial Content或200 OK，代理文件内容
+                if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_PARTIAL) {
+                    InputStream inputStream = connection.getInputStream();
+                    String contentType = connection.getContentType();
+                    if (contentType == null || contentType.isEmpty()) {
+                        contentType = determineContentType(filename);
+                    }
+                    
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.setContentType(MediaType.parseMediaType(contentType != null ? contentType : "application/octet-stream"));
+                    headers.add(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"");
+                    
+                    // 处理Content-Range和Content-Length
+                    String contentRange = connection.getHeaderField("Content-Range");
+                    String contentLength = connection.getHeaderField("Content-Length");
+                    
+                    if (contentRange != null) {
+                        headers.add(HttpHeaders.CONTENT_RANGE, contentRange);
+                        headers.add(HttpHeaders.ACCEPT_RANGES, "bytes");
+                    }
+                    if (contentLength != null) {
+                        headers.setContentLength(Long.parseLong(contentLength));
+                    }
+                    
+                    // 对于视频/音频，支持范围请求
+                    if (contentType != null && (contentType.startsWith("video/") || contentType.startsWith("audio/"))) {
+                        headers.add(HttpHeaders.ACCEPT_RANGES, "bytes");
+                    }
+                    
+                    InputStreamResource resource = new InputStreamResource(inputStream);
+                    
+                    HttpStatus status = responseCode == HttpURLConnection.HTTP_PARTIAL 
+                        ? HttpStatus.PARTIAL_CONTENT 
+                        : HttpStatus.OK;
+                    
+                    return ResponseEntity.status(status)
+                            .headers(headers)
+                            .body(resource);
+                } else {
+                    // 读取错误响应
+                    InputStream errorStream = connection.getErrorStream();
+                    String errorMessage = "未知错误";
+                    if (errorStream != null) {
+                        try {
+                            byte[] errorBytes = new byte[1024];
+                            int len = errorStream.read(errorBytes);
+                            if (len > 0) {
+                                errorMessage = new String(errorBytes, 0, len);
+                            }
+                        } catch (IOException ex) {
+                            // 忽略
+                        }
+                    }
+                    logger.error("从COS获取文件失败，响应码: {}, 错误信息: {}", responseCode, errorMessage);
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+                }
+            } catch (Exception e) {
+                logger.error("代理COS文件失败: {}, 错误: {}", filename, e.getMessage(), e);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            }
+        }
+        
+        // 本地存储模式的原有逻辑
         try {
             // 构建文件路径，使用配置中的存储目录
             File file = Paths.get(fileUploadConfig.getStorageDir(), filename).toFile();
@@ -132,7 +301,12 @@ public class StaticFileController {
         FileSystemResource resource = new FileSystemResource(file);
         
         // 确保mediaType不为null
-        MediaType finalMediaType = mediaType != null ? mediaType : MediaType.APPLICATION_OCTET_STREAM;
+        MediaType finalMediaType;
+        if (mediaType != null) {
+            finalMediaType = mediaType;
+        } else {
+            finalMediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
         
         return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
                 .headers(headers)

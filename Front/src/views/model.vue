@@ -375,7 +375,7 @@
               <div class="tree-node" :class="{ active: selectedSubject === 'algorithm' }" @click="toggleSubject('algorithm')">
                 <i class="fas fa-code"></i>
                 <span class="tree-node-label">算法设计与分析</span>
-                <span class="tree-node-count">{{ getSubjectCount('算法') }}</span>
+                <span class="tree-node-count">{{ getSubjectCount('算法设计与分析') }}</span>
                 <i class="fas fa-chevron-down expand-icon" :class="{ rotated: expandedSubjects.includes('algorithm') }"></i>
               </div>
               <div class="tree-subnodes" v-if="expandedSubjects.includes('algorithm')">
@@ -813,7 +813,12 @@
                     </div>
                     
                     <!-- 视频资源：显示缩略图 -->
-                    <div v-if="resource.type === 'video' && resource.url" class="resource-video-thumbnail">
+                    <div 
+                      v-if="resource.type === 'video' && resource.url" 
+                      class="resource-video-thumbnail"
+                      @click="previewResource(resource)"
+                      style="cursor: pointer;"
+                    >
                       <img :src="getVideoThumbnail(resource.url)" alt="视频缩略图" @error="handleImageError" />
                       <div class="play-overlay">
                         <i class="fas fa-play"></i>
@@ -1103,7 +1108,14 @@
             
             <!-- 视频预览 -->
             <div v-if="selectedResource.type === 'video' && selectedResource.url" class="resource-preview-video">
-              <video :src="getResourceFileUrl(selectedResource.url)" controls class="preview-video">
+              <video 
+                :src="getResourceFileUrl(selectedResource.url)" 
+                controls 
+                class="preview-video"
+                preload="metadata"
+                crossorigin="anonymous"
+                @error="handleVideoError"
+              >
                 您的浏览器不支持视频播放。
               </video>
             </div>
@@ -1899,15 +1911,20 @@ export default {
       
       loadingMyResources.value = true
       try {
+        // 添加时间戳防止缓存
         const response = await apiClient.get('/api/resources/my-resources', {
           headers: {
             'X-User-Id': userInfo.value.id
+          },
+          params: {
+            _t: Date.now() // 防止缓存
           }
         })
         
         if (response.data.success) {
-          myResources.value = response.data.data || []
-          console.log('加载我的发布成功:', myResources.value.length)
+          const newMyResources = response.data.data || []
+          console.log('加载我的发布成功，共', newMyResources.length, '条资源')
+          myResources.value = newMyResources
         } else {
           console.error('加载我的发布失败:', response.data.message)
           myResources.value = []
@@ -1935,9 +1952,16 @@ export default {
     const loadResources = async () => {
       resourcesLoading.value = true
       try {
-        const response = await apiClient.get('/api/resources')
+        // 添加时间戳防止缓存
+        const response = await apiClient.get('/api/resources', {
+          params: {
+            _t: Date.now() // 防止缓存
+          }
+        })
         if (response.data.success) {
-          resources.value = response.data.data || []
+          const newResources = response.data.data || []
+          console.log('加载资源成功，共', newResources.length, '条资源')
+          resources.value = newResources
         } else {
           console.error('加载资源失败:', response.data.message)
         }
@@ -2072,10 +2096,10 @@ export default {
         if (response.data.success) {
           alert('资源上传成功！')
           resetFileForm()
-          // 重新加载资源列表
+          // 重新加载资源列表（无论当前筛选模式）
           await loadResources()
-          // 如果当前在"我的发布"模式，也重新加载我的发布
-          if (currentFilter.value === 'my' && isInstructor.value) {
+          // 如果是教师，总是重新加载"我的发布"列表（确保"我的发布"模式能看到新资源）
+          if (isInstructor.value) {
             await loadMyResources()
           }
         } else {
@@ -2132,10 +2156,10 @@ export default {
         if (response.data.success) {
           alert('资源发布成功！')
           resetTextForm()
-          // 重新加载资源列表
+          // 重新加载资源列表（无论当前筛选模式）
           await loadResources()
-          // 如果当前在"我的发布"模式，也重新加载我的发布
-          if (currentFilter.value === 'my' && isInstructor.value) {
+          // 如果是教师，总是重新加载"我的发布"列表（确保"我的发布"模式能看到新资源）
+          if (isInstructor.value) {
             await loadMyResources()
           }
         } else {
@@ -2340,7 +2364,7 @@ export default {
         'os': '操作系统',
         'network': '计算机网络',
         'architecture': '计算机组成原理',
-        'algorithm': '算法',
+        'algorithm': '算法设计与分析',  // 修复：后端返回的是"算法设计与分析"，不是"算法"
         'programming': 'C/C++程序设计'
       }
       const subjectName = subjectMap[selectedSubject.value]
@@ -2556,6 +2580,16 @@ export default {
     // 处理图片加载错误
     const handleImageError = (event) => {
       event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgZmlsbD0iI2VlZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5Zu+54mH5pyq5Yqg6L29PC90ZXh0Pjwvc3ZnPg=='
+    }
+    
+    // 处理视频加载错误
+    const handleVideoError = (event) => {
+      console.error('视频加载失败:', event)
+      const video = event.target
+      const videoUrl = video.src
+      console.error('视频URL:', videoUrl)
+      // 可以显示错误提示
+      alert('视频加载失败，请检查网络连接或稍后重试。\n视频URL: ' + videoUrl)
     }
     
     // 获取资源类型标签
@@ -3239,6 +3273,7 @@ export default {
       deleteResource,
       getVideoThumbnail,
       handleImageError,
+      handleVideoError,
       getDifficultyClass,
       formatDuration,
       isPreviewable,
@@ -5547,6 +5582,13 @@ body {
   overflow: hidden;
   position: relative;
   max-height: 200px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.resource-video-thumbnail:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .resource-video-thumbnail img,
