@@ -37,6 +37,36 @@ public class FileStorageService {
             IOUtils.copy(inputStream, outputStream);
         }
     }
+    
+    /**
+     * 直接保存单个文件（不做分片），用于简单图片上传等场景
+     * @param file 上传的文件
+     * @return 保存后的文件名（用于拼接访问 URL）
+     * @throws IOException IO 异常
+     */
+    public String saveFile(MultipartFile file) throws IOException {
+        // 创建存储目录（如果不存在）
+        Path storageDir = Paths.get(fileUploadConfig.getStorageDir());
+        Files.createDirectories(storageDir);
+
+        // 生成不重复的文件名：时间戳 + 随机 UUID + 原始扩展名
+        String originalFilename = file.getOriginalFilename();
+        String extension = "";
+        if (originalFilename != null && originalFilename.lastIndexOf('.') != -1) {
+            extension = originalFilename.substring(originalFilename.lastIndexOf('.'));
+        }
+        String storedFilename = System.currentTimeMillis() + "-" + java.util.UUID.randomUUID() + extension;
+
+        Path targetPath = storageDir.resolve(storedFilename);
+        try (InputStream inputStream = file.getInputStream();
+             OutputStream outputStream = Files.newOutputStream(targetPath)) {
+            IOUtils.copy(inputStream, outputStream);
+        }
+
+        return storedFilename;
+    }
+
+
 
     public String mergeChunks(String fileIdentifier, String fileName, int totalChunks) throws IOException {
         // 创建存储目录（如果不存在）

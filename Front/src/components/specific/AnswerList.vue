@@ -44,9 +44,7 @@
           </div>
         </div>
         
-        <div class="answer-content">
-          <p>{{ answer.content }}</p>
-        </div>
+        <div class="answer-content" v-html="answer.content"></div>
         
         <div class="answer-actions">
           <button 

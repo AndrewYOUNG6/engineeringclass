@@ -9,6 +9,7 @@ import SystemOverview from '../views/admin/SystemOverview.vue'
 import UserManagement from '../views/admin/UserManagement.vue'
 import FeedbackManagement from '../views/admin/FeedbackManagement.vue'
 import ResourceManagement from '../views/admin/ResourceManagement.vue'
+import QuestionManagement from '../views/admin/QuestionManagement.vue'
 import AboutIndex from '../views/AboutIndex.vue'
 import AboutPlatform from '../views/about/Platform.vue'
 import Team from '../views/about/Team.vue'
@@ -75,6 +76,12 @@ const routes = [
                 name: 'FeedbackManagement',
                 component: FeedbackManagement
             },
+            {
+                path: 'questions',
+                name: 'QuestionManagement',
+                component: QuestionManagement
+            },
+            
             {
                 path: 'resources',
                 name: 'ResourceManagement',

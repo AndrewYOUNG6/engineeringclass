@@ -1244,9 +1244,11 @@
                         {{ question.isSolved ? '已解决' : '未解决' }}
                       </span>
                     </h3>
-                    <p class="question-summary">
-                      {{ question.content.length > 150 ? question.content.substring(0, 150) + '...' : question.content }}
-                    </p>
+                    <!-- 使用 v-html 展示问题摘要中的富文本（包括图片） -->
+                    <div
+                      class="question-summary"
+                      v-html="question.content.length > 150 ? (question.content.substring(0, 150) + '...') : question.content"
+                    ></div>
                     
                     <div class="question-meta">
                       <div class="tags">
@@ -1396,9 +1398,8 @@
         </div>
         
         <div class="modal-body">
-          <div class="question-content">
-            <p>{{ selectedQuestion.content }}</p>
-          </div>
+          <!-- 使用 v-html 渲染富文本内容，以显示图片等 HTML 元素 -->
+          <div class="question-content" v-html="selectedQuestion.content"></div>
           <div class="question-meta">
             <div class="question-tags" v-if="selectedQuestion.tags && selectedQuestion.tags.length > 0">
               <span 
@@ -3138,19 +3139,15 @@ export default {
       }
     })
 
-    // 上传图片函数
+    // 上传图片函数（改为使用简单上传接口，不依赖分片和 Redis）
     const uploadImage = async (file, insertFn) => {
       // 创建FormData对象
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('fileName', file.name)
-      formData.append('fileIdentifier', Date.now() + '-' + Math.random().toString(36).substr(2, 9))
-      formData.append('chunkNumber', 1)
-      formData.append('totalChunks', 1)
       
       try {
-        // 发送上传请求
-        const response = await apiClient.post('/api/upload/chunk', formData, {
+        // 发送上传请求到新的简单图片上传接口
+        const response = await apiClient.post('/api/simple-upload/image', formData, {
           headers: {
             'Content-Type': 'multipart/form-data'
           }
@@ -3158,9 +3155,8 @@ export default {
         
         // 检查响应结果
         if (response.data.success) {
-          // 插入图片到编辑器
-          // 注意：这里需要根据后端返回的数据结构调整
-          const imageUrl = `/api/files/${response.data.filePath || response.data.fileIdentifier}`
+          // 后端已经返回可直接访问的图片URL
+          const imageUrl = response.data.url
           insertFn(imageUrl)
         } else {
           console.error('图片上传失败:', response.data.message)

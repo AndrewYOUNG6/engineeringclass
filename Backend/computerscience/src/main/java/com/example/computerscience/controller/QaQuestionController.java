@@ -240,6 +240,35 @@ public class QaQuestionController {
             return ResponseEntity.internalServerError().body(response);
         }
     }
+     /**
+     * 删除问题（管理员使用）
+     */
+    @DeleteMapping("/questions/{id}")
+    public ResponseEntity<Map<String, Object>> deleteQuestion(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            Optional<QaQuestion> questionOpt = qaQuestionService.findById(id);
+            if (!questionOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "问题不存在");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            qaQuestionService.deleteQuestion(id);
+
+            response.put("success", true);
+            response.put("message", "问题删除成功");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "删除问题失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+
+
+
     
     /**
      * 获取问题统计数据
