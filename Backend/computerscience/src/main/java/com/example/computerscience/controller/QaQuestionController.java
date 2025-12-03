@@ -67,8 +67,11 @@ public class QaQuestionController {
             QaQuestion question = new QaQuestion();
             question.setTitle(title.trim());
             question.setContent(content.trim());
-            if (tags != null) {
+            // 设置标签，如果为 null 则使用空列表
+            if (tags != null && !tags.isEmpty()) {
                 question.setTags(tags);
+            } else {
+                question.setTags(new ArrayList<>());
             }
             question.setUser(userOpt.get());
             
@@ -329,7 +332,8 @@ public class QaQuestionController {
         map.put("id", question.getId());
         map.put("title", question.getTitle());
         map.put("content", question.getContent());
-        map.put("tags", question.getTags());
+        // 确保 tags 始终是一个列表，即使为 null 也返回空列表
+        map.put("tags", question.getTags() != null ? question.getTags() : new ArrayList<>());
         map.put("viewCount", question.getViewCount());
         map.put("answerCount", question.getAnswerCount());
         map.put("isSolved", question.getIsSolved());

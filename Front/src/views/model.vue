@@ -1215,11 +1215,7 @@
                     </div>
                   </div>
                   
-                  <select class="sort-select" v-model="qaSortBy">
-                    <option value="comprehensive">综合排序</option>
-                    <option value="time">时间排序</option>
-                    <option value="hot">热度排序</option>
-                  </select>
+                 
                 </div>
               </div>
             </div>
@@ -1946,6 +1942,10 @@ export default {
 
     const setQAFilter = (filter) => {
       qaFilter.value = filter
+      // 立即重新加载问题列表
+      if (currentPage.value === 'qa') {
+        loadQuestions()
+      }
     }
 
     const performSearch = () => {
@@ -3816,7 +3816,7 @@ body {
 .filter-section {
   display: flex;
   gap: 1rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* 确保按钮横向排列，不换行 */
   align-items: center;
 }
 
@@ -4425,9 +4425,11 @@ body {
 
 .qa-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
+  gap: 2rem;
   margin-bottom: 3rem;
+  flex-wrap: wrap; /* 允许整体换行，但筛选按钮内部不换行 */
 }
 
 .qa-stats {
@@ -4650,8 +4652,9 @@ body {
   }
   
   .filter-section {
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-wrap: nowrap; /* 保持横向排列 */
+    justify-content: flex-start;
+    overflow-x: auto; /* 如果空间不够，允许横向滚动 */
   }
   
   .upload-resource-btn {

@@ -68,7 +68,7 @@
             class="action-btn accept-btn"
             @click="acceptAnswer(answer.id)"
           >
-            <i class="fas fa-check"></i> 采纳为最佳答案
+            <i class="fas fa-check"></i> 采纳答案
           </button>
         </div>
       </div>
@@ -410,6 +410,8 @@ export default {
   display: flex;
   gap: 15px;
   align-items: center;
+  flex-wrap: wrap; /* 允许按钮换行，防止超出容器 */
+  max-width: 100%; /* 确保不超出父容器 */
 }
 
 .action-btn {
@@ -424,6 +426,10 @@ export default {
   padding: 4px 8px;
   border-radius: 4px;
   transition: all 0.2s;
+  white-space: nowrap; /* 防止文字换行，确保横向显示 */
+  flex-shrink: 0; /* 防止按钮被压缩 */
+  max-width: 100%; /* 确保按钮不超出容器 */
+  box-sizing: border-box; /* 包含 padding 和 border 在内计算宽度 */
 }
 
 .action-btn:hover {
