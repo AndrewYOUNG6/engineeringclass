@@ -346,7 +346,9 @@ public class ResourceController {
             @RequestParam(value = "tags", required = false) String tags,
             @RequestParam(value = "chapter", required = false) String chapter,
             @RequestParam(value = "status", required = false, defaultValue = "PUBLISHED") String status,
-            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+            @RequestParam(value = "resourceId", required = false) Long resourceId,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) {
         Map<String, Object> response = new HashMap<>();
         
         try {
@@ -380,47 +382,97 @@ public class ResourceController {
                 return response;
             }
 
-            // 2. 创建资源记录
-            Resource resource = new Resource();
-            resource.setTitle(title);
-            resource.setDescription(description != null ? description : "");
-            resource.setSubject(subject);
-            resource.setChapter(chapter); // 设置章节
-            resource.setType(type);
-            resource.setResourceMode("FILE"); // 文件资源
-            resource.setStatus(status); // 设置发布状态
-            resource.setDifficulty(difficulty);
-            resource.setUrl(uploadResponse.getFileUrl()); // 保存文件访问URL
-            resource.setFileName(fileName); // 保存原始文件名
-            resource.setFileSize(file.getSize()); // 保存文件大小
-            resource.setDuration(duration != null ? duration : 0L);
-            resource.setDownloadCount(0);
-            resource.setViewCount(0);
-            
-            // 处理标签
-            if (tags != null && !tags.trim().isEmpty()) {
-                List<String> tagList = Arrays.asList(tags.split(","));
-                resource.setTags(tagList);
-            } else {
-                resource.setTags(new ArrayList<>());
-            }
-
             // 获取用户ID
             Long userId = null;
             if (userIdStr != null && !userIdStr.isEmpty()) {
                 try {
                     userId = Long.parseLong(userIdStr);
                 } catch (NumberFormatException e) {
-                    // 忽略格式错误，继续执行
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
                 }
+            } else {
+                response.put("success", false);
+                response.put("message", "缺少用户ID");
+                return response;
             }
 
-            // 保存资源（关联用户）
-            Resource createdResource = resourceService.createResource(resource, userId);
+            // 2. 创建或更新资源记录
+            Resource resource;
+            if (resourceId != null && resourceId > 0) {
+                // 更新已有资源
+                Resource existingResource = resourceService.getResourceByIdForUpdate(resourceId);
+                if (existingResource == null) {
+                    response.put("success", false);
+                    response.put("message", "未找到指定的学习资源");
+                    return response;
+                }
+                
+                // 检查权限
+                if (!resourceService.canManageResource(existingResource, userId, userRole)) {
+                    response.put("success", false);
+                    response.put("message", "您没有权限修改此资源");
+                    return response;
+                }
+                
+                // 更新资源信息
+                resource = existingResource;
+                resource.setTitle(title);
+                resource.setDescription(description != null ? description : "");
+                resource.setSubject(subject);
+                resource.setChapter(chapter);
+                resource.setType(type);
+                resource.setStatus(status);
+                resource.setDifficulty(difficulty);
+                resource.setUrl(uploadResponse.getFileUrl()); // 更新文件URL
+                resource.setFileName(fileName); // 更新文件名
+                resource.setFileSize(file.getSize()); // 更新文件大小
+                resource.setDuration(duration != null ? duration : 0L);
+                
+                // 处理标签
+                if (tags != null && !tags.trim().isEmpty()) {
+                    List<String> tagList = Arrays.asList(tags.split(","));
+                    resource.setTags(tagList);
+                }
+                
+                // 更新资源
+                Resource updatedResource = resourceService.updateResource(resourceId, resource);
+                response.put("success", true);
+                response.put("message", "文件上传并更新资源成功");
+                response.put("data", updatedResource);
+            } else {
+                // 创建新资源
+                resource = new Resource();
+                resource.setTitle(title);
+                resource.setDescription(description != null ? description : "");
+                resource.setSubject(subject);
+                resource.setChapter(chapter); // 设置章节
+                resource.setType(type);
+                resource.setResourceMode("FILE"); // 文件资源
+                resource.setStatus(status); // 设置发布状态
+                resource.setDifficulty(difficulty);
+                resource.setUrl(uploadResponse.getFileUrl()); // 保存文件访问URL
+                resource.setFileName(fileName); // 保存原始文件名
+                resource.setFileSize(file.getSize()); // 保存文件大小
+                resource.setDuration(duration != null ? duration : 0L);
+                resource.setDownloadCount(0);
+                resource.setViewCount(0);
+                
+                // 处理标签
+                if (tags != null && !tags.trim().isEmpty()) {
+                    List<String> tagList = Arrays.asList(tags.split(","));
+                    resource.setTags(tagList);
+                } else {
+                    resource.setTags(new ArrayList<>());
+                }
 
-            response.put("success", true);
-            response.put("message", "文件上传并创建资源成功");
-            response.put("data", createdResource);
+                // 保存资源（关联用户）
+                Resource createdResource = resourceService.createResource(resource, userId);
+                response.put("success", true);
+                response.put("message", "文件上传并创建资源成功");
+                response.put("data", createdResource);
+            }
             
         } catch (Exception e) {
             response.put("success", false);

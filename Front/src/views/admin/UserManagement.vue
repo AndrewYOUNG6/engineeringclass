@@ -301,37 +301,68 @@ export default {
         });
         const result = response.data;
         if (result.success) {
-          this.$message.success('用户状态更新成功');
+          // 优先使用 $message，如果不存在则使用 alert
+          if (this.$message && typeof this.$message === 'object' && typeof this.$message.success === 'function') {
+            this.$message.success('用户状态更新成功');
+          } else {
+            alert('用户状态更新成功');
+          }
+          // 自动刷新用户列表和统计信息
+          await this.loadUserStats();
           await this.loadUsers();
         } else {
           console.error('更新用户状态失败:', result?.message || `HTTP错误! 状态: ${response.status}`);
-          this.$message.error(result.message || '更新用户状态失败');
+          // 优先使用 $message，如果不存在则使用 alert
+          if (this.$message && typeof this.$message === 'object' && typeof this.$message.error === 'function') {
+            this.$message.error(result.message || '更新用户状态失败');
+          } else {
+            alert(result.message || '更新用户状态失败');
+          }
         }
       } catch (error) {
         console.error('更新用户状态失败:', error);
-        this.$message.error('更新用户状态时发生错误');
+        // 优先使用 $message，如果不存在则使用 alert
+        if (this.$message && typeof this.$message === 'object' && typeof this.$message.error === 'function') {
+          this.$message.error('更新用户状态时发生错误');
+        } else {
+          alert('更新用户状态时发生错误');
+        }
       }
     },
 
     // 删除用户
     async deleteUser(user) {
-      if (!confirm(`确定要删除用户 ${user.username} 吗？`)) {
+      // 弹出确认对话框
+      if (!confirm('确定删除该用户吗')) {
+        // 点击"否"，取消操作，无需提示
         return
       }
 
+      // 点击"是"，执行删除操作
       try {
         const response = await apiClient.delete(`/api/auth/users/${user.id}`);
         const result = response.data;
         if (result.success) {
-          this.$message.success('用户删除成功');
+          // 使用 alert 显示成功提示
+          alert('删除成功');
+          // 自动刷新用户列表和统计信息
+          await this.loadUserStats();
+          // 先刷新列表
           await this.loadUsers();
+          // 如果当前页没有数据了，自动跳转到上一页
+          if (this.userList.length === 0 && this.currentPage > 1) {
+            this.currentPage = this.currentPage - 1;
+            await this.loadUsers();
+          }
         } else {
           console.error('删除用户失败:', result?.message || `HTTP错误! 状态: ${response.status}`);
-          this.$message.error(result.message || '删除用户失败');
+          // 使用 alert 显示错误提示
+          alert(result.message || '删除用户失败');
         }
       } catch (error) {
         console.error('删除用户失败:', error);
-        this.$message.error('删除用户时发生错误');
+        // 使用 alert 显示错误提示
+        alert('删除用户时发生错误');
       }
     },
 

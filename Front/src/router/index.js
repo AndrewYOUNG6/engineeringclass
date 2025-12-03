@@ -21,6 +21,7 @@ import About from '../views/support/About.vue'
 import Privacy from '../views/support/Privacy.vue'
 import Technical from '../views/support/Technical.vue'
 import Terms from '../views/support/Terms.vue'
+import UserProfile from '../views/UserProfile.vue'
 
 const routes = [
     {
@@ -41,6 +42,11 @@ const routes = [
         path: '/forgot-password',
         name: 'ForgotPassword',
         component: ForgotPassword
+    },
+    {
+        path: '/profile',
+        name: 'UserProfile',
+        component: UserProfile
     },
     {
         path: '/model',
@@ -174,6 +180,15 @@ router.beforeEach((to, from, next) => {
         if (userRole !== 'ADMIN') {
             alert('需要管理员权限');
             next('/');
+            return;
+        }
+    }
+    
+    // 检查个人中心访问权限（需要登录）
+    if (to.path === '/profile') {
+        if (!userInfo.id) {
+            alert('请先登录');
+            next('/login');
             return;
         }
     }

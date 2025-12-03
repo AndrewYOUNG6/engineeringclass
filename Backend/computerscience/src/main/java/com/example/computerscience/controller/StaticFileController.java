@@ -106,29 +106,39 @@ public class StaticFileController {
         
         // 如果使用云存储，代理文件内容（而不是重定向，因为重定向对img/video标签不工作）
         if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
-            logger.info("使用云存储模式，文件名: {}", filename);
+            logger.info("使用云存储模式，原始文件名: {}", filename);
             
-            // 检查文件是否存在于COS
-            boolean exists = cloudStorageService.fileExists(filename);
-            logger.info("文件存在于COS检查结果: filename={}, exists={}", filename, exists);
-            
-            if (!exists) {
-                logger.warn("文件不存在于COS: {}", filename);
-                return ResponseEntity.notFound().build();
+            // 确保文件名格式正确（移除可能的前导斜杠）
+            if (filename.startsWith("/")) {
+                filename = filename.substring(1);
+                logger.info("移除前导斜杠后的文件名: {}", filename);
             }
             
-            logger.info("文件存在于COS，开始生成临时URL: {}", filename);
-            
-            // 生成临时URL（1小时有效）
-            String tempUrl = cloudStorageService.getFileUrl(filename, 3600000);
-            if (tempUrl == null) {
-                logger.error("无法生成文件临时URL: {}", filename);
-                return ResponseEntity.notFound().build();
-            }
-            
-            logger.info("已生成临时URL: {}", tempUrl.substring(0, Math.min(100, tempUrl.length())) + "...");
+            // 尝试生成临时URL（即使fileExists检查失败，也尝试生成URL，因为检查可能不准确）
+            logger.info("开始生成临时URL，文件名: {}", filename);
             
             try {
+                // 生成临时URL（1小时有效）
+                String tempUrl = cloudStorageService.getFileUrl(filename, 3600000);
+                if (tempUrl == null || tempUrl.isEmpty()) {
+                    logger.error("无法生成文件临时URL: {}", filename);
+                    // 如果无法生成URL，再检查文件是否存在
+                    boolean exists = cloudStorageService.fileExists(filename);
+                    logger.info("文件存在于COS检查结果: filename={}, exists={}", filename, exists);
+                    if (!exists) {
+                        logger.warn("文件不存在于COS: {}", filename);
+                        // 尝试列出COS中的文件来调试
+                        logger.warn("请检查COS中是否存在文件: {}", filename);
+                        return ResponseEntity.notFound().build();
+                    }
+                    // 如果文件存在但无法生成URL，返回服务器错误
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+                }
+                
+                logger.info("已生成临时URL（前100字符）: {}", 
+                    tempUrl.length() > 100 ? tempUrl.substring(0, 100) + "..." : tempUrl);
+            
+                try {
                 // 从COS临时URL获取文件流
                 URL url = new URL(tempUrl);
                 HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -202,7 +212,13 @@ public class StaticFileController {
                     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
                 }
             } catch (Exception e) {
-                logger.error("代理COS文件失败: {}, 错误: {}", filename, e.getMessage(), e);
+                logger.error("生成或访问COS文件URL时发生异常: filename={}, 错误: {}", filename, e.getMessage(), e);
+                e.printStackTrace();
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            }
+            } catch (Exception e) {
+                logger.error("处理COS文件请求时发生异常: filename={}, 错误: {}", filename, e.getMessage(), e);
+                e.printStackTrace();
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
             }
         }

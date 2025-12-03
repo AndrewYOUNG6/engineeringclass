@@ -5,9 +5,18 @@ import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserRole;
 import com.example.computerscience.entity.UserStatus;
 import com.example.computerscience.service.UserService;
+import com.example.computerscience.service.CloudStorageService;
+import com.example.computerscience.config.FileUploadConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.apache.commons.io.IOUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -20,6 +29,12 @@ public class UserController {
     
     @Autowired
     private UserService userService;
+    
+    @Autowired(required = false)
+    private CloudStorageService cloudStorageService;
+    
+    @Autowired
+    private FileUploadConfig fileUploadConfig;
     
     /**
      * 登录接口
@@ -326,6 +341,347 @@ public class UserController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "删除用户失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+    
+    /**
+     * 获取当前用户信息（个人中心）
+     */
+    @GetMapping("/profile")
+    public Map<String, Object> getCurrentUserProfile(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return response;
+            }
+            
+            // 获取用户信息
+            java.util.Optional<User> userOptional = userService.findById(userId);
+            if (userOptional.isPresent()) {
+                User user = userOptional.get();
+                // 构建用户信息（不包含密码）
+                Map<String, Object> userMap = new HashMap<>();
+                userMap.put("id", user.getId());
+                userMap.put("username", user.getUsername());
+                userMap.put("email", user.getEmail());
+                userMap.put("name", user.getName());
+                userMap.put("phoneNumber", user.getPhoneNumber());
+                userMap.put("avatar", user.getAvatar());
+                userMap.put("role", user.getRole());
+                userMap.put("status", user.getStatus());
+                userMap.put("createdAt", user.getCreatedAt());
+                userMap.put("updatedAt", user.getUpdatedAt());
+                
+                response.put("success", true);
+                response.put("data", userMap);
+            } else {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取用户信息失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+    
+    /**
+     * 更新当前用户信息（个人中心）
+     */
+    @PutMapping("/profile")
+    public Map<String, Object> updateCurrentUserProfile(
+            @RequestBody Map<String, Object> profileData,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return response;
+            }
+            
+            // 获取用户信息
+            java.util.Optional<User> userOptional = userService.findById(userId);
+            if (!userOptional.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return response;
+            }
+            
+            // 创建更新对象
+            User userDetails = new User();
+            
+            // 更新字段（只更新提供的字段）
+            if (profileData.containsKey("username")) {
+                Object username = profileData.get("username");
+                userDetails.setUsername(username != null ? username.toString() : null);
+            }
+            if (profileData.containsKey("email")) {
+                Object email = profileData.get("email");
+                userDetails.setEmail(email != null ? email.toString() : null);
+            }
+            if (profileData.containsKey("name")) {
+                Object name = profileData.get("name");
+                userDetails.setName(name != null ? name.toString() : null);
+            }
+            if (profileData.containsKey("phoneNumber")) {
+                Object phoneNumber = profileData.get("phoneNumber");
+                userDetails.setPhoneNumber(phoneNumber != null ? phoneNumber.toString() : null);
+            }
+            if (profileData.containsKey("avatar")) {
+                Object avatar = profileData.get("avatar");
+                userDetails.setAvatar(avatar != null ? avatar.toString() : null);
+            }
+            
+            // 更新用户信息
+            User updatedUser = userService.updateUser(userId, userDetails);
+            if (updatedUser != null) {
+                // 构建返回的用户信息
+                Map<String, Object> userMap = new HashMap<>();
+                userMap.put("id", updatedUser.getId());
+                userMap.put("username", updatedUser.getUsername());
+                userMap.put("email", updatedUser.getEmail());
+                userMap.put("name", updatedUser.getName());
+                userMap.put("phoneNumber", updatedUser.getPhoneNumber());
+                userMap.put("avatar", updatedUser.getAvatar());
+                userMap.put("role", updatedUser.getRole());
+                userMap.put("status", updatedUser.getStatus());
+                userMap.put("createdAt", updatedUser.getCreatedAt());
+                userMap.put("updatedAt", updatedUser.getUpdatedAt());
+                
+                response.put("success", true);
+                response.put("message", "更新成功");
+                response.put("data", userMap);
+            } else {
+                response.put("success", false);
+                response.put("message", "更新失败");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "更新用户信息失败: " + e.getMessage());
+        }
+        
+        return response;
+    }
+    
+    /**
+     * 上传头像（个人中心）
+     */
+    @PostMapping("/profile/avatar")
+    public Map<String, Object> uploadAvatar(
+            @RequestParam("file") MultipartFile file,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return response;
+            }
+            
+            // 验证文件
+            if (file == null || file.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请选择文件");
+                return response;
+            }
+            
+            // 验证文件类型（只允许图片）
+            String contentType = file.getContentType();
+            if (contentType == null || !contentType.startsWith("image/")) {
+                response.put("success", false);
+                response.put("message", "只支持图片格式（jpg, png, gif等）");
+                return response;
+            }
+            
+            // 验证文件大小（限制2MB）
+            long maxSize = 2 * 1024 * 1024; // 2MB
+            if (file.getSize() > maxSize) {
+                response.put("success", false);
+                response.put("message", "图片大小不能超过2MB");
+                return response;
+            }
+            
+            // 生成文件名：avatar_{userId}_{timestamp}.{ext}
+            String originalFilename = file.getOriginalFilename();
+            String extension = "";
+            if (originalFilename != null && originalFilename.contains(".")) {
+                extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+            }
+            String fileName = "avatars/avatar_" + userId + "_" + System.currentTimeMillis() + extension;
+            
+            // 上传文件到云存储或本地
+            String fileUrl;
+            if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
+                // 使用云存储
+                try (InputStream inputStream = file.getInputStream()) {
+                    fileUrl = cloudStorageService.uploadFile(fileName, inputStream);
+                    if (fileUrl == null) {
+                        throw new RuntimeException("云存储上传失败");
+                    }
+                }
+            } else {
+                // 使用本地存储
+                Path storageDir = Paths.get(fileUploadConfig.getStorageDir(), "avatars");
+                Files.createDirectories(storageDir);
+                String localFileName = "avatar_" + userId + "_" + System.currentTimeMillis() + extension;
+                Path filePath = storageDir.resolve(localFileName);
+                try (InputStream inputStream = file.getInputStream();
+                     OutputStream outputStream = Files.newOutputStream(filePath)) {
+                    IOUtils.copy(inputStream, outputStream);
+                }
+                fileUrl = "/api/files/avatars/" + filePath.getFileName().toString();
+            }
+            
+            // 更新用户头像
+            User userDetails = new User();
+            userDetails.setAvatar(fileUrl);
+            User updatedUser = userService.updateUser(userId, userDetails);
+            
+            if (updatedUser != null) {
+                Map<String, String> dataMap = new HashMap<>();
+                dataMap.put("avatar", fileUrl);
+                response.put("success", true);
+                response.put("message", "头像上传成功");
+                response.put("data", dataMap);
+            } else {
+                response.put("success", false);
+                response.put("message", "更新头像失败");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "上传头像失败: " + e.getMessage());
+            e.printStackTrace();
+        }
+        
+        return response;
+    }
+    
+    /**
+     * 修改密码（个人中心）
+     */
+    @PostMapping("/profile/password")
+    public Map<String, Object> changePassword(
+            @RequestBody Map<String, String> passwordData,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    response.put("success", false);
+                    response.put("message", "无效的用户ID");
+                    return response;
+                }
+            } else {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return response;
+            }
+            
+            // 获取密码数据
+            String oldPassword = passwordData.get("oldPassword");
+            String newPassword = passwordData.get("newPassword");
+            String confirmPassword = passwordData.get("confirmPassword");
+            
+            // 参数验证
+            if (oldPassword == null || oldPassword.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请输入旧密码");
+                return response;
+            }
+            
+            if (newPassword == null || newPassword.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请输入新密码");
+                return response;
+            }
+            
+            if (confirmPassword == null || confirmPassword.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请确认新密码");
+                return response;
+            }
+            
+            // 验证新密码和确认密码是否一致
+            if (!newPassword.equals(confirmPassword)) {
+                response.put("success", false);
+                response.put("message", "新密码和确认密码不一致");
+                return response;
+            }
+            
+            // 验证密码格式：应包含字母和数字，长度6-20位
+            String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
+            if (!newPassword.matches(passwordRegex)) {
+                response.put("success", false);
+                response.put("message", "密码应包含字母和数字，长度6-20位");
+                return response;
+            }
+            
+            // 验证新密码不能与旧密码相同
+            if (oldPassword.equals(newPassword)) {
+                response.put("success", false);
+                response.put("message", "新密码不能与旧密码相同");
+                return response;
+            }
+            
+            // 调用服务层修改密码
+            boolean result = userService.changePassword(userId, oldPassword, newPassword);
+            if (result) {
+                response.put("success", true);
+                response.put("message", "密码修改成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "旧密码错误或用户不存在");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "修改密码失败: " + e.getMessage());
+            e.printStackTrace();
         }
         
         return response;

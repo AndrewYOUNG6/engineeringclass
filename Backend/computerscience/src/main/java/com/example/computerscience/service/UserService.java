@@ -253,10 +253,22 @@ public class UserService {
         Optional<User> userOptional = userRepository.findById(id);
         if (userOptional.isPresent()) {
             User user = userOptional.get();
-            user.setUsername(userDetails.getUsername());
-            user.setEmail(userDetails.getEmail());
-            user.setPhoneNumber(userDetails.getPhoneNumber());
-            user.setAvatar(userDetails.getAvatar());
+            // 只更新非空字段
+            if (userDetails.getUsername() != null) {
+                user.setUsername(userDetails.getUsername());
+            }
+            if (userDetails.getEmail() != null) {
+                user.setEmail(userDetails.getEmail());
+            }
+            if (userDetails.getName() != null) {
+                user.setName(userDetails.getName());
+            }
+            if (userDetails.getPhoneNumber() != null) {
+                user.setPhoneNumber(userDetails.getPhoneNumber());
+            }
+            if (userDetails.getAvatar() != null) {
+                user.setAvatar(userDetails.getAvatar());
+            }
             user.setUpdatedAt(LocalDateTime.now());
             return userRepository.save(user);
         }

@@ -36,10 +36,10 @@
           
           <!-- 用户面板 - 登录后显示 -->
           <div class="user-panel" v-if="userInfo && userInfo.name">
-            <div class="user-info">
+            <div class="user-info" @click="goToProfile" style="cursor: pointer;">
               <img :src="userInfo.avatar || '/default-avatar.svg'" :alt="userInfo.name" class="user-avatar">
               <span class="user-name">{{ userInfo.name }}</span>
-              <button class="logout-btn" @click="logout">
+              <button class="logout-btn" @click.stop="logout">
                 <i class="fas fa-sign-out-alt"></i>
                 退出
               </button>
@@ -460,8 +460,18 @@
                     <option value="easy-hard">难度从低到高</option>
                     <option value="hard-easy">难度从高到低</option>
                   </select>
-                  <div class="filter-btn" :class="{ active: currentFilter === 'my' }" @click="setFilter('my')" v-if="isInstructor">
+                  <div class="filter-btn" :class="{ active: currentFilter === 'my' }" @click="setFilter('my')" v-if="isInstructor" style="margin-left: 1rem;">
                     <i class="fas fa-user"></i>我的发布
+                  </div>
+                </div>
+                
+                <!-- 我的发布子筛选 -->
+                <div v-if="currentFilter === 'my' && isInstructor" class="my-resource-sub-filter">
+                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'published' }" @click="myResourceSubFilter = 'published'">
+                    <i class="fas fa-check-circle"></i>已发布
+                  </div>
+                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'draft' }" @click="myResourceSubFilter = 'draft'">
+                    <i class="fas fa-file-alt"></i>草稿箱
                   </div>
                 </div>
               </div>
@@ -582,7 +592,7 @@
                     <button type="button" @click="resetTextForm" class="btn-cancel">取消</button>
                     <button type="submit" class="btn-submit" :disabled="publishingTextResource">
                       <i class="fas fa-spinner fa-spin" v-if="publishingTextResource"></i>
-                      {{ textResourceForm.status === 'DRAFT' ? '保存草稿' : '发布资源' }}
+                      {{ editingResourceId ? (textResourceForm.status === 'DRAFT' ? '更新草稿' : '更新资源') : (textResourceForm.status === 'DRAFT' ? '保存草稿' : '发布资源') }}
                     </button>
                 </div>
                 </form>
@@ -591,6 +601,18 @@
               <!-- 文件资源上传表单 -->
               <div v-if="publishMode === 'file'" class="publish-form file-resource-form">
                 <form @submit.prevent="handlePublishFileResource">
+                  <!-- 编辑模式提示 -->
+                  <div v-if="editingResourceId" class="edit-mode-notice" style="background: #e3f2fd; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; border-left: 4px solid #2196f3;">
+                    <i class="fas fa-info-circle" style="color: #2196f3; margin-right: 0.5rem;"></i>
+                    <span>正在编辑资源，不选择新文件将只更新资源信息</span>
+                    <div v-if="currentFileUrl" style="margin-top: 0.5rem; font-size: 0.9em;">
+                      <span>当前文件：</span>
+                      <a :href="getResourceFileUrl(currentFileUrl)" target="_blank" style="color: #1976d2; text-decoration: underline;">
+                        {{ uploadForm.title || '查看文件' }}
+                      </a>
+                    </div>
+                  </div>
+                  
                   <div class="form-group">
                     <label>标题 <span class="required">*</span></label>
                     <input v-model="uploadForm.title" type="text" required placeholder="请输入资源标题" />
@@ -700,9 +722,9 @@
                   
                   <div class="form-actions">
                     <button type="button" @click="resetFileForm" class="btn-cancel">取消</button>
-                    <button type="submit" class="btn-submit" :disabled="uploading || !selectedFile">
+                    <button type="submit" class="btn-submit" :disabled="uploading || (!selectedFile && !editingResourceId)">
                       <i class="fas fa-spinner fa-spin" v-if="uploading"></i>
-                      {{ uploadForm.status === 'DRAFT' ? '保存草稿' : '上传资源' }}
+                      {{ editingResourceId ? (uploadForm.status === 'DRAFT' ? '更新草稿' : '更新资源') : (uploadForm.status === 'DRAFT' ? '保存草稿' : '上传资源') }}
                     </button>
                   </div>
                 </form>
@@ -1535,6 +1557,7 @@ export default {
     const expandedSubjects = ref(['data-structure']) // 展开的科目列表
     const currentFilter = ref('all')
     const sortBy = ref('newest')
+    const myResourceSubFilter = ref('published') // "我的发布"模式下的子筛选：'published'（已发布）或 'draft'（草稿箱）
     const qaFilter = ref('newest')
     const qaSortBy = ref('comprehensive')
     const resources = ref([]) // 学习资源列表
@@ -1896,7 +1919,8 @@ export default {
       currentFilter.value = filter
       showPublishSection.value = false // 切换筛选时关闭发布区域
       if (filter === 'my' && isInstructor.value) {
-        loadMyResources()
+        loadMyResources() // "我的发布"需要加载我的资源
+        myResourceSubFilter.value = 'published' // 默认显示已发布
       } else {
         loadResources()  // 重新加载所有资源
       }
@@ -1986,6 +2010,7 @@ export default {
     const loadingChapters = ref(false) // 正在加载章节列表
     const chaptersLoadError = ref('') // 章节加载错误信息
     const publishingTextResource = ref(false) // 正在发布纯文本资源
+    const editingResourceId = ref(null) // 正在编辑的资源ID（null表示新建）
     
     // 纯文本资源表单
     const textResourceForm = ref({
@@ -2015,9 +2040,9 @@ export default {
       difficulty: '',
       tags: '',
       status: 'PUBLISHED',
-      duration: null,
-      tags: ''
+      duration: null
     })
+    const currentFileUrl = ref(null) // 当前编辑资源的文件URL（用于显示）
 
     // 处理上传资源按钮点击事件（保留兼容性，但实际使用新的发布区域）
     const handleUploadResource = () => {
@@ -2066,6 +2091,52 @@ export default {
 
     // 处理资源上传（文件资源）
     const handleResourceUpload = async () => {
+      // 如果是编辑模式且没有选择新文件，只更新元数据
+      if (editingResourceId.value && !selectedFile.value) {
+        try {
+          const resourceData = {
+            title: uploadForm.value.title,
+            description: uploadForm.value.description || '',
+            subject: uploadForm.value.subject,
+            chapter: uploadForm.value.chapter || '',
+            type: uploadForm.value.type,
+            difficulty: uploadForm.value.difficulty,
+            status: uploadForm.value.status || 'PUBLISHED',
+            duration: uploadForm.value.duration || null,
+            tags: uploadForm.value.tags ? uploadForm.value.tags.split(',').map(t => t.trim()) : []
+          }
+          
+          const response = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
+            headers: {
+              'X-User-Id': userInfo.value.id,
+              'X-User-Role': userInfo.value.role
+            }
+          })
+          
+          if (response.data.success) {
+            // 根据状态显示不同的提示信息
+            if (uploadForm.value.status === 'DRAFT') {
+              alert('保存成功，前往草稿箱查看')
+            } else {
+              alert('资源更新成功！')
+            }
+            resetFileForm()
+            await loadResources()
+            if (isInstructor.value) {
+              await loadMyResources()
+            }
+            showPublishSection.value = false
+          } else {
+            alert('更新失败: ' + response.data.message)
+          }
+        } catch (error) {
+          console.error('更新失败:', error)
+          alert('更新失败: ' + (error.response?.data?.message || error.message))
+        }
+        return
+      }
+      
+      // 新建资源或更新资源时需要上传新文件
       if (!selectedFile.value) {
         alert('请选择文件')
         return
@@ -2091,6 +2162,11 @@ export default {
           formData.append('tags', uploadForm.value.tags)
         }
         
+        // 如果是编辑模式，添加资源ID
+        if (editingResourceId.value) {
+          formData.append('resourceId', editingResourceId.value)
+        }
+        
         // 注意：FormData 会自动设置正确的 Content-Type（包括 boundary）
         // 请求拦截器会删除默认的 application/json，让浏览器自动设置
         const response = await apiClient.post('/api/resources/upload', formData, {
@@ -2102,7 +2178,12 @@ export default {
         })
         
         if (response.data.success) {
-          alert('资源上传成功！')
+          // 根据状态显示不同的提示信息
+          if (uploadForm.value.status === 'DRAFT') {
+            alert('保存成功，前往草稿箱查看')
+          } else {
+            alert(editingResourceId.value ? '资源更新成功！' : '资源上传成功！')
+          }
           resetFileForm()
           // 重新加载资源列表（无论当前筛选模式）
           await loadResources()
@@ -2112,11 +2193,11 @@ export default {
           }
           showPublishSection.value = false // 发布成功后关闭发布区域
         } else {
-          alert('上传失败: ' + response.data.message)
+          alert((editingResourceId.value ? '更新' : '上传') + '失败: ' + response.data.message)
         }
       } catch (error) {
         console.error('上传失败:', error)
-        alert('上传失败: ' + (error.response?.data?.message || error.message))
+        alert((editingResourceId.value ? '更新' : '上传') + '失败: ' + (error.response?.data?.message || error.message))
       } finally {
         uploading.value = false
         uploadProgress.value = 0
@@ -2160,10 +2241,28 @@ export default {
           tags: textResourceForm.value.tags ? textResourceForm.value.tags.split(',').map(t => t.trim()) : []
         }
         
-        const response = await apiClient.post('/api/resources/text', resourceData)
+        let response
+        // 判断是更新还是新建
+        if (editingResourceId.value) {
+          // 更新已有资源
+          response = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
+            headers: {
+              'X-User-Id': userInfo.value.id,
+              'X-User-Role': userInfo.value.role
+            }
+          })
+        } else {
+          // 新建资源
+          response = await apiClient.post('/api/resources/text', resourceData)
+        }
         
         if (response.data.success) {
-          alert('资源发布成功！')
+          // 根据状态显示不同的提示信息
+          if (textResourceForm.value.status === 'DRAFT') {
+            alert('保存成功，前往草稿箱查看')
+          } else {
+            alert(editingResourceId.value ? '资源更新成功！' : '资源发布成功！')
+          }
           resetTextForm()
           // 重新加载资源列表（无论当前筛选模式）
           await loadResources()
@@ -2173,11 +2272,11 @@ export default {
           }
           showPublishSection.value = false // 发布成功后关闭发布区域
         } else {
-          alert('发布失败: ' + response.data.message)
+          alert((editingResourceId.value ? '更新' : '发布') + '失败: ' + response.data.message)
         }
       } catch (error) {
         console.error('发布失败:', error)
-        alert('发布失败: ' + (error.response?.data?.message || error.message))
+        alert((editingResourceId.value ? '更新' : '发布') + '失败: ' + (error.response?.data?.message || error.message))
       } finally {
         publishingTextResource.value = false
       }
@@ -2278,6 +2377,7 @@ export default {
         textResourceEditorRef.value.clear()
       }
       availableChapters.value = []
+      editingResourceId.value = null // 清除编辑ID
       showPublishSection.value = false // 关闭发布区域
     }
     
@@ -2296,6 +2396,8 @@ export default {
       }
       selectedFile.value = null
       uploadProgress.value = 0
+      editingResourceId.value = null // 清除编辑ID
+      currentFileUrl.value = null // 清除当前文件URL
       showPublishSection.value = false // 关闭发布区域
       if (fileInput.value) {
         fileInput.value.value = ''
@@ -2368,6 +2470,17 @@ export default {
           const subjectMatch = r.subject?.toLowerCase().includes(query)
           return titleMatch || descMatch || tagMatch || subjectMatch
         })
+      }
+
+      // "我的发布"模式下的子筛选：已发布或草稿箱
+      if (currentFilter.value === 'my' && isInstructor.value) {
+        if (myResourceSubFilter.value === 'published') {
+          // 只显示已发布的资源
+          filtered = filtered.filter(r => r.status === 'PUBLISHED')
+        } else if (myResourceSubFilter.value === 'draft') {
+          // 只显示草稿资源
+          filtered = filtered.filter(r => r.status === 'DRAFT')
+        }
       }
 
       // 按学科过滤（在"我的发布"模式和"最新添加"排序时跳过学科过滤）
@@ -2512,6 +2625,9 @@ export default {
     
     // 编辑资源
     const editResource = (resource) => {
+      // 保存正在编辑的资源ID
+      editingResourceId.value = resource.id
+      
       if (resource.resourceMode === 'TEXT') {
         // 编辑纯文本资源
         publishMode.value = 'text'
@@ -2523,6 +2639,8 @@ export default {
           tags: resource.tags ? resource.tags.join(',') : '',
           status: resource.status || 'PUBLISHED'
         }
+        // 显示发布区域
+        showPublishSection.value = true
         // 滚动到发布区域
         nextTick(() => {
           const publishSection = document.querySelector('.resource-publish-section')
@@ -2550,6 +2668,10 @@ export default {
           status: resource.status || 'PUBLISHED',
           duration: resource.duration || null
         }
+        // 保存当前文件的URL，用于显示
+        currentFileUrl.value = resource.url || null
+        // 显示发布区域
+        showPublishSection.value = true
         // 滚动到发布区域
         nextTick(() => {
           const publishSection = document.querySelector('.resource-publish-section')
@@ -3184,6 +3306,11 @@ export default {
         window.location.reload()
       })
     }
+    
+    // 跳转到个人中心
+    const goToProfile = () => {
+      router.push('/profile')
+    }
 
     return {
       currentPage,
@@ -3269,6 +3396,7 @@ export default {
       myResources,
       loadingMyResources,
       loadMyResources,
+      myResourceSubFilter,
       // 新增的资源相关功能
       resourceSearchQuery,
       handleResourceSearch,
@@ -3302,6 +3430,7 @@ export default {
       closeAnswerModal,
       submitAnswer,
       logout,
+      goToProfile,
       closeAskModal,
       closeQuestionDetailModal,
       addTag,
@@ -3824,6 +3953,16 @@ body {
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+
+.my-resource-sub-filter {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
 }
 
 .filter-btn {
