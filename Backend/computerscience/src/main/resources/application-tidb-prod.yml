@@ -41,20 +41,19 @@ spring:
         temp.use_jdbc_metadata_defaults: false
         connection.provider_disables_autocommit: false
 
-  # Redis 配置
-  data:
-    redis:
-      host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
-      port: 10092
-      password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
-      timeout: 2000ms
-      lettuce:
-        pool:
-          max-active: 8
-          max-idle: 8
-          min-idle: 0
-          max-wait: -1ms
-      database: 0
+  # Redis 配置（Redis Cloud - 团队共享）
+  redis:
+    host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
+    port: 10092
+    password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+    database: 0
 
   # 缓存配置
   cache:

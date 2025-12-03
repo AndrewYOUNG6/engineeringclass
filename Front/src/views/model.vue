@@ -436,9 +436,6 @@
                   <div class="filter-btn" :class="{ active: currentFilter === 'all' }" @click="setFilter('all')">
                     <i class="fas fa-book-open"></i>全部
                   </div>
-                  <div class="filter-btn" :class="{ active: currentFilter === 'my' }" @click="setFilter('my')" v-if="isInstructor">
-                    <i class="fas fa-user"></i>我的发布
-                  </div>
                   <div class="filter-btn" :class="{ active: currentFilter === 'video' }" @click="setFilter('video')">
                     <i class="fas fa-play-circle"></i>视频课程
                   </div>
@@ -451,15 +448,21 @@
                   <div class="filter-btn" :class="{ active: currentFilter === 'test' }" @click="setFilter('test')">
                     <i class="fas fa-vials"></i>模拟试题
                   </div>
+                  <div class="filter-btn" @click="showPublishSection = true" v-if="isInstructor">
+                    <i class="fas fa-upload"></i>上传资源
+                  </div>
                 </div>
                 
-                <div>
+                <div class="sort-section">
                   <select class="sort-select" v-model="sortBy">
                     <option value="newest">最新添加</option>
                     <option value="popular">热度排序</option>
                     <option value="easy-hard">难度从低到高</option>
                     <option value="hard-easy">难度从高到低</option>
                   </select>
+                  <div class="filter-btn" :class="{ active: currentFilter === 'my' }" @click="setFilter('my')" v-if="isInstructor">
+                    <i class="fas fa-user"></i>我的发布
+                  </div>
                 </div>
               </div>
             </div>
@@ -486,7 +489,7 @@
             </div>
 
             <!-- 资源发布区域（仅教师可见） -->
-            <div v-if="isInstructor" class="resource-publish-section">
+            <div v-if="isInstructor && showPublishSection" class="resource-publish-section">
               <div class="publish-header">
                 <h3 class="publish-title">
                   <i class="fas fa-plus-circle"></i> 发布新资源
@@ -1853,11 +1856,13 @@ export default {
         expandedSubjects.value.push(subject)
       }
       selectedSubject.value = subject
+      showPublishSection.value = false // 选择学科时关闭发布区域
     }
     
     // 选择章节
     const selectChapter = async (subject, chapter) => {
       selectedChapter.value = chapter
+      showPublishSection.value = false // 选择章节时关闭发布区域
       // 根据科目和章节加载资源
       await loadResourcesByChapter(subject, chapter)
     }
@@ -1892,6 +1897,7 @@ export default {
 
     const setFilter = (filter) => {
       currentFilter.value = filter
+      showPublishSection.value = false // 切换筛选时关闭发布区域
       if (filter === 'my' && isInstructor.value) {
         loadMyResources()
       } else {
@@ -1973,6 +1979,7 @@ export default {
     }
 
     // 资源发布相关状态
+    const showPublishSection = ref(false) // 控制"发布新资源"区域的显示
     const publishMode = ref('text') // 'text' 或 'file'
     const availableChapters = ref([]) // 当前科目可用的章节列表
     const loadingChapters = ref(false) // 正在加载章节列表
@@ -2102,6 +2109,7 @@ export default {
           if (isInstructor.value) {
             await loadMyResources()
           }
+          showPublishSection.value = false // 发布成功后关闭发布区域
         } else {
           alert('上传失败: ' + response.data.message)
         }
@@ -2162,6 +2170,7 @@ export default {
           if (isInstructor.value) {
             await loadMyResources()
           }
+          showPublishSection.value = false // 发布成功后关闭发布区域
         } else {
           alert('发布失败: ' + response.data.message)
         }
@@ -2268,6 +2277,7 @@ export default {
         textResourceEditorRef.value.clear()
       }
       availableChapters.value = []
+      showPublishSection.value = false // 关闭发布区域
     }
     
     // 重置文件资源表单
@@ -2285,6 +2295,7 @@ export default {
       }
       selectedFile.value = null
       uploadProgress.value = 0
+      showPublishSection.value = false // 关闭发布区域
       if (fileInput.value) {
         fileInput.value.value = ''
       }
@@ -2358,18 +2369,20 @@ export default {
         })
       }
 
-      // 按学科过滤
-      const subjectMap = {
-        'data-structure': '数据结构',
-        'os': '操作系统',
-        'network': '计算机网络',
-        'architecture': '计算机组成原理',
-        'algorithm': '算法设计与分析',  // 修复：后端返回的是"算法设计与分析"，不是"算法"
-        'programming': 'C/C++程序设计'
-      }
-      const subjectName = subjectMap[selectedSubject.value]
-      if (subjectName) {
-        filtered = filtered.filter(r => r.subject === subjectName)
+      // 按学科过滤（在"我的发布"模式和"最新添加"排序时跳过学科过滤）
+      if (currentFilter.value !== 'my' && sortBy.value !== 'newest') {
+        const subjectMap = {
+          'data-structure': '数据结构',
+          'os': '操作系统',
+          'network': '计算机网络',
+          'architecture': '计算机组成原理',
+          'algorithm': '算法设计与分析',  // 修复：后端返回的是"算法设计与分析"，不是"算法"
+          'programming': 'C/C++程序设计'
+        }
+        const subjectName = subjectMap[selectedSubject.value]
+        if (subjectName) {
+          filtered = filtered.filter(r => r.subject === subjectName)
+        }
       }
 
       // 按类型过滤（排除"我的发布"筛选）
@@ -2415,7 +2428,7 @@ export default {
     // 资源搜索相关
     const resourceSearchQuery = ref('')
     const currentPageNum = ref(1)
-    const pageSize = ref(10)
+    const pageSize = ref(6) // 每页最多展示6条资源
     
     // 处理资源搜索
     const handleResourceSearch = () => {
@@ -3241,6 +3254,7 @@ export default {
       formatFileSize,
       handleResourceUpload,
       // 资源发布相关
+      showPublishSection,
       publishMode,
       textResourceForm,
       textResourceEditorRef,
@@ -3808,6 +3822,12 @@ body {
   gap: 1rem;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.sort-section {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .filter-btn {
