@@ -3046,7 +3046,12 @@ export default {
           loadQuestions()
           fetchStatistics()
         } else {
-          alert(data.message || '发布问题失败')
+          // 如果包含敏感词，显示具体的关键词
+          if (data.forbiddenKeywords && data.forbiddenKeywords.length > 0) {
+            alert(`内容包含敏感词，无法发布：\n${data.forbiddenKeywords.join('、')}\n\n请修改后重试`)
+          } else {
+            alert(data.message || '发布问题失败')
+          }
         }
       } catch (error) {
         console.error('发布问题错误:', error)

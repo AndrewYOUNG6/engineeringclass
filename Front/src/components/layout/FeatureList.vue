@@ -1,8 +1,8 @@
 <template>
   <ul class="feature-list">
     <li v-for="(feature, index) in features" :key="index" class="feature-item">
-      <i class="fas fa-check-circle feature-icon"></i>
-      <span class="feature-text">{{ feature }}</span>
+      <i :class="getIconClass(feature)" class="feature-icon"></i>
+      <span class="feature-text">{{ getFeatureText(feature) }}</span>
     </li>
   </ul>
 </template>
@@ -14,6 +14,20 @@ export default {
     features: {
       type: Array,
       default: () => []
+    }
+  },
+  methods: {
+    getIconClass(feature) {
+      if (typeof feature === 'object' && feature.icon) {
+        return feature.icon
+      }
+      return 'fas fa-check-circle'
+    },
+    getFeatureText(feature) {
+      if (typeof feature === 'object' && feature.text) {
+        return feature.text
+      }
+      return feature
     }
   }
 }

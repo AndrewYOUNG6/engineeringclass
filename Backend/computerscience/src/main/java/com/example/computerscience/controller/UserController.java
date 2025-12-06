@@ -186,28 +186,146 @@ public class UserController {
     }
     
     /**
-     * 忘记密码接口
+     * 发送验证码接口（忘记密码第一步）
      */
-    @PostMapping("/forgot-password")
-    public Map<String, Object> forgotPassword(@RequestBody Map<String, String> forgotPasswordRequest) {
-        String email = forgotPasswordRequest.get("email");
-        String newPassword = forgotPasswordRequest.get("newPassword");
+    @PostMapping("/forgot-password/send-code")
+    public Map<String, Object> sendVerificationCode(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
         
         Map<String, Object> response = new HashMap<>();
         
-        // 简单验证
-        if (email == null || email.isEmpty() || newPassword == null || newPassword.isEmpty()) {
+        // 验证邮箱格式
+        if (email == null || email.isEmpty()) {
             response.put("success", false);
-            response.put("message", "请填写所有必填字段");
+            response.put("message", "邮箱不能为空");
             return response;
         }
         
+        // 验证邮箱是否存在
+        try {
+            java.util.Optional<User> userOpt = userService.findByEmail(email);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "该邮箱未注册");
+                return response;
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "验证邮箱失败");
+            return response;
+        }
+        
+        // 模拟发送验证码（实际不发送，接受任意4位数字）
+        response.put("success", true);
+        response.put("message", "验证码已发送（请输入任意4位数字）");
+        return response;
+    }
+    
+    /**
+     * 验证验证码接口（忘记密码第二步）
+     */
+    @PostMapping("/forgot-password/verify-code")
+    public Map<String, Object> verifyCode(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        String verificationCode = request.get("verificationCode");
+        
+        Map<String, Object> response = new HashMap<>();
+        
+        // 验证参数
+        if (email == null || email.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "邮箱不能为空");
+            return response;
+        }
+        
+        if (verificationCode == null || verificationCode.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "验证码不能为空");
+            return response;
+        }
+        
+        // 验证验证码格式：必须是4位数字
+        if (!verificationCode.matches("^\\d{4}$")) {
+            response.put("success", false);
+            response.put("message", "验证码必须是4位数字");
+            return response;
+        }
+        
+        // 验证邮箱是否存在
+        try {
+            java.util.Optional<User> userOpt = userService.findByEmail(email);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "该邮箱未注册");
+                return response;
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "验证邮箱失败");
+            return response;
+        }
+        
+        // 接受任意4位数字作为验证码
+        response.put("success", true);
+        response.put("message", "验证码验证成功");
+        return response;
+    }
+    
+    /**
+     * 重置密码接口（忘记密码第三步）
+     */
+    @PostMapping("/forgot-password/reset")
+    public Map<String, Object> resetPassword(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        String verificationCode = request.get("verificationCode");
+        String newPassword = request.get("newPassword");
+        
+        Map<String, Object> response = new HashMap<>();
+        
+        // 验证必填字段
+        if (email == null || email.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "邮箱不能为空");
+            return response;
+        }
+        
+        if (verificationCode == null || verificationCode.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "验证码不能为空");
+            return response;
+        }
+        
+        if (newPassword == null || newPassword.isEmpty()) {
+            response.put("success", false);
+            response.put("message", "新密码不能为空");
+            return response;
+        }
+        
+        // 验证验证码格式：必须是4位数字
+        if (!verificationCode.matches("^\\d{4}$")) {
+            response.put("success", false);
+            response.put("message", "验证码必须是4位数字");
+            return response;
+        }
+        
+        // 验证密码格式：应包含字母和数字，长度6-20位
+        String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
+        if (!newPassword.matches(passwordRegex)) {
+            response.put("success", false);
+            response.put("message", "密码应包含字母和数字，长度6-20位");
+            return response;
+        }
+        
+        // 重置密码
         boolean result = false;
         try {
             result = userService.resetPassword(email, newPassword);
         } catch (RuntimeException e) {
-            result = false;
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return response;
         }
+        
         if (result) {
             response.put("success", true);
             response.put("message", "密码重置成功");

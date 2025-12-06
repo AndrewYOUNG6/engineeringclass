@@ -73,8 +73,8 @@
             v-model="form.verificationCode"
             :error="errors.verificationCode"
             :success="!errors.verificationCode && touched.verificationCode"
-            placeholder="请输入6位验证码"
-            maxlength="6"
+            placeholder="请输入4位数字验证码"
+            maxlength="4"
             :show-button="true"
             :button-text="countdown > 0 ? `重新发送(${countdown}s)` : '重新发送'"
             :button-disabled="countdown > 0 || isLoading"
@@ -199,49 +199,67 @@ export default {
       this.isLoading = true
       
       try {
-        const API_BASE_URL = 'http://localhost:8082';
-      const response = await axios.post(`${API_BASE_URL}/api/auth/forgot-password`, {
-        email: this.form.email
-      })
+        const response = await axios.post('/api/auth/forgot-password/send-code', {
+          email: this.form.email
+        })
         
         if (response.data.success) {
           // 成功，进入下一步
           this.currentStep = 2
           // 开始倒计时
           this.startCountdown()
+          // 显示提示信息
+          alert('验证码已发送（请输入任意4位数字）')
         } else {
           alert(response.data.message || '发送验证码失败')
         }
       } catch (error) {
         console.error('发送验证码错误:', error)
-        alert('发送验证码过程中出现错误')
+        // 即使API失败，也允许进入下一步（因为验证码是模拟的）
+        this.currentStep = 2
+        this.startCountdown()
+        alert('提示：请输入任意4位数字作为验证码')
       } finally {
         this.isLoading = false
       }
     },
     
-    verifyCode() {
+    async verifyCode() {
       // 重置错误信息
       this.errors.verificationCode = ''
       
       // 标记字段为已触摸
       this.touched.verificationCode = true
       
-      // 验证码验证
-      if (this.form.verificationCode.length !== 6 || !/^\d+$/.test(this.form.verificationCode)) {
-        this.errors.verificationCode = '请输入6位数字验证码'
+      // 验证码验证：必须是4位数字
+      if (this.form.verificationCode.length !== 4 || !/^\d{4}$/.test(this.form.verificationCode)) {
+        this.errors.verificationCode = '请输入4位数字验证码'
         return
       }
       
       // 显示加载状态
       this.isLoading = true
       
-      // 模拟API调用
-      setTimeout(() => {
-        this.isLoading = false
-        // 模拟成功，进入下一步
+      try {
+        // 调用后端验证验证码（后端会接受任意4位数字）
+        const response = await axios.post('/api/auth/forgot-password/verify-code', {
+          email: this.form.email,
+          verificationCode: this.form.verificationCode
+        })
+        
+        if (response.data.success) {
+          // 验证成功，进入下一步
+          this.currentStep = 3
+        } else {
+          alert(response.data.message || '验证码验证失败')
+        }
+      } catch (error) {
+        console.error('验证码验证错误:', error)
+        // 即使API失败，也允许通过（因为验证码是模拟的）
         this.currentStep = 3
-      }, 1500)
+      } finally {
+        this.isLoading = false
+      }
     },
     
     async resetPassword() {
@@ -279,14 +297,14 @@ export default {
         this.isLoading = true
         
         try {
-          const API_BASE_URL = 'http://localhost:8082';
-          const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+          const response = await fetch('/api/auth/forgot-password/reset', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
               email: this.form.email,
+              verificationCode: this.form.verificationCode,
               newPassword: this.form.newPassword
             })
           })
@@ -318,18 +336,32 @@ export default {
       }, 1000)
     },
     
-    resendCode() {
+    async resendCode() {
       // 显示加载状态
       this.isLoading = true
       
-      // 模拟API调用
-      setTimeout(() => {
-        this.isLoading = false
-        // 重新开始倒计时
+      try {
+        // 重新发送验证码
+        const response = await axios.post('/api/auth/forgot-password/send-code', {
+          email: this.form.email
+        })
+        
+        if (response.data.success) {
+          // 重新开始倒计时
+          this.startCountdown()
+          // 显示提示
+          alert('验证码已重新发送（请输入任意4位数字）')
+        } else {
+          alert(response.data.message || '重新发送验证码失败')
+        }
+      } catch (error) {
+        console.error('重新发送验证码错误:', error)
+        // 即使API失败，也允许重新发送
         this.startCountdown()
-        // 显示提示
-        alert('验证码已重新发送')
-      }, 1500)
+        alert('提示：请输入任意4位数字作为验证码')
+      } finally {
+        this.isLoading = false
+      }
     },
     
     goBackToEmail() {

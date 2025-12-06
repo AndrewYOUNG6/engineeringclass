@@ -9,7 +9,7 @@
         :value="modelValue"
         @input="handleInput"
         class="form-input" 
-        :class="{ error: error, success: success }"
+        :class="{ error: error, success: success, 'has-button': showButton }"
         :placeholder="placeholder" 
         :required="required"
         :maxlength="maxlength"
@@ -141,7 +141,11 @@ export default {
 
 .input-with-icon .form-input {
   padding-left: 4rem;
-  padding-right: 12rem;
+  padding-right: 1.6rem;
+}
+
+.input-with-icon .form-input.has-button {
+  padding-right: 14rem;
 }
 
 .input-icon {
@@ -176,9 +180,12 @@ export default {
   right: 0.8rem;
   top: 50%;
   transform: translateY(-50%);
-  padding: 0.6rem 1.2rem;
+  padding: 0.6rem 1rem;
   font-size: 1.2rem;
-  min-width: 10rem;
+  min-width: auto;
+  width: auto;
+  white-space: nowrap;
+  z-index: 10;
 }
 
 .btn-secondary:hover {

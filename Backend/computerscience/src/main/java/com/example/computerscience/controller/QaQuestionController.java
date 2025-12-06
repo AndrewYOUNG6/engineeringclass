@@ -2,6 +2,7 @@ package com.example.computerscience.controller;
 
 import com.example.computerscience.entity.QaQuestion;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.service.KeywordFilterService;
 import com.example.computerscience.service.QaQuestionService;
 import com.example.computerscience.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,9 @@ public class QaQuestionController {
     
     @Autowired
     private UserService userService;
+    
+    @Autowired
+    private KeywordFilterService keywordFilterService;
     
     /**
      * 创建问题
@@ -52,6 +57,17 @@ public class QaQuestionController {
             if (content == null || content.trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "问题内容不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 关键词过滤验证：检查标题和内容
+            String textToCheck = title + " " + content;
+            List<String> foundKeywords = keywordFilterService.findForbiddenKeywords(textToCheck);
+            
+            if (!foundKeywords.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "内容包含敏感词，无法发布");
+                response.put("forbiddenKeywords", foundKeywords);
                 return ResponseEntity.badRequest().body(response);
             }
             
