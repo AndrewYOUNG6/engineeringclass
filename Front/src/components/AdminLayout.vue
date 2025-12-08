@@ -29,7 +29,8 @@
             <router-link 
               to="/admin/overview" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/overview' }"
+              active-class="active"
+              exact-active-class="active"
             >
               <span class="nav-icon">📊</span>
               系统概览
@@ -39,7 +40,8 @@
             <router-link 
               to="/admin/users" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/users' }"
+              active-class="active"
+              exact-active-class="active"
             >
               <span class="nav-icon">👥</span>
               用户管理
@@ -49,7 +51,8 @@
             <router-link 
               to="/admin/feedbacks" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/feedbacks' }"
+              active-class="active"
+              exact-active-class="active"
             >
               <span class="nav-icon">💬</span>
               意见反馈管理
@@ -59,7 +62,8 @@
             <router-link 
               to="/admin/resources" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/resources' }"
+              active-class="active"
+              exact-active-class="active"
             >
               <span class="nav-icon">📚</span>
               学习资源管理
@@ -67,19 +71,32 @@
           </li>
           <li class="side-nav-item">
             <router-link 
-              to="/admin/content" 
+              to="/admin/questions" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/content' }"
+              active-class="active"
+              exact-active-class="active"
             >
-              <span class="nav-icon">📝</span>
-              内容管理
+              <span class="nav-icon">❓</span>
+              问题管理
+            </router-link>
+          </li>
+          <li class="side-nav-item">
+            <router-link 
+              to="/admin/carousel" 
+              class="side-nav-link"
+              active-class="active"
+              exact-active-class="active"
+            >
+              <span class="nav-icon">🖼️</span>
+              轮播图管理
             </router-link>
           </li>
           <li class="side-nav-item">
             <router-link 
               to="/admin/settings" 
               class="side-nav-link"
-              :class="{ active: $route.path === '/admin/settings' }"
+              active-class="active"
+              exact-active-class="active"
             >
               <span class="nav-icon">⚙️</span>
               系统设置
@@ -250,7 +267,9 @@ export default {
 }
 
 .side-nav-item {
-  margin: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .side-nav-link {
@@ -263,15 +282,19 @@ export default {
   font-size: 15px;
   font-weight: 500;
   border-radius: 8px;
-  margin: 0 12px;
-  transition: all 0.3s ease;
+  margin: 4px 12px;
+  transition: background-color 0.3s ease, color 0.3s ease;
   position: relative;
+  z-index: 1;
+  cursor: pointer;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .side-nav-link:hover {
   background-color: #f8f9fa;
   color: #3498db;
-  transform: translateX(4px);
 }
 
 .side-nav-link.active {

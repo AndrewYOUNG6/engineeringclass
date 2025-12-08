@@ -10,6 +10,8 @@ import UserManagement from '../views/admin/UserManagement.vue'
 import FeedbackManagement from '../views/admin/FeedbackManagement.vue'
 import ResourceManagement from '../views/admin/ResourceManagement.vue'
 import QuestionManagement from '../views/admin/QuestionManagement.vue'
+import CarouselManagement from '../views/admin/CarouselManagement.vue'
+import SystemSettings from '../views/admin/SystemSettings.vue'
 import AboutIndex from '../views/AboutIndex.vue'
 import AboutPlatform from '../views/about/Platform.vue'
 import Team from '../views/about/Team.vue'
@@ -96,12 +98,17 @@ const routes = [
             {
                 path: 'content',
                 name: 'ContentManagement',
-                component: Admin
+                redirect: '/admin/questions'
+            },
+            {
+                path: 'carousel',
+                name: 'CarouselManagement',
+                component: CarouselManagement
             },
             {
                 path: 'settings',
                 name: 'SystemSettings',
-                component: Admin
+                component: SystemSettings
             }
         ]
     },

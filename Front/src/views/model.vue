@@ -30,8 +30,8 @@
         <!-- 搜索和用户操作区 -->
         <div class="nav-actions">
           <div class="search-bar">
-            <i class="fas fa-search search-icon"></i>
-            <input type="text" placeholder="搜索题目、知识点、课程..." v-model="searchQuery">
+            <i class="fas fa-search search-icon" @click="performSearch" style="cursor: pointer;"></i>
+            <input type="text" :placeholder="getSearchPlaceholder()" v-model="searchQuery" @keyup.enter="performSearch" @input="handleSearchInput">
           </div>
           
           <!-- 用户面板 - 登录后显示 -->
@@ -69,6 +69,69 @@
             <div class="search-box">
               <input type="text" placeholder="搜索科目、知识点或题目..." v-model="searchQuery">
               <button @click="performSearch"><i class="fas fa-search"></i> 搜索</button>
+            </div>
+          </section>
+          
+          <!-- 轮播图区域 -->
+          <section class="carousel-section">
+            <div class="carousel-container">
+              <!-- 轮播图 -->
+              <div 
+                class="carousel-wrapper" 
+                v-if="carouselImages.length > 0"
+                @mouseenter="stopCarouselAutoPlay"
+                @mouseleave="startCarouselAutoPlay"
+              >
+                <div class="carousel-slides" :style="{ transform: `translateX(-${currentCarouselIndex * 100}%)` }">
+                  <div 
+                    v-for="(image, index) in carouselImages" 
+                    :key="image.id || index"
+                    class="carousel-slide"
+                    @click="handleCarouselClick(image)"
+                  >
+                    <img :src="getImageUrl(image.url)" :alt="image.title || '轮播图'" />
+                    <div v-if="image.title || image.description" class="carousel-caption">
+                      <h3 v-if="image.title">{{ image.title }}</h3>
+                      <p v-if="image.description">{{ image.description }}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- 左右切换按钮 -->
+                <button class="carousel-btn carousel-btn-prev" @click="prevCarousel" v-if="carouselImages.length > 1">
+                  <i class="fas fa-chevron-left"></i>
+                </button>
+                <button class="carousel-btn carousel-btn-next" @click="nextCarousel" v-if="carouselImages.length > 1">
+                  <i class="fas fa-chevron-right"></i>
+                </button>
+                
+                <!-- 指示器 -->
+                <div class="carousel-indicators" v-if="carouselImages.length > 1">
+                  <span 
+                    v-for="(image, index) in carouselImages" 
+                    :key="index"
+                    class="indicator"
+                    :class="{ active: currentCarouselIndex === index }"
+                    @click="goToCarousel(index)"
+                  ></span>
+                </div>
+              </div>
+              
+              <!-- 空状态 -->
+              <div v-else class="carousel-empty">
+                <i class="fas fa-images"></i>
+                <p>暂无轮播图</p>
+              </div>
+              
+              <!-- 管理员/教师上传按钮 -->
+              <div v-if="isInstructor || isAdmin" class="carousel-admin-panel">
+                <button class="btn btn-primary" @click="showCarouselUploadModal = true">
+                  <i class="fas fa-plus"></i> 上传轮播图
+                </button>
+                <button class="btn btn-outline" @click="showCarouselManageModal = true" v-if="carouselImages.length > 0">
+                  <i class="fas fa-cog"></i> 管理轮播图
+                </button>
+              </div>
             </div>
           </section>
         
@@ -1497,6 +1560,98 @@
       </div>
     </div>
     
+    <!-- 轮播图上传弹窗 -->
+    <div v-if="showCarouselUploadModal" class="modal-overlay" @click.self="closeCarouselUploadModal">
+      <div class="modal-content carousel-upload-modal">
+        <div class="modal-header">
+          <h2>上传轮播图</h2>
+          <button class="modal-close" @click="closeCarouselUploadModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <form @submit.prevent="uploadCarouselImage">
+            <div class="form-group">
+              <label>图片文件 <span class="required">*</span></label>
+              <input 
+                type="file" 
+                ref="carouselFileInput"
+                @change="handleCarouselFileSelect" 
+                accept="image/*"
+                required
+              />
+              <p class="form-hint">支持 JPG、PNG、GIF 格式，建议尺寸 1920x600px，大小不超过 5MB</p>
+              <div v-if="carouselPreviewUrl" class="image-preview">
+                <img :src="carouselPreviewUrl" alt="预览" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>标题</label>
+              <input type="text" v-model="carouselForm.title" placeholder="可选，轮播图标题" />
+            </div>
+            <div class="form-group">
+              <label>描述</label>
+              <textarea v-model="carouselForm.description" rows="3" placeholder="可选，轮播图描述"></textarea>
+            </div>
+            <div class="form-group">
+              <label>链接地址</label>
+              <input type="url" v-model="carouselForm.linkUrl" placeholder="可选，点击轮播图跳转的链接" />
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline" @click="closeCarouselUploadModal">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="uploadingCarousel || !carouselForm.file">
+                {{ uploadingCarousel ? '上传中...' : '上传' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 轮播图管理弹窗 -->
+    <div v-if="showCarouselManageModal" class="modal-overlay" @click.self="showCarouselManageModal = false">
+      <div class="modal-content carousel-manage-modal">
+        <div class="modal-header">
+          <h2>管理轮播图</h2>
+          <button class="modal-close" @click="showCarouselManageModal = false">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="carousel-list">
+            <div 
+              v-for="(image, index) in carouselImages" 
+              :key="image.id"
+              class="carousel-item-manage"
+            >
+              <div class="carousel-item-preview">
+                <img :src="getImageUrl(image.url)" :alt="image.title || '轮播图'" />
+                <div class="carousel-item-info">
+                  <h4>{{ image.title || '未命名' }}</h4>
+                  <p v-if="image.description">{{ image.description }}</p>
+                </div>
+              </div>
+              <div class="carousel-item-actions">
+                <button class="btn-icon" @click="moveCarouselUp(index)" :disabled="index === 0" title="上移">
+                  <i class="fas fa-arrow-up"></i>
+                </button>
+                <button class="btn-icon" @click="moveCarouselDown(index)" :disabled="index === carouselImages.length - 1" title="下移">
+                  <i class="fas fa-arrow-down"></i>
+                </button>
+                <button class="btn-icon btn-danger" @click="deleteCarouselImage(image.id)" title="删除">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" @click="saveCarouselOrder">保存排序</button>
+          <button class="btn btn-outline" @click="showCarouselManageModal = false">关闭</button>
+        </div>
+      </div>
+    </div>
+    
     <!-- 页脚组件 -->
     <AppFooter />
   </div>
@@ -1562,6 +1717,22 @@ export default {
     const qaSortBy = ref('comprehensive')
     const resources = ref([]) // 学习资源列表
     const resourcesLoading = ref(false) // 资源加载状态
+    
+    // 轮播图相关状态
+    const carouselImages = ref([]) // 轮播图列表
+    const currentCarouselIndex = ref(0) // 当前轮播图索引
+    const carouselAutoPlayTimer = ref(null) // 自动播放定时器
+    const showCarouselUploadModal = ref(false) // 显示上传弹窗
+    const showCarouselManageModal = ref(false) // 显示管理弹窗
+    const uploadingCarousel = ref(false) // 正在上传
+    const carouselFileInput = ref(null) // 文件输入引用
+    const carouselPreviewUrl = ref('') // 预览图片URL
+    const carouselForm = ref({
+      file: null,
+      title: '',
+      description: '',
+      linkUrl: ''
+    })
     
     // 提问相关状态
     const showAskModal = ref(false)
@@ -1972,10 +2143,119 @@ export default {
       }
     }
 
-    const performSearch = () => {
-      if (searchQuery.value.trim()) {
-        // 执行搜索逻辑
-        console.log('搜索:', searchQuery.value)
+    // 根据当前页面执行不同的搜索
+    const performSearch = async () => {
+      const query = searchQuery.value.trim()
+      if (!query) {
+        return
+      }
+      
+      // 根据当前页面执行不同的搜索逻辑
+      switch (currentPage.value) {
+        case 'learning-resources':
+          // 学习资源页面：同步搜索关键词到资源搜索框
+          resourceSearchQuery.value = query
+          currentPageNum.value = 1 // 重置到第一页
+          break
+          
+        case 'qa':
+          // 疑点解答页面：调用后端API搜索问题
+          await searchQuestions(query)
+          break
+          
+        case 'learning-path':
+          // 学习路径页面：搜索学习路径相关内容
+          console.log('搜索学习路径:', query)
+          // TODO: 实现学习路径搜索功能
+          break
+          
+        case 'exam-simulation':
+          // 模拟考试页面：搜索考试题目
+          console.log('搜索模拟考试:', query)
+          // TODO: 实现模拟考试搜索功能
+          break
+          
+        case 'wrong-questions':
+          // 错题本页面：搜索错题
+          console.log('搜索错题本:', query)
+          // TODO: 实现错题本搜索功能
+          break
+          
+        case 'home':
+        default:
+          // 首页：执行全局搜索或跳转到学习资源页面搜索
+          resourceSearchQuery.value = query
+          switchPage('learning-resources')
+          break
+      }
+    }
+    
+    // 搜索疑点解答问题
+    const searchQuestions = async (keyword) => {
+      if (!keyword || !keyword.trim()) {
+        // 如果关键词为空，重新加载所有问题
+        await loadQuestions()
+        return
+      }
+      
+      qaLoading.value = true
+      try {
+        const response = await apiClient.get('/api/qa/questions/search', {
+          params: {
+            keyword: keyword.trim(),
+            page: 0,
+            size: 20
+          }
+        })
+        
+        if (response.data.success) {
+          qaQuestions.value = response.data.data || []
+          console.log('搜索问题成功，找到', qaQuestions.value.length, '条结果')
+        } else {
+          console.error('搜索问题失败:', response.data.message)
+          qaQuestions.value = []
+        }
+      } catch (error) {
+        console.error('搜索问题错误:', error)
+        qaQuestions.value = []
+      } finally {
+        qaLoading.value = false
+      }
+    }
+    
+    // 根据当前页面返回搜索框占位符文本
+    const getSearchPlaceholder = () => {
+      switch (currentPage.value) {
+        case 'learning-resources':
+          return '搜索学习资源、课程、知识点...'
+        case 'qa':
+          return '搜索问题、疑点、解答...'
+        case 'learning-path':
+          return '搜索学习路径、课程计划...'
+        case 'exam-simulation':
+          return '搜索考试题目、模拟试卷...'
+        case 'wrong-questions':
+          return '搜索错题、知识点...'
+        case 'home':
+        default:
+          return '搜索题目、知识点、课程...'
+      }
+    }
+    
+    // 处理搜索输入框变化，当清空时恢复显示所有内容
+    const handleSearchInput = () => {
+      const query = searchQuery.value.trim()
+      if (!query) {
+        // 如果搜索关键词被清空，恢复显示所有内容
+        switch (currentPage.value) {
+          case 'learning-resources':
+            resourceSearchQuery.value = ''
+            break
+          case 'qa':
+            loadQuestions()
+            break
+          // 其他页面的清空逻辑可以在后续添加
+        }
       }
     }
 
@@ -3250,7 +3530,16 @@ export default {
     }
 
     // 监听currentPage变化，切换到qa页面时加载问题和统计数据
-    watch(currentPage, (newPage) => {
+    watch(currentPage, (newPage, oldPage) => {
+      // 页面切换时清空搜索关键词，避免跨页面搜索混乱
+      if (newPage !== oldPage) {
+        searchQuery.value = ''
+        // 如果是学习资源页面，也清空资源搜索关键词
+        if (newPage === 'learning-resources') {
+          resourceSearchQuery.value = ''
+        }
+      }
+      
       if (newPage === 'qa') {
         loadQuestions()
         fetchStatistics()
@@ -3264,7 +3553,291 @@ export default {
       if (currentPage.value === 'learning-resources') {
         loadResources()
       }
+      // 加载轮播图
+      loadCarouselImages()
     })
+    
+    // 轮播图相关函数
+    // 加载轮播图列表
+    const loadCarouselImages = async () => {
+      try {
+        const response = await apiClient.get('/api/carousel')
+        if (response.data.success) {
+          carouselImages.value = response.data.data || []
+          // 如果有轮播图，启动自动播放
+          if (carouselImages.value.length > 1) {
+            startCarouselAutoPlay()
+          }
+        } else {
+          console.error('加载轮播图失败:', response.data.message)
+        }
+      } catch (error) {
+        console.error('加载轮播图错误:', error)
+        // 如果API不存在，使用空数组（后续创建API后会自动生效）
+        carouselImages.value = []
+      }
+    }
+    
+    // 启动自动播放
+    const startCarouselAutoPlay = () => {
+      if (carouselAutoPlayTimer.value) {
+        clearInterval(carouselAutoPlayTimer.value)
+      }
+      carouselAutoPlayTimer.value = setInterval(() => {
+        if (carouselImages.value.length > 1) {
+          nextCarousel()
+        }
+      }, 5000) // 每5秒切换一次
+    }
+    
+    // 停止自动播放
+    const stopCarouselAutoPlay = () => {
+      if (carouselAutoPlayTimer.value) {
+        clearInterval(carouselAutoPlayTimer.value)
+        carouselAutoPlayTimer.value = null
+      }
+    }
+    
+    // 上一张
+    const prevCarousel = () => {
+      if (carouselImages.value.length === 0) return
+      currentCarouselIndex.value = (currentCarouselIndex.value - 1 + carouselImages.value.length) % carouselImages.value.length
+    }
+    
+    // 下一张
+    const nextCarousel = () => {
+      if (carouselImages.value.length === 0) return
+      currentCarouselIndex.value = (currentCarouselIndex.value + 1) % carouselImages.value.length
+    }
+    
+    // 跳转到指定索引
+    const goToCarousel = (index) => {
+      if (index >= 0 && index < carouselImages.value.length) {
+        currentCarouselIndex.value = index
+      }
+    }
+    
+    // 处理文件选择
+    const handleCarouselFileSelect = (event) => {
+      const file = event.target.files[0]
+      if (file) {
+        // 验证文件类型
+        if (!file.type.startsWith('image/')) {
+          alert('请选择图片文件')
+          return
+        }
+        // 验证文件大小（5MB）
+        if (file.size > 5 * 1024 * 1024) {
+          alert('图片大小不能超过 5MB')
+          return
+        }
+        carouselForm.value.file = file
+        // 创建预览
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          carouselPreviewUrl.value = e.target.result
+        }
+        reader.readAsDataURL(file)
+      }
+    }
+    
+    // 上传轮播图
+    const uploadCarouselImage = async () => {
+      if (!carouselForm.value.file) {
+        alert('请选择图片文件')
+        return
+      }
+      
+      uploadingCarousel.value = true
+      try {
+        // 先上传图片
+        const formData = new FormData()
+        formData.append('file', carouselForm.value.file)
+        
+        const uploadResponse = await apiClient.post('/api/simple-upload/image', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+        
+        if (!uploadResponse.data.success) {
+          alert('图片上传失败: ' + uploadResponse.data.message)
+          return
+        }
+        
+        const imageUrl = uploadResponse.data.url
+        
+        // 保存轮播图信息
+        const carouselData = {
+          url: imageUrl,
+          title: carouselForm.value.title || '',
+          description: carouselForm.value.description || '',
+          linkUrl: carouselForm.value.linkUrl || '',
+          order: carouselImages.value.length // 默认添加到末尾
+        }
+        
+        const response = await apiClient.post('/api/carousel', carouselData, {
+          headers: {
+            'X-User-Id': userInfo.value?.id,
+            'X-User-Role': userInfo.value?.role
+          }
+        })
+        
+        if (response.data.success) {
+          alert('轮播图上传成功！')
+          // 重置表单
+          carouselForm.value = {
+            file: null,
+            title: '',
+            description: '',
+            linkUrl: ''
+          }
+          carouselPreviewUrl.value = ''
+          if (carouselFileInput.value) {
+            carouselFileInput.value.value = ''
+          }
+          showCarouselUploadModal.value = false
+          // 重新加载轮播图列表
+          await loadCarouselImages()
+        } else {
+          alert('保存轮播图失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('上传轮播图错误:', error)
+        alert('上传失败: ' + (error.response?.data?.message || error.message))
+      } finally {
+        uploadingCarousel.value = false
+      }
+    }
+    
+    // 关闭上传弹窗并重置表单
+    const closeCarouselUploadModal = () => {
+      showCarouselUploadModal.value = false
+      // 重置表单
+      carouselForm.value = {
+        file: null,
+        title: '',
+        description: '',
+        linkUrl: ''
+      }
+      carouselPreviewUrl.value = ''
+      if (carouselFileInput.value) {
+        carouselFileInput.value.value = ''
+      }
+    }
+    
+    // 打开上传弹窗时重置表单
+    watch(showCarouselUploadModal, (newVal) => {
+      if (newVal) {
+        // 重置表单
+        carouselForm.value = {
+          file: null,
+          title: '',
+          description: '',
+          linkUrl: ''
+        }
+        carouselPreviewUrl.value = ''
+        if (carouselFileInput.value) {
+          carouselFileInput.value.value = ''
+        }
+      }
+    })
+    
+    // 删除轮播图
+    const deleteCarouselImage = async (id) => {
+      if (!confirm('确定要删除这张轮播图吗？')) {
+        return
+      }
+      
+      try {
+        const response = await apiClient.delete(`/api/carousel/${id}`, {
+          headers: {
+            'X-User-Id': userInfo.value?.id,
+            'X-User-Role': userInfo.value?.role
+          }
+        })
+        
+        if (response.data.success) {
+          alert('删除成功！')
+          await loadCarouselImages()
+          // 如果删除后没有轮播图了，关闭管理弹窗
+          if (carouselImages.value.length === 0) {
+            showCarouselManageModal.value = false
+          }
+        } else {
+          alert('删除失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('删除轮播图错误:', error)
+        alert('删除失败: ' + (error.response?.data?.message || error.message))
+      }
+    }
+    
+    // 上移
+    const moveCarouselUp = (index) => {
+      if (index > 0) {
+        const temp = carouselImages.value[index]
+        carouselImages.value[index] = carouselImages.value[index - 1]
+        carouselImages.value[index - 1] = temp
+      }
+    }
+    
+    // 下移
+    const moveCarouselDown = (index) => {
+      if (index < carouselImages.value.length - 1) {
+        const temp = carouselImages.value[index]
+        carouselImages.value[index] = carouselImages.value[index + 1]
+        carouselImages.value[index + 1] = temp
+      }
+    }
+    
+    // 保存排序
+    const saveCarouselOrder = async () => {
+      try {
+        const orders = carouselImages.value.map((img, index) => ({
+          id: img.id,
+          order: index
+        }))
+        
+        const response = await apiClient.put('/api/carousel/order', { orders }, {
+          headers: {
+            'X-User-Id': userInfo.value?.id,
+            'X-User-Role': userInfo.value?.role
+          }
+        })
+        
+        if (response.data.success) {
+          alert('排序保存成功！')
+          await loadCarouselImages()
+          showCarouselManageModal.value = false
+        } else {
+          alert('保存排序失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('保存排序错误:', error)
+        alert('保存排序失败: ' + (error.response?.data?.message || error.message))
+      }
+    }
+    
+    // 获取图片URL
+    const getImageUrl = (url) => {
+      if (!url) return ''
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        return url
+      }
+      // 如果是相对路径，添加API前缀
+      if (url.startsWith('/api/')) {
+        return url
+      }
+      return '/api' + url
+    }
+    
+    // 处理轮播图点击
+    const handleCarouselClick = (image) => {
+      if (image.linkUrl) {
+        window.open(image.linkUrl, '_blank')
+      }
+    }
 
     // 上传图片函数（改为使用简单上传接口，不依赖分片和 Redis）
     const uploadImage = async (file, insertFn) => {
@@ -3365,6 +3938,9 @@ export default {
       setFilter,
       setQAFilter,
       performSearch,
+      searchQuestions,
+      getSearchPlaceholder,
+      handleSearchInput,
       handleUploadResource,
       resources,
       resourcesLoading,
@@ -3452,7 +4028,28 @@ export default {
       handleAnswerAccepted,
       handleAnswerDeleted,
       handleAnswerUpdated,
-      viewResource
+      viewResource,
+      // 轮播图相关
+      carouselImages,
+      currentCarouselIndex,
+      showCarouselUploadModal,
+      showCarouselManageModal,
+      uploadingCarousel,
+      carouselFileInput,
+      carouselPreviewUrl,
+      carouselForm,
+      prevCarousel,
+      nextCarousel,
+      goToCarousel,
+      handleCarouselFileSelect,
+      uploadCarouselImage,
+      closeCarouselUploadModal,
+      deleteCarouselImage,
+      moveCarouselUp,
+      moveCarouselDown,
+      saveCarouselOrder,
+      getImageUrl,
+      handleCarouselClick
     }
   }
 }
@@ -3787,6 +4384,286 @@ body {
 
 .search-box button:hover {
   background-color: var(--secondary-color);
+}
+
+/* 轮播图区域样式 */
+.carousel-section {
+  padding: 3rem;
+  background: var(--white);
+}
+
+.carousel-container {
+  max-width: 120rem;
+  margin: 0 auto;
+  position: relative;
+}
+
+.carousel-wrapper {
+  position: relative;
+  width: 100%;
+  height: 40rem;
+  overflow: hidden;
+  border-radius: 1.6rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.carousel-slides {
+  display: flex;
+  transition: transform 0.5s ease-in-out;
+  height: 100%;
+}
+
+.carousel-slide {
+  min-width: 100%;
+  height: 100%;
+  position: relative;
+  cursor: pointer;
+}
+
+.carousel-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.carousel-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  color: var(--white);
+  padding: 3rem;
+  text-align: left;
+}
+
+.carousel-caption h3 {
+  font-size: 2.4rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.carousel-caption p {
+  font-size: 1.6rem;
+  opacity: 0.9;
+}
+
+.carousel-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  color: var(--text-dark);
+  transition: var(--transition);
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.carousel-btn:hover {
+  background: var(--white);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.carousel-btn-prev {
+  left: 2rem;
+}
+
+.carousel-btn-next {
+  right: 2rem;
+}
+
+.carousel-indicators {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1rem;
+  z-index: 10;
+}
+
+.indicator {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.indicator.active {
+  background: var(--white);
+  width: 2.5rem;
+  border-radius: 0.5rem;
+}
+
+.carousel-empty {
+  height: 20rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-medium);
+  border: 2px dashed var(--border-color);
+  border-radius: 1.6rem;
+}
+
+.carousel-empty i {
+  font-size: 4rem;
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+.carousel-admin-panel {
+  margin-top: 2rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  align-items: stretch;
+}
+
+.carousel-admin-panel .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.8rem;
+  padding: 0 1.2rem;
+  font-size: 1.4rem;
+  gap: 0.5rem;
+  min-width: auto;
+  width: auto;
+  margin: 0;
+  box-sizing: border-box;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.carousel-admin-panel .btn-primary {
+  height: 3.8rem;
+  line-height: 1;
+  border: 1px solid var(--primary-color);
+  box-sizing: border-box;
+}
+
+.carousel-admin-panel .btn-outline {
+  height: 3.8rem;
+  line-height: 1;
+  border: 1px solid var(--primary-color);
+  box-sizing: border-box;
+}
+
+/* 轮播图上传弹窗样式 */
+.carousel-upload-modal {
+  max-width: 60rem;
+}
+
+.image-preview {
+  margin-top: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  overflow: hidden;
+}
+
+.image-preview img {
+  width: 100%;
+  max-height: 30rem;
+  object-fit: contain;
+}
+
+.form-hint {
+  font-size: 1.2rem;
+  color: var(--text-medium);
+  margin-top: 0.5rem;
+}
+
+/* 轮播图管理弹窗样式 */
+.carousel-manage-modal {
+  max-width: 80rem;
+}
+
+.carousel-list {
+  max-height: 50rem;
+  overflow-y: auto;
+}
+
+.carousel-item-manage {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.carousel-item-preview {
+  flex: 1;
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.carousel-item-preview img {
+  width: 12rem;
+  height: 8rem;
+  object-fit: cover;
+  border-radius: 0.6rem;
+}
+
+.carousel-item-info h4 {
+  font-size: 1.6rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-dark);
+}
+
+.carousel-item-info p {
+  font-size: 1.4rem;
+  color: var(--text-medium);
+}
+
+.carousel-item-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--border-color);
+  background: var(--white);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dark);
+  transition: var(--transition);
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: var(--bg-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.btn-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-icon.btn-danger:hover:not(:disabled) {
+  background: var(--danger-red);
+  border-color: var(--danger-red);
+  color: var(--white);
 }
 
 /* 核心功能区域样式 */
