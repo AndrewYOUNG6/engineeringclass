@@ -27,6 +27,9 @@ public class QaQuestionService {
     @Autowired
     private QaQuestionRepository qaQuestionRepository;
     
+    @Autowired
+    private ViewCountService viewCountService;
+    
     /**
      * 创建问题
      */
@@ -108,16 +111,13 @@ public class QaQuestionService {
     }
     
     /**
-     * 增加浏览次数
+     * 增加浏览次数（使用 ViewCountService，Redis防重复 + 异步更新）
+     * @param questionId 问题ID
+     * @param userId 用户ID（可为null）
+     * @param userIp 用户IP（用于未登录用户去重）
      */
-    @Transactional
-    public void incrementViewCount(Long questionId) {
-        Optional<QaQuestion> questionOpt = qaQuestionRepository.findById(questionId);
-        if (questionOpt.isPresent()) {
-            QaQuestion question = questionOpt.get();
-            question.setViewCount(question.getViewCount() + 1);
-            qaQuestionRepository.save(question);
-        }
+    public void incrementViewCount(Long questionId, Long userId, String userIp) {
+        viewCountService.incrementQuestionViewCount(questionId, userId, userIp);
     }
     
     /**

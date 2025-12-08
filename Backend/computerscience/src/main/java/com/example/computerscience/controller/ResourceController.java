@@ -143,10 +143,27 @@ public class ResourceController {
      * @return 包含学习资源的响应
      */
     @GetMapping("/{id}")
-    public Map<String, Object> getResourceById(@PathVariable Long id) {
+    public Map<String, Object> getResourceById(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            javax.servlet.http.HttpServletRequest request) {
         Map<String, Object> response = new HashMap<>();
         try {
-            Resource resource = resourceService.getResourceById(id);
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略无效的用户ID
+                }
+            }
+            
+            // 获取用户IP
+            String userIp = getClientIpAddress(request);
+            
+            // 获取资源（会自动统计点击量）
+            Resource resource = resourceService.getResourceById(id, userId, userIp);
             if (resource != null) {
                 response.put("success", true);
                 response.put("message", "获取学习资源成功");
@@ -160,6 +177,33 @@ public class ResourceController {
             response.put("message", "获取学习资源失败: " + e.getMessage());
         }
         return response;
+    }
+    
+    /**
+     * 获取客户端真实IP地址
+     */
+    private String getClientIpAddress(javax.servlet.http.HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_CLIENT_IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_X_FORWARDED_FOR");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        // 处理多个IP的情况，取第一个
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
     }
 
     /**

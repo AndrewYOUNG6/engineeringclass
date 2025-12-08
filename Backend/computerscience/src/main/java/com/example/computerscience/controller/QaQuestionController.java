@@ -200,7 +200,10 @@ public class QaQuestionController {
      * 根据ID获取问题详情
      */
     @GetMapping("/questions/{id}")
-    public ResponseEntity<Map<String, Object>> getQuestionById(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getQuestionById(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            javax.servlet.http.HttpServletRequest request) {
         Map<String, Object> response = new HashMap<>();
         
         try {
@@ -212,8 +215,22 @@ public class QaQuestionController {
             }
             
             QaQuestion question = questionOpt.get();
-            // 增加浏览次数
-            qaQuestionService.incrementViewCount(id);
+            
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略无效的用户ID
+                }
+            }
+            
+            // 获取用户IP
+            String userIp = getClientIpAddress(request);
+            
+            // 增加浏览次数（Redis防重复 + 异步更新）
+            qaQuestionService.incrementViewCount(id, userId, userIp);
             
             response.put("success", true);
             response.put("message", "获取问题详情成功");
@@ -226,6 +243,33 @@ public class QaQuestionController {
             response.put("message", "获取问题详情失败: " + e.getMessage());
             return ResponseEntity.internalServerError().body(response);
         }
+    }
+    
+    /**
+     * 获取客户端真实IP地址
+     */
+    private String getClientIpAddress(javax.servlet.http.HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_CLIENT_IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_X_FORWARDED_FOR");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        // 处理多个IP的情况，取第一个
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
     }
     
     /**
