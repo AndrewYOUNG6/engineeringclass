@@ -665,12 +665,13 @@ public class UserController {
             }
 
             // 生成文件名：avatar_{userId}_{timestamp}.{ext}
+            // 直接上传到COS根目录，不放在avatars文件夹
             String originalFilename = file.getOriginalFilename();
             String extension = "";
             if (originalFilename != null && originalFilename.contains(".")) {
                 extension = originalFilename.substring(originalFilename.lastIndexOf("."));
             }
-            String fileName = "avatars/avatar_" + userId + "_" + System.currentTimeMillis() + extension;
+            String fileName = "avatar_" + userId + "_" + System.currentTimeMillis() + extension;
 
             // 上传文件到云存储或本地
             String fileUrl;
@@ -806,6 +807,73 @@ public class UserController {
             e.printStackTrace();
         }
 
+        return response;
+    }
+
+    /**
+     * 调试接口：检查用户头像URL和COS文件对应关系
+     */
+    @GetMapping("/profile/debug-avatar")
+    public Map<String, Object> debugAvatar(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                userId = Long.parseLong(userIdStr);
+            } else {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return response;
+            }
+            
+            java.util.Optional<User> userOptional = userService.findById(userId);
+            if (!userOptional.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return response;
+            }
+            
+            User user = userOptional.get();
+            String avatarUrl = user.getAvatar();
+            
+            Map<String, Object> debugInfo = new HashMap<>();
+            debugInfo.put("userId", userId);
+            debugInfo.put("databaseAvatarUrl", avatarUrl);
+            
+            // 如果使用云存储，检查文件是否存在
+            if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled() && avatarUrl != null) {
+                // 从URL中提取文件名
+                String filename = avatarUrl;
+                if (filename.startsWith("/api/files/")) {
+                    filename = filename.substring("/api/files/".length());
+                }
+                
+                debugInfo.put("extractedFilename", filename);
+                debugInfo.put("fileExistsInCOS", cloudStorageService.fileExists(filename));
+                
+                // 尝试生成临时URL
+                try {
+                    String tempUrl = cloudStorageService.getFileUrl(filename, 3600000);
+                    debugInfo.put("canGenerateTempUrl", tempUrl != null);
+                    if (tempUrl != null) {
+                        debugInfo.put("tempUrlPreview", tempUrl.length() > 100 ? tempUrl.substring(0, 100) + "..." : tempUrl);
+                    }
+                } catch (Exception e) {
+                    debugInfo.put("generateUrlError", e.getMessage());
+                }
+            }
+            
+            response.put("success", true);
+            response.put("data", debugInfo);
+            
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "调试失败: " + e.getMessage());
+            e.printStackTrace();
+        }
+        
         return response;
     }
 }

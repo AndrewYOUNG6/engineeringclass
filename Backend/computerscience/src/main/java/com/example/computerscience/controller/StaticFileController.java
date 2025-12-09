@@ -114,6 +114,19 @@ public class StaticFileController {
                 logger.info("移除前导斜杠后的文件名: {}", filename);
             }
             
+            // 移除 /api/files/ 前缀（如果存在）
+            if (filename.startsWith("api/files/")) {
+                filename = filename.substring("api/files/".length());
+                logger.info("移除 /api/files/ 前缀后的文件名: {}", filename);
+            }
+            
+            // 记录最终用于COS访问的文件名
+            logger.info("最终用于COS访问的文件名: {}", filename);
+            
+            // 先检查文件是否存在（用于调试）
+            boolean fileExists = cloudStorageService.fileExists(filename);
+            logger.info("COS文件存在性检查: filename={}, exists={}", filename, fileExists);
+            
             // 尝试生成临时URL（即使fileExists检查失败，也尝试生成URL，因为检查可能不准确）
             logger.info("开始生成临时URL，文件名: {}", filename);
             
