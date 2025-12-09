@@ -5,6 +5,7 @@ import com.example.computerscience.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -88,5 +89,12 @@ public interface QaQuestionRepository extends JpaRepository<QaQuestion, Long> {
      */
     @Query("SELECT t, COUNT(q) FROM QaQuestion q JOIN q.tags t GROUP BY t")
     List<Object[]> countQuestionsByTag();
+    
+    /**
+     * 增加浏览次数
+     */
+    @Modifying
+    @Query("UPDATE QaQuestion q SET q.viewCount = q.viewCount + 1 WHERE q.id = :id")
+    void incrementViewCount(@Param("id") Long id);
 }
 

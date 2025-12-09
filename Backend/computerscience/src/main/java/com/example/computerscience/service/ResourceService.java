@@ -28,6 +28,9 @@ public class ResourceService {
     
     @Autowired
     private CacheService cacheService;
+    
+    @Autowired
+    private ViewCountService viewCountService;
 
     /**
      * 获取所有学习资源（仅已发布的，供学生查看）
@@ -121,22 +124,32 @@ public class ResourceService {
     }
 
     /**
-     * 根据ID获取学习资源（并增加浏览次数）
+     * 根据ID获取学习资源（用于查看，会自动统计点击量）
      * @param id 资源ID
+     * @param userId 用户ID（可为null）
+     * @param userIp 用户IP（用于未登录用户去重）
      * @return 学习资源
      */
-    @Transactional
-    public Resource getResourceById(Long id) {
+    public Resource getResourceById(Long id, Long userId, String userIp) {
         Optional<Resource> optional = resourceRepository.findById(id);
         if (optional.isPresent()) {
             Resource resource = optional.get();
-            // 增加浏览次数
-            resource.incrementViewCount();
-            resourceRepository.save(resource);
+            // 使用 ViewCountService 统计点击量（Redis防重复 + 异步更新）
+            viewCountService.incrementResourceViewCount(id, userId, userIp);
             return resource;
         }
         return null;
-        }
+    }
+    
+    /**
+     * 根据ID获取学习资源（不统计点击量，用于内部调用）
+     * @param id 资源ID
+     * @return 学习资源
+     */
+    public Resource getResourceByIdForView(Long id) {
+        Optional<Resource> optional = resourceRepository.findById(id);
+        return optional.orElse(null);
+    }
         
     /**
      * 根据ID获取学习资源（用于更新/删除操作，会加载 createdBy 字段）
