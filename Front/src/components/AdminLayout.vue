@@ -9,7 +9,7 @@
           </router-link>
         </div>
         <div class="nav-actions">
-          <span class="admin-welcome">欢迎，管理员</span>
+          <span class="admin-welcome">欢迎，{{ userRole === 'ADMIN' ? '管理员' : '老师' }}</span>
           <button class="logout-btn" @click="logout">
             <i class="fas fa-sign-out-alt"></i>
             退出登录
@@ -25,81 +25,15 @@
           <h3 class="side-nav-title">管理功能</h3>
         </div>
         <ul class="side-nav-menu">
-          <li class="side-nav-item">
+          <li v-for="item in filteredMenuItems" :key="item.to" class="side-nav-item">
             <router-link 
-              to="/admin/overview" 
+              :to="item.to" 
               class="side-nav-link"
               active-class="active"
               exact-active-class="active"
             >
-              <span class="nav-icon">📊</span>
-              系统概览
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/users" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">👥</span>
-              用户管理
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/feedbacks" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">💬</span>
-              意见反馈管理
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/resources" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">📚</span>
-              学习资源管理
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/questions" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">❓</span>
-              问题管理
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/carousel" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">🖼️</span>
-              轮播图管理
-            </router-link>
-          </li>
-          <li class="side-nav-item">
-            <router-link 
-              to="/admin/settings" 
-              class="side-nav-link"
-              active-class="active"
-              exact-active-class="active"
-            >
-              <span class="nav-icon">⚙️</span>
-              系统设置
+              <span class="nav-icon">{{ item.icon }}</span>
+              {{ item.text }}
             </router-link>
           </li>
         </ul>
@@ -118,6 +52,30 @@
 <script>
 export default {
   name: 'AdminLayout',
+  data() {
+    return {
+      userRole: '',
+      menuItems: [
+        { to: '/admin/overview', icon: '📊', text: '系统概览', roles: ['ADMIN'] },
+        { to: '/admin/users', icon: '👥', text: '用户管理', roles: ['ADMIN'] },
+        { to: '/admin/feedbacks', icon: '💬', text: '意见反馈管理', roles: ['ADMIN'] },
+        { to: '/admin/resources', icon: '📚', text: '学习资源管理', roles: ['ADMIN'] },
+        { to: '/admin/questions', icon: '❓', text: '问题管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
+        { to: '/admin/exams', icon: '📝', text: '考试管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
+        { to: '/admin/carousel', icon: '🖼️', text: '轮播图管理', roles: ['ADMIN'] },
+        { to: '/admin/settings', icon: '⚙️', text: '系统设置', roles: ['ADMIN'] }
+      ]
+    }
+  },
+  computed: {
+    filteredMenuItems() {
+      return this.menuItems.filter(item => item.roles.includes(this.userRole));
+    }
+  },
+  created() {
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
+    this.userRole = userInfo.role?.toUpperCase() || 'GUEST';
+  },
   methods: {
     logout() {
       // 清除本地存储的用户信息

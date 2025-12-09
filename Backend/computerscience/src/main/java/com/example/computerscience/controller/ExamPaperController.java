@@ -1,0 +1,293 @@
+package com.example.computerscience.controller;
+
+import com.example.computerscience.entity.ExamPaper;
+import com.example.computerscience.entity.ExamPaperQuestion;
+import com.example.computerscience.entity.User;
+import com.example.computerscience.service.ExamPaperService;
+import com.example.computerscience.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/papers")
+public class ExamPaperController {
+
+    @Autowired
+    private ExamPaperService examPaperService;
+
+    @Autowired
+    private UserService userService;
+
+    private User getAuthenticatedUser(String userIdStr) {
+        if (userIdStr == null || userIdStr.isEmpty()) {
+            throw new RuntimeException("User not logged in");
+        }
+        return userService.findById(Long.parseLong(userIdStr))
+                .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    private void checkPermission(User user) {
+        if (user.getRole() != com.example.computerscience.entity.UserRole.ADMIN &&
+                user.getRole() != com.example.computerscience.entity.UserRole.TEACHER) {
+            throw new RuntimeException("Unauthorized: Requires ADMIN or TEACHER role");
+        }
+    }
+
+    @GetMapping
+    public Map<String, Object> listPapers(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword) {
+
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            Page<ExamPaper> paperPage;
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                paperPage = examPaperService.searchExamPapers(keyword.trim(), PageRequest.of(page, size));
+            } else {
+                paperPage = examPaperService.getAllExamPapers(PageRequest.of(page, size));
+            }
+
+            response.put("success", true);
+            response.put("content", paperPage.getContent());
+            response.put("totalPages", paperPage.getTotalPages());
+            response.put("totalElements", paperPage.getTotalElements());
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping
+    public Map<String, Object> createPaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @RequestBody ExamPaper paper) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            ExamPaper created = examPaperService.createExamPaper(paper, user);
+            response.put("success", true);
+            response.put("data", created);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @DeleteMapping("/{id}")
+    public Map<String, Object> deletePaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.deleteExamPaper(id);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PutMapping("/{id}")
+    public Map<String, Object> updatePaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id,
+            @RequestBody ExamPaper paper) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            ExamPaper updated = examPaperService.updateExamPaper(paper, id);
+            response.put("success", true);
+            response.put("data", updated);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping("/{id}/publish")
+    public Map<String, Object> publishPaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.publishExamPaper(id, user);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping("/{id}/unpublish")
+    public Map<String, Object> unpublishPaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.unpublishExamPaper(id);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping("/{id}/disable")
+    public Map<String, Object> disablePaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.disableExamPaper(id);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping("/{id}/enable")
+    public Map<String, Object> enablePaper(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.enableExamPaper(id);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @GetMapping("/{id}/questions")
+    public Map<String, Object> getPaperQuestions(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            List<ExamPaperQuestion> questions = examPaperService.getQuestionsByPaperId(id);
+            response.put("success", true);
+            // Frontend requires 'data' or 'content'.
+            // Based on frontend code (ExamPaperManagement.vue lines 529-531):
+            // const data = await res.json()
+            // if (data.success) { this.paperQuestions = data || [] }
+            // This frontend bug means data.success is true, but then it assigns `data` (the
+            // whole object) to paperQuestions?
+            // This is problematic. I'll return the list as `data` and hope the user meant
+            // `data.data` or I'll patch the frontend later.
+            // For now, consistent backend API:
+            response.put("data", questions);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PostMapping("/{id}/questions")
+    public Map<String, Object> addQuestion(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            Long questionId = Long.valueOf(body.get("questionId").toString());
+            Integer order = Integer.valueOf(body.get("order").toString());
+            Integer score = Integer.valueOf(body.get("score").toString());
+
+            examPaperService.addQuestionToPaper(id, questionId, order, score);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @PutMapping("/{paperId}/questions/{questionId}")
+    public Map<String, Object> updatePaperQuestion(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long paperId,
+            @PathVariable Long questionId,
+            @RequestBody Map<String, Object> body) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            Integer order = Integer.valueOf(body.get("order").toString());
+            Integer score = Integer.valueOf(body.get("score").toString());
+
+            examPaperService.updatePaperQuestion(paperId, questionId, order, score);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
+    @DeleteMapping("/{paperId}/questions/{questionId}")
+    public Map<String, Object> removePaperQuestion(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @PathVariable Long paperId,
+            @PathVariable Long questionId) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            examPaperService.removeQuestionFromPaper(paperId, questionId);
+            response.put("success", true);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+}

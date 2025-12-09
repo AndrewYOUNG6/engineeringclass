@@ -26,16 +26,16 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/auth")
 public class UserController {
-    
+
     @Autowired
     private UserService userService;
-    
+
     @Autowired(required = false)
     private CloudStorageService cloudStorageService;
-    
+
     @Autowired
     private FileUploadConfig fileUploadConfig;
-    
+
     /**
      * 登录接口
      */
@@ -43,16 +43,16 @@ public class UserController {
     public Map<String, Object> login(@RequestBody Map<String, String> loginRequest) {
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
-        
+
         Map<String, Object> response = new HashMap<>();
-        
+
         // 参数验证
         if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
             response.put("success", false);
             response.put("message", "邮箱和密码不能为空");
             return response;
         }
-        
+
         User user = null;
         String errorMessage = null;
         try {
@@ -69,12 +69,12 @@ public class UserController {
             System.err.println("登录异常: " + email + ", 错误: " + errorMessage);
             e.printStackTrace();
         }
-        
+
         if (user != null) {
             response.put("success", true);
             response.put("message", "登录成功");
             response.put("user", user);
-            
+
             // 根据角色确定跳转页面
             String redirectPage = "/model";
             switch (user.getRole()) {
@@ -102,10 +102,12 @@ public class UserController {
                 response.put("message", "邮箱或密码错误");
             }
         }
-        
+
         return response;
     }
-    
+
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(UserController.class);
+
     /**
      * 注册接口
      */
@@ -115,92 +117,92 @@ public class UserController {
         String password = registerRequest.get("password");
         String name = registerRequest.get("name");
         String role = registerRequest.get("role");
-        
+
         Map<String, Object> response = new HashMap<>();
-        
-        // 简单验证
-        if (email == null || email.isEmpty() || password == null || password.isEmpty() || 
-            name == null || name.isEmpty() || role == null || role.isEmpty()) {
-            response.put("success", false);
-            response.put("message", "请填写所有必填字段");
-            return response;
-        }
-        
-        // 创建用户对象
-        User user = new User();
-        user.setEmail(email);
-        user.setPassword(password);
-        user.setName(name);
-        user.setUsername(email); // 使用邮箱作为用户名
-        
-        // 设置角色
+
         try {
-            // 将前端传来的角色名称映射到对应的枚举值
-            String roleUpper = role.toUpperCase();
-            switch (roleUpper) {
-                case "LEARNER":
-                    user.setRole(UserRole.STUDENT); // learner映射到STUDENT
-                    break;
-                case "INSTRUCTOR":
-                    user.setRole(UserRole.TEACHER); // instructor映射到TEACHER
-                    break;
-                case "ADMIN":
-                    user.setRole(UserRole.ADMIN); // admin映射到ADMIN
-                    break;
-                default:
-                    user.setRole(UserRole.valueOf(roleUpper));
+            // 简单验证
+            if (email == null || email.isEmpty() || password == null || password.isEmpty() ||
+                    name == null || name.isEmpty() || role == null || role.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请填写所有必填字段");
+                return response;
             }
-        } catch (IllegalArgumentException e) {
-            user.setRole(UserRole.STUDENT); // 默认角色
-        }
-        
-        boolean result = false;
-        String errorMessage = "";
-        try {
-            System.out.println("尝试注册用户: " + email + ", 角色: " + role);
+
+            logger.info("尝试注册用户: email={}, role={}", email, role);
+
+            // 创建用户对象
+            User user = new User();
+            user.setEmail(email);
+            user.setPassword(password);
+            user.setName(name);
+            user.setUsername(email); // 使用邮箱作为用户名
+
+            // 设置角色
+            try {
+                // 将前端传来的角色名称映射到对应的枚举值
+                String roleUpper = role.trim().toUpperCase();
+                switch (roleUpper) {
+                    case "LEARNER":
+                        user.setRole(UserRole.STUDENT); // learner映射到STUDENT
+                        break;
+                    case "INSTRUCTOR":
+                        user.setRole(UserRole.TEACHER); // instructor映射到TEACHER
+                        break;
+                    case "ADMIN":
+                        user.setRole(UserRole.ADMIN); // admin映射到ADMIN
+                        break;
+                    default:
+                        user.setRole(UserRole.valueOf(roleUpper));
+                }
+            } catch (IllegalArgumentException e) {
+                logger.warn("无效的角色: {}, 默认为STUDENT", role);
+                user.setRole(UserRole.STUDENT); // 默认角色
+            }
+
             userService.registerUser(user);
-            result = true;
-            System.out.println("用户注册成功: " + email);
-        } catch (RuntimeException e) {
-            result = false;
-            errorMessage = e.getMessage();
-            System.err.println("用户注册失败: " + email + ", 错误: " + errorMessage);
-            e.printStackTrace();
-        }
-        if (result) {
+            logger.info("用户注册成功: {}", email);
+
             response.put("success", true);
             response.put("message", "注册成功");
-        } else {
+
+        } catch (RuntimeException e) {
+            String errorMessage = e.getMessage();
+            logger.error("用户注册失败 (Runtime): {}, 错误: {}", email, errorMessage, e);
             response.put("success", false);
             // 根据具体的错误消息返回相应的提示
-            if (errorMessage.contains("邮箱")) {
+            if (errorMessage != null && errorMessage.contains("邮箱")) {
                 response.put("message", "该邮箱已被注册");
-            } else if (errorMessage.contains("用户名")) {
+            } else if (errorMessage != null && errorMessage.contains("用户名")) {
                 response.put("message", "该用户名已被使用");
             } else {
                 response.put("message", "注册失败：" + errorMessage);
             }
+        } catch (Exception e) {
+            logger.error("用户注册异常 (System): {}, 错误: {}", email, e.getMessage(), e);
+            response.put("success", false);
+            response.put("message", "系统错误: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 发送验证码接口（忘记密码第一步）
      */
     @PostMapping("/forgot-password/send-code")
     public Map<String, Object> sendVerificationCode(@RequestBody Map<String, String> request) {
         String email = request.get("email");
-        
+
         Map<String, Object> response = new HashMap<>();
-        
+
         // 验证邮箱格式
         if (email == null || email.isEmpty()) {
             response.put("success", false);
             response.put("message", "邮箱不能为空");
             return response;
         }
-        
+
         // 验证邮箱是否存在
         try {
             java.util.Optional<User> userOpt = userService.findByEmail(email);
@@ -214,13 +216,13 @@ public class UserController {
             response.put("message", "验证邮箱失败");
             return response;
         }
-        
+
         // 模拟发送验证码（实际不发送，接受任意4位数字）
         response.put("success", true);
         response.put("message", "验证码已发送（请输入任意4位数字）");
         return response;
     }
-    
+
     /**
      * 验证验证码接口（忘记密码第二步）
      */
@@ -228,29 +230,29 @@ public class UserController {
     public Map<String, Object> verifyCode(@RequestBody Map<String, String> request) {
         String email = request.get("email");
         String verificationCode = request.get("verificationCode");
-        
+
         Map<String, Object> response = new HashMap<>();
-        
+
         // 验证参数
         if (email == null || email.isEmpty()) {
             response.put("success", false);
             response.put("message", "邮箱不能为空");
             return response;
         }
-        
+
         if (verificationCode == null || verificationCode.isEmpty()) {
             response.put("success", false);
             response.put("message", "验证码不能为空");
             return response;
         }
-        
+
         // 验证验证码格式：必须是4位数字
         if (!verificationCode.matches("^\\d{4}$")) {
             response.put("success", false);
             response.put("message", "验证码必须是4位数字");
             return response;
         }
-        
+
         // 验证邮箱是否存在
         try {
             java.util.Optional<User> userOpt = userService.findByEmail(email);
@@ -264,13 +266,13 @@ public class UserController {
             response.put("message", "验证邮箱失败");
             return response;
         }
-        
+
         // 接受任意4位数字作为验证码
         response.put("success", true);
         response.put("message", "验证码验证成功");
         return response;
     }
-    
+
     /**
      * 重置密码接口（忘记密码第三步）
      */
@@ -279,35 +281,35 @@ public class UserController {
         String email = request.get("email");
         String verificationCode = request.get("verificationCode");
         String newPassword = request.get("newPassword");
-        
+
         Map<String, Object> response = new HashMap<>();
-        
+
         // 验证必填字段
         if (email == null || email.isEmpty()) {
             response.put("success", false);
             response.put("message", "邮箱不能为空");
             return response;
         }
-        
+
         if (verificationCode == null || verificationCode.isEmpty()) {
             response.put("success", false);
             response.put("message", "验证码不能为空");
             return response;
         }
-        
+
         if (newPassword == null || newPassword.isEmpty()) {
             response.put("success", false);
             response.put("message", "新密码不能为空");
             return response;
         }
-        
+
         // 验证验证码格式：必须是4位数字
         if (!verificationCode.matches("^\\d{4}$")) {
             response.put("success", false);
             response.put("message", "验证码必须是4位数字");
             return response;
         }
-        
+
         // 验证密码格式：应包含字母和数字，长度6-20位
         String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
         if (!newPassword.matches(passwordRegex)) {
@@ -315,7 +317,7 @@ public class UserController {
             response.put("message", "密码应包含字母和数字，长度6-20位");
             return response;
         }
-        
+
         // 重置密码
         boolean result = false;
         try {
@@ -325,7 +327,7 @@ public class UserController {
             response.put("message", e.getMessage());
             return response;
         }
-        
+
         if (result) {
             response.put("success", true);
             response.put("message", "密码重置成功");
@@ -333,10 +335,10 @@ public class UserController {
             response.put("success", false);
             response.put("message", "该邮箱未注册");
         }
-        
+
         return response;
     }
-    
+
     /**
      * 获取所有用户信息（管理员功能）
      * 支持分页、搜索和筛选
@@ -352,21 +354,22 @@ public class UserController {
             @RequestParam(required = false) String role,
             @RequestParam(required = false) String status) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 获取分页用户数据（不包含密码）
-            Page<User> userPage = userService.findUsersWithPaginationAndFilters(page, size, sortBy, sortDir, search, role, status);
-            
+            Page<User> userPage = userService.findUsersWithPaginationAndFilters(page, size, sortBy, sortDir, search,
+                    role, status);
+
             response.put("success", true);
             response.put("data", userPage);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取用户列表失败: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 获取用户统计信息
      */
@@ -374,7 +377,7 @@ public class UserController {
     @RequiresPermission(resource = "/api/auth/users/stats", action = "READ")
     public Map<String, Object> getUserStats() {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             Map<String, Long> usersByRole = userService.countUsersByRole();
             Map<String, Object> stats = new HashMap<>();
@@ -382,14 +385,14 @@ public class UserController {
             stats.put("activeUsers", userService.countActiveUsers());
             stats.put("studentUsers", usersByRole.getOrDefault("STUDENT", 0L));
             stats.put("teacherUsers", usersByRole.getOrDefault("TEACHER", 0L));
-            
+
             response.put("success", true);
             response.put("data", stats);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取用户统计失败: " + e.getMessage());
         }
-        
+
         return response;
     }
 
@@ -398,9 +401,10 @@ public class UserController {
      */
     @PutMapping("/users/{userId}/status")
     @RequiresPermission(resource = "/api/auth/users/status", action = "UPDATE")
-    public Map<String, Object> updateUserStatus(@PathVariable Long userId, @RequestBody Map<String, String> statusRequest) {
+    public Map<String, Object> updateUserStatus(@PathVariable Long userId,
+            @RequestBody Map<String, String> statusRequest) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             String statusStr = statusRequest.get("status");
             if (statusStr == null || statusStr.isEmpty()) {
@@ -408,7 +412,7 @@ public class UserController {
                 response.put("message", "状态不能为空");
                 return response;
             }
-            
+
             // 将前端状态值映射到后端枚举值
             UserStatus status;
             switch (statusStr.toLowerCase()) {
@@ -427,7 +431,7 @@ public class UserController {
                     response.put("message", "无效的状态值");
                     return response;
             }
-            
+
             userService.updateUserStatus(userId, status);
             response.put("success", true);
             response.put("message", "用户状态更新成功");
@@ -435,7 +439,7 @@ public class UserController {
             response.put("success", false);
             response.put("message", "更新用户状态失败: " + e.getMessage());
         }
-        
+
         return response;
     }
 
@@ -446,7 +450,7 @@ public class UserController {
     @RequiresPermission(resource = "/api/auth/users", action = "DELETE")
     public Map<String, Object> deleteUser(@PathVariable Long userId) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             boolean result = userService.deleteUser(userId);
             if (result) {
@@ -460,10 +464,10 @@ public class UserController {
             response.put("success", false);
             response.put("message", "删除用户失败: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 获取当前用户信息（个人中心）
      */
@@ -471,7 +475,7 @@ public class UserController {
     public Map<String, Object> getCurrentUserProfile(
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 解析用户ID
             Long userId = null;
@@ -488,7 +492,7 @@ public class UserController {
                 response.put("message", "请先登录");
                 return response;
             }
-            
+
             // 获取用户信息
             java.util.Optional<User> userOptional = userService.findById(userId);
             if (userOptional.isPresent()) {
@@ -505,7 +509,7 @@ public class UserController {
                 userMap.put("status", user.getStatus());
                 userMap.put("createdAt", user.getCreatedAt());
                 userMap.put("updatedAt", user.getUpdatedAt());
-                
+
                 response.put("success", true);
                 response.put("data", userMap);
             } else {
@@ -516,10 +520,10 @@ public class UserController {
             response.put("success", false);
             response.put("message", "获取用户信息失败: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 更新当前用户信息（个人中心）
      */
@@ -529,7 +533,7 @@ public class UserController {
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 解析用户ID
             Long userId = null;
@@ -546,7 +550,7 @@ public class UserController {
                 response.put("message", "请先登录");
                 return response;
             }
-            
+
             // 获取用户信息
             java.util.Optional<User> userOptional = userService.findById(userId);
             if (!userOptional.isPresent()) {
@@ -554,10 +558,10 @@ public class UserController {
                 response.put("message", "用户不存在");
                 return response;
             }
-            
+
             // 创建更新对象
             User userDetails = new User();
-            
+
             // 更新字段（只更新提供的字段）
             if (profileData.containsKey("username")) {
                 Object username = profileData.get("username");
@@ -579,7 +583,7 @@ public class UserController {
                 Object avatar = profileData.get("avatar");
                 userDetails.setAvatar(avatar != null ? avatar.toString() : null);
             }
-            
+
             // 更新用户信息
             User updatedUser = userService.updateUser(userId, userDetails);
             if (updatedUser != null) {
@@ -595,7 +599,7 @@ public class UserController {
                 userMap.put("status", updatedUser.getStatus());
                 userMap.put("createdAt", updatedUser.getCreatedAt());
                 userMap.put("updatedAt", updatedUser.getUpdatedAt());
-                
+
                 response.put("success", true);
                 response.put("message", "更新成功");
                 response.put("data", userMap);
@@ -607,10 +611,10 @@ public class UserController {
             response.put("success", false);
             response.put("message", "更新用户信息失败: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 上传头像（个人中心）
      */
@@ -619,7 +623,7 @@ public class UserController {
             @RequestParam("file") MultipartFile file,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 解析用户ID
             Long userId = null;
@@ -636,14 +640,14 @@ public class UserController {
                 response.put("message", "请先登录");
                 return response;
             }
-            
+
             // 验证文件
             if (file == null || file.isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请选择文件");
                 return response;
             }
-            
+
             // 验证文件类型（只允许图片）
             String contentType = file.getContentType();
             if (contentType == null || !contentType.startsWith("image/")) {
@@ -651,7 +655,7 @@ public class UserController {
                 response.put("message", "只支持图片格式（jpg, png, gif等）");
                 return response;
             }
-            
+
             // 验证文件大小（限制2MB）
             long maxSize = 2 * 1024 * 1024; // 2MB
             if (file.getSize() > maxSize) {
@@ -659,7 +663,7 @@ public class UserController {
                 response.put("message", "图片大小不能超过2MB");
                 return response;
             }
-            
+
             // 生成文件名：avatar_{userId}_{timestamp}.{ext}
             String originalFilename = file.getOriginalFilename();
             String extension = "";
@@ -667,7 +671,7 @@ public class UserController {
                 extension = originalFilename.substring(originalFilename.lastIndexOf("."));
             }
             String fileName = "avatars/avatar_" + userId + "_" + System.currentTimeMillis() + extension;
-            
+
             // 上传文件到云存储或本地
             String fileUrl;
             if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
@@ -685,17 +689,17 @@ public class UserController {
                 String localFileName = "avatar_" + userId + "_" + System.currentTimeMillis() + extension;
                 Path filePath = storageDir.resolve(localFileName);
                 try (InputStream inputStream = file.getInputStream();
-                     OutputStream outputStream = Files.newOutputStream(filePath)) {
+                        OutputStream outputStream = Files.newOutputStream(filePath)) {
                     IOUtils.copy(inputStream, outputStream);
                 }
                 fileUrl = "/api/files/avatars/" + filePath.getFileName().toString();
             }
-            
+
             // 更新用户头像
             User userDetails = new User();
             userDetails.setAvatar(fileUrl);
             User updatedUser = userService.updateUser(userId, userDetails);
-            
+
             if (updatedUser != null) {
                 Map<String, String> dataMap = new HashMap<>();
                 dataMap.put("avatar", fileUrl);
@@ -711,10 +715,10 @@ public class UserController {
             response.put("message", "上传头像失败: " + e.getMessage());
             e.printStackTrace();
         }
-        
+
         return response;
     }
-    
+
     /**
      * 修改密码（个人中心）
      */
@@ -723,7 +727,7 @@ public class UserController {
             @RequestBody Map<String, String> passwordData,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 解析用户ID
             Long userId = null;
@@ -740,38 +744,38 @@ public class UserController {
                 response.put("message", "请先登录");
                 return response;
             }
-            
+
             // 获取密码数据
             String oldPassword = passwordData.get("oldPassword");
             String newPassword = passwordData.get("newPassword");
             String confirmPassword = passwordData.get("confirmPassword");
-            
+
             // 参数验证
             if (oldPassword == null || oldPassword.isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请输入旧密码");
                 return response;
             }
-            
+
             if (newPassword == null || newPassword.isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请输入新密码");
                 return response;
             }
-            
+
             if (confirmPassword == null || confirmPassword.isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请确认新密码");
                 return response;
             }
-            
+
             // 验证新密码和确认密码是否一致
             if (!newPassword.equals(confirmPassword)) {
                 response.put("success", false);
                 response.put("message", "新密码和确认密码不一致");
                 return response;
             }
-            
+
             // 验证密码格式：应包含字母和数字，长度6-20位
             String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
             if (!newPassword.matches(passwordRegex)) {
@@ -779,14 +783,14 @@ public class UserController {
                 response.put("message", "密码应包含字母和数字，长度6-20位");
                 return response;
             }
-            
+
             // 验证新密码不能与旧密码相同
             if (oldPassword.equals(newPassword)) {
                 response.put("success", false);
                 response.put("message", "新密码不能与旧密码相同");
                 return response;
             }
-            
+
             // 调用服务层修改密码
             boolean result = userService.changePassword(userId, oldPassword, newPassword);
             if (result) {
@@ -801,7 +805,7 @@ public class UserController {
             response.put("message", "修改密码失败: " + e.getMessage());
             e.printStackTrace();
         }
-        
+
         return response;
     }
 }

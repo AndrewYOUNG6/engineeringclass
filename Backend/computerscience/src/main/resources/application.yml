@@ -87,29 +87,22 @@ spring:
   config:
     activate:
       on-profile: dev
+  main:
+    allow-circular-references: true
   datasource:
-    # 本地开发使用H2文件数据库，数据持久化保存
-    url: jdbc:h2:file:./data/examdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-    username: sa
-    password: 
-    driver-class-name: org.h2.Driver
-  
+    # TiDB Cloud 数据库连接（开发环境也使用云端数据库）
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&connectTimeout=30000&socketTimeout=60000&autoReconnect=true
+    username: 3idqV6EkMzFU5KX.root
+    password: ypLMSQl9cpyFlTQe
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: true
-    database-platform: org.hibernate.dialect.H2Dialect
-  
-  redis:
-    # 本地开发Redis配置
-    host: localhost
-    port: 6379
-    password: 
-    
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
 
 # 生产环境配置
 ---
@@ -135,11 +128,13 @@ spring:
   config:
     activate:
       on-profile: tidb-prod
+  main:
+    allow-circular-references: true
   datasource:
     # TiDB Cloud 数据库连接
-    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
-    username: 3idqV6EkMzFU5KX.root
-    password: ypLMSQl9cpyFlTQe
+    url: jdbc:mysql://gateway01.ap-shanghai.tidbcloud.com:4000/computerscience_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&useUnicode=true&connectTimeout=30000&socketTimeout=60000
+    username: 4r1V9hGxIuH6M1zD
+    password: S8nV5mZ9xQ3tR7yE
     driver-class-name: com.mysql.cj.jdbc.Driver
     # Hikari 连接池配置
     hikari:

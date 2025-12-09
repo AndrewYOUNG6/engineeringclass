@@ -10,6 +10,7 @@ import UserManagement from '../views/admin/UserManagement.vue'
 import FeedbackManagement from '../views/admin/FeedbackManagement.vue'
 import ResourceManagement from '../views/admin/ResourceManagement.vue'
 import QuestionManagement from '../views/admin/QuestionManagement.vue'
+import ExamManagement from '../views/admin/ExamManagement.vue'
 import CarouselManagement from '../views/admin/CarouselManagement.vue'
 import SystemSettings from '../views/admin/SystemSettings.vue'
 import AboutIndex from '../views/AboutIndex.vue'
@@ -89,7 +90,12 @@ const routes = [
                 name: 'QuestionManagement',
                 component: QuestionManagement
             },
-            
+            {
+                path: 'exams',
+                name: 'ExamManagement',
+                component: ExamManagement
+            },
+
             {
                 path: 'resources',
                 name: 'ResourceManagement',
@@ -171,9 +177,9 @@ const router = createRouter({
 
 // 全局路由守卫
 router.beforeEach((to, from, next) => {
-        const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
     const userRole = userInfo.role?.toUpperCase();
-        
+
     // 检查管理员访问权限
     if (to.path.startsWith('/admin')) {
         // 检查用户是否已登录
@@ -182,15 +188,15 @@ router.beforeEach((to, from, next) => {
             next('/login');
             return;
         }
-        
-        // 检查是否为管理员
-        if (userRole !== 'ADMIN') {
-            alert('需要管理员权限');
+
+        // 检查是否为管理员或教师
+        if (userRole !== 'ADMIN' && userRole !== 'TEACHER' && userRole !== 'INSTRUCTOR') {
+            alert('需要管理员或教师权限');
             next('/');
             return;
         }
     }
-    
+
     // 检查个人中心访问权限（需要登录）
     if (to.path === '/profile') {
         if (!userInfo.id) {
@@ -199,13 +205,13 @@ router.beforeEach((to, from, next) => {
             return;
         }
     }
-    
+
     // 如果管理员访问 /model 或 /instructor，重定向到 /admin
     if ((to.path === '/model' || to.path === '/instructor') && userRole === 'ADMIN') {
         next('/admin');
         return;
     }
-    
+
     next();
 })
 

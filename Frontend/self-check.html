@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自主核对答案 - 关键词标注系统</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; border-radius: 10px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; color: #2c3e50; }
+        .question-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .answer-section { background: #e8f5e8; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .keywords-section { background: #fff3cd; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .keyword-item { display: inline-block; margin: 5px; padding: 8px 12px; border-radius: 20px; font-size: 14px; }
+        .keyword-hit { background: #28a745; color: white; }
+        .keyword-miss { background: #dc3545; color: white; }
+        .score-section { background: #d1ecf1; padding: 20px; border-radius: 8px; text-align: center; }
+        .btn { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; margin: 5px; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .score-display { font-size: 24px; font-weight: bold; color: #155724; margin: 10px 0; }
+        .progress-bar { width: 100%; height: 20px; background: #e9ecef; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .progress-fill { height: 100%; background: #28a745; transition: width 0.3s ease; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 自主核对答案系统</h1>
+            <p>智能关键词标注，精准评估答案质量</p>
+        </div>
+
+        <div id="loading" style="text-align: center; display: none;">
+            <h3>🤖 正在智能分析答案...</h3>
+            <p>系统正在提取关键词并匹配您的答案</p>
+        </div>
+
+        <div id="result-content" style="display: none;">
+            <div class="question-section">
+                <h3>📋 题目信息</h3>
+                <div id="question-content"></div>
+                <div id="correct-answer"></div>
+            </div>
+
+            <div class="answer-section">
+                <h3>✍️ 您的答案</h3>
+                <div id="student-answer"></div>
+            </div>
+
+            <div class="keywords-section">
+                <h3>🏷️ 关键词匹配结果</h3>
+                <div id="keywords-container"></div>
+                <div class="progress-bar">
+                    <div id="progress-fill" class="progress-fill"></div>
+                </div>
+                <p id="hit-rate-text"></p>
+            </div>
+
+            <div class="score-section">
+                <h3>📊 评分结果</h3>
+                <div class="score-display" id="suggested-score"></div>
+                <p>系统建议分数（基于关键词匹配度）</p>
+                
+                <div style="margin-top: 20px;">
+                    <label for="self-score-input">调整自评分数：</label>
+                    <input type="number" id="self-score-input" min="0" max="100" style="padding: 8px; margin: 0 10px; width: 80px;">
+                    <button class="btn btn-warning" onclick="updateSelfScore()">确认调整</button>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn btn-primary" onclick="window.location.reload()">核对下一题</button>
+                <button class="btn btn-success" onclick="viewReport()">查看整体报告</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟数据 - 实际使用时从后端API获取
+        const studyRecordId = 1; // 实际使用时从URL参数获取
+        
+        // 页面加载时执行自主核对
+        window.onload = function() {
+            performSelfCheck();
+        };
+
+        async function performSelfCheck() {
+            document.getElementById('loading').style.display = 'block';
+            
+            try {
+                const response = await fetch(`/api/self-check/perform/${studyRecordId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    displayResults(result);
+                } else {
+                    alert('分析失败：' + result.message);
+                }
+            } catch (error) {
+                alert('网络错误：' + error.message);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function displayResults(result) {
+            document.getElementById('result-content').style.display = 'block';
+            
+            // 显示题目信息（实际使用时从后端获取）
+            document.getElementById('question-content').innerHTML = `
+                <p><strong>题目类型：</strong>简答题</p>
+                <p><strong>题目内容：</strong>请简述数据库事务的四大特性。</p>
+            `;
+            
+            document.getElementById('correct-answer').innerHTML = `
+                <p><strong>标准答案：</strong>数据库事务的四大特性包括：原子性（Atomicity）、一致性（Consistency）、隔离性（Isolation）和持久性（Durability）。</p>
+            `;
+            
+            // 显示学生答案（实际使用时从后端获取）
+            document.getElementById('student-answer').innerHTML = `
+                <p>数据库事务具有原子性、一致性、隔离性和持久性四个特性，这些特性保证了数据库操作的可靠性。</p>
+            `;
+            
+            // 显示关键词匹配结果
+            displayKeywords(result.keywords, result.keywordHits);
+            
+            // 显示评分结果
+            document.getElementById('suggested-score').textContent = result.suggestedScore + '分';
+            document.getElementById('self-score-input').value = result.suggestedScore;
+            
+            // 更新进度条
+            updateProgressBar(result.hitCount, result.totalKeywords);
+        }
+
+        function displayKeywords(keywords, keywordHits) {
+            const container = document.getElementById('keywords-container');
+            container.innerHTML = '';
+            
+            keywords.forEach(keyword => {
+                const isHit = keywordHits[keyword];
+                const keywordElement = document.createElement('span');
+                keywordElement.className = `keyword-item ${isHit ? 'keyword-hit' : 'keyword-miss'}`;
+                keywordElement.textContent = keyword + (isHit ? ' ✓' : ' ✗');
+                container.appendChild(keywordElement);
+            });
+        }
+
+        function updateProgressBar(hitCount, totalKeywords) {
+            const hitRate = (hitCount / totalKeywords) * 100;
+            document.getElementById('progress-fill').style.width = hitRate + '%';
+            document.getElementById('hit-rate-text').textContent = 
+                `关键词命中率：${hitCount}/${totalKeywords} (${hitRate.toFixed(1)}%)`;
+        }
+
+        async function updateSelfScore() {
+            const selfScore = document.getElementById('self-score-input').value;
+            
+            try {
+                const response = await fetch(`/api/self-check/score/${studyRecordId}?selfScore=${selfScore}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('自评分数已更新！');
+                } else {
+                    alert('更新失败：' + result.message);
+                }
+            } catch (error) {
+                alert('网络错误：' + error.message);
+            }
+        }
+
+        function viewReport() {
+            alert('整体报告功能开发中...');
+        }
+    </script>
+</body>
+</html>

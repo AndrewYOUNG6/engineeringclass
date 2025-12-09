@@ -7,7 +7,42 @@
       <p class="page-description">收集和复习做错的题目，查漏补缺，提升学习效果</p>
     </div>
 
-    <div class="wrong-questions-tabs">
+    <!-- Review Taking View -->
+    <div v-if="isTakingReview" class="review-taking-view">
+        <div class="taking-header">
+             <h3>Review Session</h3>
+             <div class="timer">Time: {{ formattedTime }}</div>
+             <button class="btn btn-danger" @click="finishReview(false)">End Review</button>
+        </div>
+        <div class="question-area" v-if="currentQuestions.length > 0">
+             <div class="q-progress">
+                  Question {{ currentQuestionIndex + 1 }} / {{ currentQuestions.length }}
+             </div>
+             <div class="q-card">
+                 <div class="q-text">
+                     {{ currentQuestions[currentQuestionIndex].content }}
+                 </div>
+                 <div class="q-opts">
+                      <div v-for="(v, k) in currentQuestions[currentQuestionIndex].options" 
+                           :key="k" 
+                           class="opt-row"
+                           :class="{ 'selected': userAnswers[currentQuestions[currentQuestionIndex].id] === k }"
+                           @click="() => {
+                               userAnswers[currentQuestions[currentQuestionIndex].id] = k;
+                               submitReviewAnswer(currentQuestions[currentQuestionIndex].id, k);
+                           }">
+                          <span class="opt-k">{{ k }}.</span> {{ v }}
+                      </div>
+                 </div>
+             </div>
+             <div class="nav-btns">
+                 <button class="btn" @click="prevQuestion" :disabled="currentQuestionIndex===0">Previous</button>
+                 <button class="btn btn-primary" @click="nextQuestion" :disabled="currentQuestionIndex===currentQuestions.length-1">Next</button>
+             </div>
+        </div>
+    </div>
+
+    <div v-else class="wrong-questions-tabs">
       <div class="tab-buttons">
         <button 
           v-for="tab in tabs" 
@@ -21,7 +56,8 @@
     </div>
 
     <!-- 错题列表视图 -->
-    <div v-if="activeTab === 'list'" class="wrong-questions-list-view">
+    <!-- 错题列表视图 -->
+    <div v-if="!isTakingReview && activeTab === 'list'" class="wrong-questions-list-view">
       <div class="filter-section">
         <div class="filter-controls">
           <select v-model="selectedSubject" class="filter-select">
@@ -62,6 +98,9 @@
         </div>
         
         <div class="action-buttons">
+          <button class="btn btn-primary" @click="startReview">
+            <i class="fas fa-play"></i> 开始复习
+          </button>
           <button class="btn btn-secondary" @click="exportQuestions">
             <i class="fas fa-download"></i> 导出错题
           </button>
@@ -176,7 +215,8 @@
     </div>
 
     <!-- 收藏夹视图 -->
-    <div v-if="activeTab === 'favorites'" class="favorites-view">
+    <!-- 收藏夹视图 -->
+    <div v-if="!isTakingReview && activeTab === 'favorites'" class="favorites-view">
       <div class="favorites-header">
         <h3 class="favorites-title">我的收藏</h3>
         <p class="favorites-desc">您收藏的重要错题</p>
@@ -250,7 +290,8 @@
     </div>
 
     <!-- 统计分析视图 -->
-    <div v-if="activeTab === 'statistics'" class="statistics-view">
+    <!-- 统计分析视图 -->
+    <div v-if="!isTakingReview && activeTab === 'statistics'" class="statistics-view">
       <div class="stats-header">
         <h3 class="stats-title">错题统计分析</h3>
       </div>
@@ -326,8 +367,9 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, nextTick, reactive } from 'vue'
+import { ref, computed, onMounted, nextTick, reactive, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
+import apiClient from '../../api/request'
 
 export default {
   name: 'WrongQuestions',
@@ -340,6 +382,23 @@ export default {
     const currentPage = ref(1)
     const pageSize = ref(10)
     const showAnalysis = reactive({})
+
+    // Review Taking State
+    const isTakingReview = ref(false)
+    const currentReviewSession = ref(null)
+    const currentQuestions = ref([])
+    const currentQuestionIndex = ref(0)
+    const userAnswers = ref({}) 
+    const timeLeft = ref(0)
+    let timerInterval = null;
+    
+    // Helpers
+    const formatTime = (seconds) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+    const formattedTime = computed(() => formatTime(timeLeft.value));
 
     const tabs = ref([
       { id: 'list', name: '错题列表' },
@@ -357,71 +416,37 @@ export default {
       }
     }
 
-    const mockQuestions = ref([
-      {
-        id: 1,
-        subject: '数据结构',
-        type: 'single',
-        difficulty: 'medium',
-        content: '在二叉搜索树中，中序遍历的结果是什么顺序？',
-        options: [
-          '随机顺序',
-          '降序',
-          '升序',
-          '层次顺序'
-        ],
-        correctAnswer: 'C',
-        userAnswer: 'B',
-        errorRate: 65,
-        explanation: '二叉搜索树的中序遍历会按照节点值的大小顺序访问节点，因此结果是升序排列。',
-        relatedResources: [
-          { id: 1, title: '二叉搜索树详解' },
-          { id: 2, title: '树的遍历算法' }
-        ],
-        addTime: '2023-05-15',
-        favorite: true
-      },
-      {
-        id: 2,
-        subject: '操作系统',
-        type: 'multiple',
-        difficulty: 'hard',
-        content: '以下哪些是进程调度算法？',
-        options: [
-          '先来先服务(FCFS)',
-          '最短作业优先(SJF)',
-          '时间片轮转(RR)',
-          '最短剩余时间优先(SRTF)'
-        ],
-        correctAnswer: 'A,B,C,D',
-        userAnswer: 'A,C',
-        errorRate: 58,
-        explanation: '所有选项都是常见的进程调度算法，其中FCFS和SJF是不可抢占的，RR和SRTF是可抢占的。',
-        relatedResources: [
-          { id: 3, title: '进程调度算法详解' }
-        ],
-        addTime: '2023-05-14',
-        favorite: false
-      },
-      {
-        id: 3,
-        subject: '计算机网络',
-        type: 'judge',
-        difficulty: 'medium',
-        content: 'TCP协议提供的是无连接的数据传输服务。',
-        options: null,
-        correctAnswer: '错误',
-        userAnswer: '正确',
-        errorRate: 72,
-        explanation: 'TCP协议提供的是面向连接的数据传输服务，而UDP才是无连接的协议。',
-        relatedResources: [
-          { id: 4, title: 'TCP与UDP协议对比' },
-          { id: 5, title: '传输层协议详解' }
-        ],
-        addTime: '2023-05-12',
-        favorite: true
-      }
-    ])
+    const mockQuestions = ref([])
+
+    const fetchMistakes = async () => {
+        try {
+            const res = await apiClient.get('/api/mistakes');
+            if (res.data.success) {
+                mockQuestions.value = res.data.data.map(mr => ({
+                    id: mr.question.id,
+                    reviewId: mr.id, // MistakeReview ID
+                    subject: mr.question.knowledgePoint || '未分类',
+                    type: mr.question.questionType ? mr.question.questionType.toLowerCase() : 'single',
+                    difficulty: mapDifficulty(mr.question.difficultyLevel),
+                    content: mr.question.content,
+                    options: mr.question.options,
+                    correctAnswer: mr.question.correctAnswer,
+                    userAnswer: '', 
+                    errorRate: 0,
+                    explanation: mr.question.explanation,
+                    addTime: new Date(mr.createdAt).toLocaleDateString(),
+                    favorite: false
+                }))
+            }
+        } catch(e) { console.error('Fetch mistakes failed', e) }
+    }
+    
+    const mapDifficulty = (level) => {
+        if (!level) return 'medium';
+        if (level <= 2) return 'easy';
+        if (level >= 4) return 'hard';
+        return 'medium';
+    }
 
     const filteredQuestions = computed(() => {
       let result = mockQuestions.value.filter(question => {
@@ -521,8 +546,70 @@ export default {
     }
 
     const retestQuestion = (questionId) => {
-      console.log('重新测试题目:', questionId)
-      // 这里可以添加实际的业务逻辑
+      // Retest single question -> maybe start a mini review with just this one?
+      // For now, prompt user to use "Review Mode"
+      alert('请使用"开始复习"功能进行系统性复习');
+    }
+
+    const startReview = async () => {
+        try {
+            const res = await apiClient.post('/api/mistakes/review/start');
+            if (res.data.success) {
+                const session = res.data.data;
+                currentReviewSession.value = session;
+                
+                // Fetch Questions for this session
+                const qRes = await apiClient.get(`/api/exam/sessions/${session.id}/questions`);
+                if (qRes.data.success) {
+                    currentQuestions.value = qRes.data.data;
+                    isTakingReview.value = true;
+                    currentQuestionIndex.value = 0;
+                    userAnswers.value = {};
+                    timeLeft.value = 45 * 60; // 45 mins for review?
+                    startTimer();
+                } else {
+                     alert('Failed to load questions');
+                }
+            } else {
+                alert('No questions due for review!');
+            }
+        } catch(e) { console.error(e); alert('Error starting review'); }
+    }
+    
+    const startTimer = () => {
+         if(timerInterval) clearInterval(timerInterval);
+         timerInterval = setInterval(() => {
+             if(timeLeft.value > 0) timeLeft.value--;
+             else finishReview(true);
+         }, 1000);
+    }
+    
+    const submitReviewAnswer = async (questionId, answer) => {
+         userAnswers.value[questionId] = answer;
+         try {
+             await apiClient.post(`/api/exam/sessions/${currentReviewSession.value.id}/answer`, {
+                 questionId,
+                 userAnswer: answer
+             });
+         } catch(e) { console.error(e); }
+    }
+    
+    const finishReview = async (auto=false) => {
+        if (!auto && !confirm('Submit review?')) return;
+        if(timerInterval) clearInterval(timerInterval);
+        try {
+            await apiClient.post(`/api/exam/sessions/${currentReviewSession.value.id}/submit`);
+            alert('Review Completed!');
+            isTakingReview.value = false;
+            fetchMistakes(); // refresh list
+        } catch(e) { alert('Error finishing review'); }
+    }
+    
+    const nextQuestion = () => {
+        if (currentQuestionIndex.value < currentQuestions.value.length - 1) currentQuestionIndex.value++;
+    }
+     const prevQuestion = () => {
+        if (currentQuestionIndex.value > 0) currentQuestionIndex.value--;
     }
 
     const exportQuestions = () => {
@@ -669,10 +756,19 @@ export default {
     }
 
     onMounted(() => {
+      fetchMistakes();
       // 初始化图表
       nextTick(() => {
         initCharts()
       })
+    })
+    
+    onUnmounted(() => {
+        if(timerInterval) clearInterval(timerInterval);
+    })
+    
+    onUnmounted(() => {
+        if(timerInterval) clearInterval(timerInterval);
     })
 
     return {
@@ -702,7 +798,18 @@ export default {
       exportQuestions,
       clearAllQuestions,
       prevPage,
-      nextPage
+      prevPage,
+       nextPage,
+       startReview,
+       isTakingReview,
+       currentQuestions,
+       currentQuestionIndex,
+       userAnswers,
+       formattedTime,
+       submitReviewAnswer,
+       finishReview,
+       prevQuestion,
+       nextQuestion
     }
   }
 }
@@ -1184,6 +1291,66 @@ export default {
 .chart {
   width: 100%;
   height: 100%;
+}
+
+/* Review Taking View Styles */
+.review-taking-view {
+    background: white;
+    padding: 2rem;
+    border-radius: 1.2rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+.taking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 1rem;
+}
+.timer {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: #ff4d4f;
+}
+.q-progress {
+    font-size: 1.4rem;
+    color: #666;
+    margin-bottom: 1rem;
+}
+.q-card {
+    margin-bottom: 2rem;
+}
+.q-text {
+    font-size: 1.6rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.5;
+}
+.opt-row {
+    display: flex;
+    padding: 1rem;
+    border: 1px solid #eee;
+    border-radius: 0.8rem;
+    margin-bottom: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.opt-row:hover {
+    background: #f5f7fa;
+}
+.opt-row.selected {
+    background: #e6f7ff;
+    border-color: #1890ff;
+}
+.opt-k {
+    font-weight: bold;
+    margin-right: 1rem;
+    min-width: 2rem;
+}
+.nav-btns {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2rem;
 }
 
 @media (max-width: 768px) {

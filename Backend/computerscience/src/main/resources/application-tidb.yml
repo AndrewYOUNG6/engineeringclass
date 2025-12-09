@@ -2,6 +2,8 @@
 # 使用方法: 在启动应用时添加参数 --spring.profiles.active=tidb
 
 spring:
+  main:
+    allow-circular-references: true
   # JPA配置
   jpa:
     hibernate:
@@ -19,17 +21,18 @@ spring:
         order_inserts: true
         order_updates: true
         # 二级缓存配置
+        # 二级缓存配置 (暂时禁用，缺少JCache依赖)
         cache:
-          use_second_level_cache: true
-          use_query_cache: true
-          region:
-            factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
+          use_second_level_cache: false
+          use_query_cache: false
+          # region:
+          #   factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
     
   # 数据源配置
   datasource:
-    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?Mode=REsslQUIRED&enabledTLSProtocols=TLSv1.2,TLSv1.3&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?sslMode=VERIFY_IDENTITY&useSSL=true&requireSSL=true&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true
     username: 3idqV6EkMzFU5KX.root
-    password: egfXIZN6nKmYn7F3
+    password: ypLMSQl9cpyFlTQe
     driver-class-name: com.mysql.cj.jdbc.Driver
     
     # Hikari连接池配置

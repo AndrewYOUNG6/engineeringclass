@@ -1,0 +1,44 @@
+-- 插入单选题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (1, '在Java中，int数据类型占多少个字节？', 'SINGLE_CHOICE', 'B', 'Java中int类型固定占用4个字节（32位）。', 1, 2, true, NOW(), NOW());
+
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (1, 'A', '2个字节');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (1, 'B', '4个字节');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (1, 'C', '8个字节');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (1, 'D', '16个字节');
+
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (2, '下列哪个类不是Collection接口的子接口或实现类？', 'SINGLE_CHOICE', 'C', 'Map接口是双列集合，与Collection接口（单列集合）是平级关系。', 2, 2, true, NOW(), NOW());
+
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (2, 'A', 'List');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (2, 'B', 'Set');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (2, 'C', 'Map');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (2, 'D', 'ArrayList');
+
+-- 插入多选题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (3, '面向对象编程的三大特征是？', 'MULTIPLE_CHOICE', 'A,B,D', '面向对象三大特征：封装、继承、多态。抽象是特征之一但通常说三大特征指前三个。', 2, 4, true, NOW(), NOW());
+
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (3, 'A', '封装');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (3, 'B', '继承');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (3, 'C', '重载');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (3, 'D', '多态');
+
+-- 插入判断题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (4, 'Java中的String类是不可变的。', 'TRUE_FALSE', 'TRUE', 'String类被final修饰，且内部字符数组也是final的，因此是不可变的。', 1, 2, true, NOW(), NOW());
+
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (4, 'TRUE', '正确');
+INSERT INTO question_options (question_id, option_key, option_value) VALUES (4, 'FALSE', '错误');
+
+-- 插入填空题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (5, 'Java程序编译后生成的字节码文件扩展名是____。', 'FILL_IN_BLANK', '.class', 'Java源文件(.java)编译后生成字节码文件(.class)。', 1, 2, true, NOW(), NOW());
+
+-- 插入简答题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (6, '请简述ArrayList和LinkedList的区别。', 'SHORT_ANSWER', 'ArrayList底层是数组，查询快增删慢；LinkedList底层是链表，查询慢增删快。', '1. 底层数据结构不同：ArrayList是数组，LinkedList是双向链表。\n2. 性能不同：ArrayList随机访问效率高，LinkedList插入删除效率高。\n3. 内存占用：LinkedList需要存储指针，占用内存稍大。', 3, 10, true, NOW(), NOW());
+
+-- 插入编程题
+INSERT INTO questions (id, content, question_type, correct_answer, explanation, difficulty_level, score, is_active, created_at, updated_at) 
+VALUES (7, '写一个单例模式（懒汉式）。', 'PROGRAMMING', 'public class Singleton { ... }', '关键点：私有构造方法、静态变量、静态工厂方法、synchronized关键字（如果考虑线程安全）。', 4, 15, true, NOW(), NOW());

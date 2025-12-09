@@ -24,6 +24,7 @@
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
+          <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-paper-management' }" @click="switchPage('exam-paper-management')">试卷管理</a></li>
           <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
         </ul>
         
@@ -1381,6 +1382,11 @@
           <WrongQuestions />
         </div>
         
+        <!-- 试卷管理页面 -->
+        <div v-show="currentPage === 'exam-paper-management' && isInstructor" class="page-container">
+          <ExamPaperManagement />
+        </div>
+        
         <!-- 学生管理页面 -->
         <div v-show="currentPage === 'student-management' && isInstructor" class="page-container">
           <StudentManagement />
@@ -1668,6 +1674,7 @@ import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
 import StudentManagement from '@/components/specific/StudentManagement.vue'
+import ExamPaperManagement from '@/views/admin/ExamPaperManagement.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import AnswerList from '@/components/specific/AnswerList.vue'
 
@@ -1678,6 +1685,7 @@ export default {
     ExamSimulation,
     WrongQuestions,
     StudentManagement,
+    ExamPaperManagement,
     AppFooter,
     AnswerList,
     Editor,
@@ -1691,6 +1699,7 @@ export default {
       'learning-path', 
       'exam-simulation', 
       'wrong-questions', 
+      'exam-paper-management',
       'student-management'
     ]
 

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>指导者评分建议 - 学生答案审核</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: #f8f9fa; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; border-radius: 10px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; color: #495057; }
+        .student-info { background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .question-card { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #007bff; }
+        .answer-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .answer-box { background: white; padding: 15px; border-radius: 8px; border: 1px solid #dee2e6; }
+        .keywords-review { background: #fff8e1; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .keyword-tag { display: inline-block; margin: 3px; padding: 6px 10px; border-radius: 15px; font-size: 12px; font-weight: 500; }
+        .keyword-found { background: #d4edda; color: #155724; }
+        .keyword-missing { background: #f8d7da; color: #721c24; }
+        .scoring-section { background: #f0f8ff; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .score-input-group { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
+        .score-slider { flex: 1; height: 8px; border-radius: 4px; background: #dee2e6; outline: none; }
+        .comment-section { margin-bottom: 20px; }
+        .comment-textarea { width: 100%; min-height: 100px; padding: 12px; border: 1px solid #ced4da; border-radius: 6px; resize: vertical; font-family: inherit; }
+        .action-buttons { text-align: center; display: flex; gap: 15px; justify-content: center; }
+        .btn { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #e9ecef; }
+        .stat-number { font-size: 24px; font-weight: bold; color: #007bff; }
+        .stat-label { font-size: 12px; color: #6c757d; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>👨‍🏫 指导者评分建议</h1>
+            <p>审核学生答案，提供专业评分建议</p>
+        </div>
+
+        <div class="student-info">
+            <h3>📋 学生信息</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                <div><strong>学生姓名：</strong><span id="student-name">张三</span></div>
+                <div><strong>学号：</strong><span id="student-id">2021001234</span></div>
+                <div><strong>提交时间：</strong><span id="submit-time">2024-11-07 14:30</span></div>
+                <div><strong>题目类型：</strong><span id="question-type">简答题</span></div>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="self-score">75</div>
+                <div class="stat-label">学生自评分数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="hit-rate">80%</div>
+                <div class="stat-label">关键词命中率</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="keywords-found">8/10</div>
+                <div class="stat-label">关键词匹配</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="max-score">100</div>
+                <div class="stat-label">题目满分</div>
+            </div>
+        </div>
+
+        <div class="question-card">
+            <h3>📝 题目内容</h3>
+            <div id="question-content">
+                <p><strong>请简述数据库事务的四大特性，并解释每个特性的含义。</strong></p>
+                <p><small>知识点：数据库事务管理 | 难度：中等</small></p>
+            </div>
+        </div>
+
+        <div class="answer-comparison">
+            <div class="answer-box">
+                <h4>✅ 标准答案</h4>
+                <div id="correct-answer">
+                    <p>数据库事务的四大特性包括：</p>
+                    <p><strong>1. 原子性（Atomicity）：</strong>事务中的所有操作要么全部完成，要么全部不完成，不会停滞在中间状态。</p>
+                    <p><strong>2. 一致性（Consistency）：</strong>事务必须使数据库从一个一致性状态变换到另一个一致性状态。</p>
+                    <p><strong>3. 隔离性（Isolation）：</strong>多个事务并发执行时，一个事务的执行不应影响其他事务。</p>
+                    <p><strong>4. 持久性（Durability）：</strong>事务完成后，对数据库的更改是永久性的。</p>
+                </div>
+            </div>
+            <div class="answer-box">
+                <h4>📝 学生答案</h4>
+                <div id="student-answer">
+                    <p>数据库事务具有四个重要特性：</p>
+                    <p>第一是原子性，表示事务中的操作要么全部成功要么全部失败；</p>
+                    <p>第二是一致性，确保数据库状态的正确性；</p>
+                    <p>第三是隔离性，保证并发事务之间不会相互干扰；</p>
+                    <p>最后是持久性，事务提交后的修改会永久保存。</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="keywords-review">
+            <h4>🏷️ 关键词分析</h4>
+            <p><strong>标准答案关键词：</strong></p>
+            <div id="keywords-container">
+                <span class="keyword-tag keyword-found">原子性 ✓</span>
+                <span class="keyword-tag keyword-found">一致性 ✓</span>
+                <span class="keyword-tag keyword-found">隔离性 ✓</span>
+                <span class="keyword-tag keyword-found">持久性 ✓</span>
+                <span class="keyword-tag keyword-found">Atomicity ✓</span>
+                <span class="keyword-tag keyword-found">Consistency ✓</span>
+                <span class="keyword-tag keyword-missing">Isolation ✗</span>
+                <span class="keyword-tag keyword-found">Durability ✓</span>
+                <span class="keyword-tag keyword-found">全部完成 ✓</span>
+                <span class="keyword-tag keyword-missing">永久性 ✗</span>
+            </div>
+        </div>
+
+        <div class="scoring-section">
+            <h4>📊 评分建议</h4>
+            <div class="score-input-group">
+                <label for="suggested-score"><strong>建议分数：</strong></label>
+                <input type="range" id="score-slider" class="score-slider" min="0" max="100" value="80" oninput="updateScoreDisplay()">
+                <input type="number" id="suggested-score" value="80" min="0" max="100" style="width: 80px; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;" oninput="updateScoreSlider()">
+                <span>/ 100分</span>
+            </div>
+            <div style="background: white; padding: 15px; border-radius: 6px; margin-top: 10px;">
+                <p><strong>评分理由：</strong></p>
+                <ul id="scoring-reasons">
+                    <li>✅ 正确回答了四个特性的核心概念</li>
+                    <li>✅ 对每个特性都有基本解释</li>
+                    <li>⚠️ 缺少部分专业术语（如Isolation）</li>
+                    <li>⚠️ 解释深度略显不足</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="comment-section">
+            <h4>💬 评语建议</h4>
+            <textarea id="instructor-comment" class="comment-textarea" placeholder="请输入您的评语和建议..."></textarea>
+        </div>
+
+        <div class="action-buttons">
+            <button class="btn btn-secondary" onclick="previousQuestion()">⬅ 上一题</button>
+            <button class="btn btn-primary" onclick="saveSuggestion()">💾 保存建议</button>
+            <button class="btn btn-success" onclick="nextQuestion()">下一题 ➡</button>
+        </div>
+    </div>
+
+    <script>
+        // 模拟数据 - 实际使用时从后端API获取
+        let currentStudyRecordId = 1;
+        
+        function updateScoreDisplay() {
+            const slider = document.getElementById('score-slider');
+            const input = document.getElementById('suggested-score');
+            input.value = slider.value;
+            updateScoringReasons(slider.value);
+        }
+        
+        function updateScoreSlider() {
+            const input = document.getElementById('suggested-score');
+            const slider = document.getElementById('score-slider');
+            slider.value = input.value;
+            updateScoringReasons(input.value);
+        }
+        
+        function updateScoringReasons(score) {
+            const reasons = document.getElementById('scoring-reasons');
+            let html = '';
+            
+            if (score >= 90) {
+                html = `
+                    <li>✅ 答案完整准确，涵盖所有关键点</li>
+                    <li>✅ 解释清晰，逻辑严密</li>
+                    <li>✅ 专业术语使用准确</li>
+                    <li>✅ 体现了深入理解</li>
+                `;
+            } else if (score >= 80) {
+                html = `
+                    <li>✅ 正确回答了四个特性的核心概念</li>
+                    <li>✅ 对每个特性都有基本解释</li>
+                    <li>⚠️ 缺少部分专业术语</li>
+                    <li>⚠️ 解释深度略显不足</li>
+                `;
+            } else if (score >= 70) {
+                html = `
+                    <li>✅ 基本回答了主要特性</li>
+                    <li>⚠️ 部分概念解释不够准确</li>
+                    <li>⚠️ 缺少关键细节</li>
+                    <li>⚠️ 专业术语使用不够规范</li>
+                `;
+            } else if (score >= 60) {
+                html = `
+                    <li>⚠️ 回答了部分特性</li>
+                    <li>⚠️ 概念理解有偏差</li>
+                    <li>❌ 缺少重要知识点</li>
+                    <li>❌ 解释不够清晰</li>
+                `;
+            } else {
+                html = `
+                    <li>❌ 答案不完整或理解错误</li>
+                    <li>❌ 缺少核心概念</li>
+                    <li>❌ 需要重新学习相关知识点</li>
+                `;
+            }
+            
+            reasons.innerHTML = html;
+        }
+        
+        async function saveSuggestion() {
+            const suggestedScore = document.getElementById('suggested-score').value;
+            const comment = document.getElementById('instructor-comment').value;
+            
+            if (!comment.trim()) {
+                alert('请输入评语！');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/self-check/instructor-suggestion', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `studyRecordId=${currentStudyRecordId}&suggestedScore=${suggestedScore}&comment=${encodeURIComponent(comment)}`
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('评分建议已保存！');
+                } else {
+                    alert('保存失败：' + result.message);
+                }
+            } catch (error) {
+                alert('网络错误：' + error.message);
+            }
+        }
+        
+        function previousQuestion() {
+            alert('切换到上一题...');
+        }
+        
+        function nextQuestion() {
+            alert('切换到下一题...');
+        }
+        
+        // 初始化评分理由
+        updateScoringReasons(80);
+    </script>
+</body>
+</html>
