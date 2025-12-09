@@ -7,80 +7,397 @@
       <p class="page-description">通过模拟考试检验学习成果，查漏补缺</p>
     </div>
 
-    <!-- Result View -->
-    <div v-if="isShowingResult" class="exam-result-view">
-         <div class="result-card">
-              <div class="result-header">
-                  <i class="fas fa-trophy result-icon"></i>
-                  <h3>考试结束</h3>
-                  <div class="score-display">
-                      <span class="score-val">{{ examResult.examSession.totalScore }}</span>
-                      <span class="score-label">分</span>
-                  </div>
+    <!-- Phase 1: Grading Wait Page -->
+    <div v-if="examPhase === 'grading'" class="grading-wait-view">
+      <div class="grading-card">
+        <div class="grading-animation">
+          <div class="spinner"></div>
+          <div class="grading-icon">
+            <i class="fas fa-check-double"></i>
+          </div>
+        </div>
+        <h2>正在评判客观题...</h2>
+        <p class="grading-hint">系统正在自动批改您的答卷</p>
+        <div class="progress-bar">
+          <div class="progress-fill" :style="{ width: gradingProgress + '%' }"></div>
+        </div>
+        <p class="progress-text">{{ gradingProgress }}%</p>
+      </div>
+    </div>
+
+    <!-- Phase 2: Self-Grading Page (for subjective questions) -->
+    <div v-else-if="examPhase === 'self-grading'" class="self-grading-view">
+      <div class="self-grading-header">
+        <h2><i class="fas fa-edit"></i> 主观题自我评分</h2>
+        <p>请根据参考答案，为您的主观题答案评分</p>
+      </div>
+      
+      <div class="self-grading-list">
+        <div 
+          v-for="(question, index) in subjectiveQuestions" 
+          :key="question.id"
+          class="self-grade-card"
+        >
+          <div class="sg-card-header">
+            <span class="sg-number">第 {{ question.questionNumber || (index + 1) }} 题</span>
+            <span class="sg-type-badge">主观题</span>
+            <span class="sg-max-score">满分: {{ question.score || 10 }}分</span>
+          </div>
+          
+          <div class="sg-content">
+            <div class="sg-section">
+              <h4><i class="fas fa-question-circle"></i> 题目</h4>
+              <p>{{ question.content }}</p>
+            </div>
+            
+            <div class="sg-section sg-reference">
+              <h4><i class="fas fa-lightbulb"></i> 参考答案</h4>
+              <p>{{ question.correctAnswer || '暂无参考答案' }}</p>
+            </div>
+            
+            <div class="sg-section sg-user-answer">
+              <h4><i class="fas fa-user"></i> 您的答案</h4>
+              <div class="user-answer-content" v-html="userAnswers[question.id] || '未作答'"></div>
+            </div>
+          </div>
+          
+          <div class="sg-score-input">
+            <label>自评得分:</label>
+            <input 
+              type="number" 
+              v-model.number="selfGrades[question.id]" 
+              :min="0" 
+              :max="question.score || 10"
+              placeholder="0"
+            />
+            <span class="sg-max">/ {{ question.score || 10 }} 分</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="self-grading-actions">
+        <button class="btn-submit-grades" @click="submitSelfGrades">
+          <i class="fas fa-check"></i> 提交自评，查看结果
+        </button>
+      </div>
+    </div>
+
+    <!-- Phase 3: Final Result View -->
+    <div v-else-if="examPhase === 'result'" class="final-result-view">
+      <div class="result-container">
+        <div class="result-trophy">
+          <i class="fas fa-trophy"></i>
+        </div>
+        <h2>考试完成</h2>
+        
+        <div class="total-score-card">
+          <div class="score-circle">
+            <span class="score-number">{{ examResult?.totalScore || 0 }}</span>
+            <span class="score-unit">分</span>
+          </div>
+        </div>
+        
+        <div class="score-breakdown">
+          <div class="breakdown-item">
+            <div class="breakdown-icon bg-blue"><i class="fas fa-list-ol"></i></div>
+            <div class="breakdown-info">
+              <span class="breakdown-label">客观题得分</span>
+              <span class="breakdown-value">{{ examResult?.objectiveScore || 0 }}分</span>
+            </div>
+          </div>
+          <div class="breakdown-item">
+            <div class="breakdown-icon bg-purple"><i class="fas fa-pen"></i></div>
+            <div class="breakdown-info">
+              <span class="breakdown-label">主观题得分</span>
+              <span class="breakdown-value">{{ examResult?.subjectiveScore || 0 }}分</span>
+            </div>
+          </div>
+          <div class="breakdown-item">
+            <div class="breakdown-icon bg-green"><i class="fas fa-check-circle"></i></div>
+            <div class="breakdown-info">
+              <span class="breakdown-label">正确率</span>
+              <span class="breakdown-value">{{ ((examResult?.correctRate || 0) * 100).toFixed(1) }}%</span>
+            </div>
+          </div>
+          <div class="breakdown-item">
+            <div class="breakdown-icon bg-orange"><i class="fas fa-clock"></i></div>
+            <div class="breakdown-info">
+              <span class="breakdown-label">用时</span>
+              <span class="breakdown-value">{{ formatExamDuration() }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="answer-details" v-if="examResult?.details && examResult.details.length > 0">
+          <h3>答题详情</h3>
+          <div class="details-list">
+            <div 
+              v-for="(detail, index) in examResult.details" 
+              :key="index"
+              :class="['detail-card', detail.correct ? 'is-correct' : 'is-wrong']"
+            >
+              <!-- Header Row -->
+              <div class="detail-header">
+                <div class="detail-left">
+                  <span class="q-num">第{{ index + 1 }}题</span>
+                  <span :class="['status-badge', detail.correct ? 'badge-correct' : 'badge-wrong']">
+                    <i :class="detail.correct ? 'fas fa-check' : 'fas fa-times'"></i>
+                    {{ detail.correct ? '正确' : '错误' }}
+                  </span>
+                  <span class="q-type">{{ getQuestionTypeText(detail.type) }}</span>
+                </div>
+                <div class="detail-right">
+                  <span class="q-score">{{ detail.correct ? '+' : '' }}{{ detail.score || 0 }}分</span>
+                </div>
               </div>
-              <div class="result-stats">
-                   <div class="r-stat-item">
-                       <span class="label">正确题数</span>
-                       <span class="val green">{{ examResult.correctCount }}</span>
-                   </div>
-                   <div class="r-stat-item">
-                       <span class="label">错误题数</span>
-                       <span class="val red">{{ examResult.wrongCount }}</span>
-                   </div>
-                   <div class="r-stat-item">
-                       <span class="label">正确率</span>
-                       <span class="val blue">{{ examResult.correctRate.toFixed(1) }}%</span>
-                   </div>
+              
+              <!-- Wrong Answer Info -->
+              <div class="wrong-info" v-if="!detail.correct">
+                <div class="answer-compare">
+                  <span class="your-ans"><strong>你的答案:</strong> {{ detail.userAnswer || '未作答' }}</span>
+                  <span class="correct-ans"><strong>正确答案:</strong> {{ detail.correctAnswer || '暂无' }}</span>
+                </div>
+                
+                <!-- Action Buttons - Only for wrong answers -->
+                <div class="action-buttons">
+                  <button type="button" class="act-btn act-mistake" @click.stop="addToMistakeBook(detail, index)">
+                    <i class="fas fa-bookmark"></i> 添加错题本
+                  </button>
+                  <button type="button" class="act-btn act-discuss" @click.stop="goToDiscussion(detail)">
+                    <i class="fas fa-comments"></i> 社区讨论
+                  </button>
+                  <button type="button" class="act-btn act-knowledge" @click.stop="goToKnowledgePoint(detail)">
+                    <i class="fas fa-book"></i> 知识点
+                  </button>
+                </div>
               </div>
-              <div class="result-actions">
-                   <button class="btn btn-primary" @click="closeResult">查看错题</button>
-                   <button class="btn btn-outline" @click="closeResult">返回列表</button>
-              </div>
-         </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="result-actions">
+          <button class="btn-view-wrong" @click="viewWrongAnswers">
+            <i class="fas fa-search"></i> 查看错题
+          </button>
+          <button class="btn-retry" @click="retryExam">
+            <i class="fas fa-redo"></i> 再考一次
+          </button>
+          <button class="btn-back" @click="backToList">
+            <i class="fas fa-arrow-left"></i> 返回列表
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Exam Taking View -->
     <div v-else-if="isTakingExam" class="exam-taking-view">
-        <div class="taking-header">
-            <div class="timer-box">
-                <i class="fas fa-clock"></i> {{ formattedTime }}
+        <!-- Fixed Header Bar -->
+        <div class="exam-header-bar">
+          <div class="exam-header-content">
+            <!-- Left Section: Title & Mode Toggle -->
+            <div class="header-section header-left">
+              <h3 class="exam-title-small">{{ currentExamSession?.examPaper?.title || '考试进行中' }}</h3>
+              <button class="btn-mode-toggle" @click="viewMode = viewMode === 'single' ? 'full' : 'single'">
+                <i :class="viewMode === 'single' ? 'fas fa-th-list' : 'fas fa-file-alt'"></i>
+                <span>{{ viewMode === 'single' ? '整卷预览' : '逐题模式' }}</span>
+              </button>
             </div>
-            <button class="btn btn-danger" @click="finishExam(false)">交卷</button>
+
+            <!-- Center Section: Timer -->
+            <div class="header-section header-center">
+              <div class="timer-display">
+                <i class="fas fa-clock"></i>
+                <span class="time-text">{{ formattedTime }}</span>
+              </div>
+            </div>
+
+            <!-- Right Section: Action Buttons -->
+            <div class="header-section header-right">
+              <button class="btn-action btn-save" @click="saveDraft">
+                <i class="fas fa-save"></i>
+                <span>暂存</span>
+              </button>
+              <button class="btn-action btn-submit-early" @click="finishExam(false)">
+                <i class="fas fa-paper-plane"></i>
+                <span>提前交卷</span>
+              </button>
+              <button class="btn-action btn-submit" @click="finishExam(false)">
+                <i class="fas fa-check-circle"></i>
+                <span>交卷</span>
+              </button>
+            </div>
+          </div>
         </div>
         
-        <div class="question-area" v-if="currentQuestions.length > 0">
-             <div class="question-progress">
+        <div class="exam-content-wrapper">
+          <!-- Answer Status Sidebar -->
+          <div class="answer-sidebar">
+            <h4>答题卡</h4>
+            <div class="question-grid">
+              <div
+                v-for="(q, index) in currentQuestions"
+                :key="q.id"
+                :class="[
+                  'question-num',
+                  { 
+                    'answered': answerStatus[q.id],
+                    'current': currentQuestionIndex === index
+                  }
+                ]"
+                @click="currentQuestionIndex = index"
+              >
+                {{ index + 1 }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Single Question View -->
+          <div class="question-area" v-if="viewMode === 'single' && currentQuestions.length > 0">
+              <div class="question-progress">
                   题目 {{ currentQuestionIndex + 1 }} / {{ currentQuestions.length }}
-             </div>
-             
-             <div class="current-question-card">
-                 <div class="q-title">
-                    <span class="q-type-badge">{{ getQuestionTypeText(currentQuestions[currentQuestionIndex].questionType) }}</span>
-                    {{ currentQuestions[currentQuestionIndex].content }}
-                 </div>
-                 
-                 <div class="q-options">
-                      <div 
-                        v-for="(val, key) in currentQuestions[currentQuestionIndex].options" 
-                        :key="key" 
-                        class="option-row"
-                        :class="{ 'selected': userAnswers[currentQuestions[currentQuestionIndex].id] === key }"
-                        @click="() => {
-                            userAnswers[currentQuestions[currentQuestionIndex].id] = key;
-                            submitAnswer(currentQuestions[currentQuestionIndex].id, key);
-                        }"
-                      >
-                          <span class="option-key">{{ key }}.</span>
-                          <span class="option-val">{{ val }}</span>
-                      </div>
-                 </div>
-             </div>
-             
-             <div class="taking-nav">
-                  <button class="btn btn-outline" @click="prevQuestion" :disabled="currentQuestionIndex===0">上一题</button>
-                  <button class="btn btn-primary" @click="nextQuestion" :disabled="currentQuestionIndex===currentQuestions.length-1">下一题</button>
-             </div>
+              </div>
+              
+              <div class="current-question-card">
+                  <div class="q-title">
+                     <span class="q-type-badge">{{ getQuestionTypeText(currentQuestions[currentQuestionIndex].questionType) }}</span>
+                     <span class="q-score">({{ currentQuestions[currentQuestionIndex].score || 5 }}分)</span>
+                     {{ currentQuestions[currentQuestionIndex].content }}
+                  </div>
+                  
+                  <!-- Options for objective questions -->
+                  <div class="q-options" v-if="isObjectiveQuestion(currentQuestions[currentQuestionIndex].questionType)">
+                       <div 
+                         v-for="(val, key) in currentQuestions[currentQuestionIndex].options" 
+                         :key="key" 
+                         class="option-row"
+                         :class="{ 'selected': userAnswers[currentQuestions[currentQuestionIndex].id] === key }"
+                         @click="() => {
+                             userAnswers[currentQuestions[currentQuestionIndex].id] = key;
+                             answerStatus[currentQuestions[currentQuestionIndex].id] = true;
+                             submitAnswer(currentQuestions[currentQuestionIndex].id, key);
+                         }"
+                       >
+                           <span class="option-key">{{ key }}.</span>
+                           <span class="option-val">{{ val }}</span>
+                       </div>
+                  </div>
+
+                  <!-- Rich text editor for subjective questions -->
+                  <div class="q-subjective" v-else>
+                    <QuillEditor
+                      v-model:content="userAnswers[currentQuestions[currentQuestionIndex].id]"
+                      contentType="html"
+                      theme="snow"
+                      :toolbar="[
+                        ['bold', 'italic', 'underline'],
+                        [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                        ['clean']
+                      ]"
+                      @update:content="() => {
+                        answerStatus[currentQuestions[currentQuestionIndex].id] = true;
+                        submitAnswer(currentQuestions[currentQuestionIndex].id, userAnswers[currentQuestions[currentQuestionIndex].id]);
+                      }"
+                      style="height: 200px; margin-bottom: 50px;"
+                    />
+                  </div>
+              </div>
+              
+              <div class="taking-nav">
+                   <button class="nav-btn nav-btn-prev" @click="prevQuestion" :disabled="currentQuestionIndex===0">
+                      <i class="fas fa-chevron-left"></i>
+                      <span>上一题</span>
+                   </button>
+                   <button class="nav-btn nav-btn-next" @click="nextQuestion" :disabled="currentQuestionIndex===currentQuestions.length-1">
+                      <span>下一题</span>
+                      <i class="fas fa-chevron-right"></i>
+                   </button>
+              </div>
+          </div>
+
+          <!-- Full Paper View -->
+          <div class="full-paper-view" v-else-if="viewMode === 'full' && currentQuestions.length > 0">
+            <div class="paper-header">
+              <h3>试卷完整预览</h3>
+              <p>共 {{ currentQuestions.length }} 题</p>
+            </div>
+            <div class="all-questions-container">
+              <div 
+                v-for="(question, index) in currentQuestions"
+                :key="question.id"
+                class="full-question-card"
+              >
+                <div class="q-header-full">
+                  <span class="q-number">第 {{ index + 1 }} 题</span>
+                  <span class="q-type-badge">{{ getQuestionTypeText(question.questionType) }}</span>
+                  <span class="q-score">({{ question.score || 5 }}分)</span>
+                </div>
+                <div class="q-content-full">{{ question.content }}</div>
+
+                <!-- Options for objective questions -->
+                <div class="q-options-full" v-if="isObjectiveQuestion(question.questionType)">
+                  <div 
+                    v-for="(val, key) in question.options" 
+                    :key="key" 
+                    class="option-row"
+                    :class="{ 'selected': userAnswers[question.id] === key }"
+                    @click="() => {
+                        userAnswers[question.id] = key;
+                        answerStatus[question.id] = true;
+                        submitAnswer(question.id, key);
+                    }"
+                  >
+                    <span class="option-key">{{ key }}.</span>
+                    <span class="option-val">{{ val }}</span>
+                  </div>
+                </div>
+
+                <!-- Rich text editor for subjective questions -->
+                <div class="q-subjective-full" v-else>
+                  <QuillEditor
+                    v-model:content="userAnswers[question.id]"
+                    contentType="html"
+                    theme="snow"
+                    :toolbar="[
+                      ['bold', 'italic', 'underline'],
+                      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                      ['clean']
+                    ]"
+                    @update:content="() => {
+                      answerStatus[question.id] = true;
+                      submitAnswer(question.id, userAnswers[question.id]);
+                    }"
+                    style="height: 150px; margin-bottom: 40px;"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+    </div>
+
+    <!-- Submit Confirmation Dialog -->
+    <div v-if="showSubmitDialog" class="dialog-overlay" @click.self="cancelSubmit">
+      <div class="submit-dialog">
+        <div class="submit-dialog-icon">
+          <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <h3>确认交卷</h3>
+        <p class="submit-dialog-message">您确定要提交试卷吗？</p>
+        <div class="submit-dialog-stats">
+          <div class="stat-item">
+            <span class="label">已答题目：</span>
+            <span class="value">{{ Object.keys(answerStatus).filter(k => answerStatus[k]).length }} / {{ currentQuestions.length }}</span>
+          </div>
+        </div>
+        <div class="submit-dialog-actions">
+          <button class="btn-dialog btn-cancel" @click="cancelSubmit">
+            <i class="fas fa-times"></i> 再检查一下
+          </button>
+          <button class="btn-dialog btn-confirm" @click="confirmSubmit">
+            <i class="fas fa-check"></i> 确定交卷
+          </button>
+        </div>
+      </div>
     </div>
 
     <div v-else class="exam-tabs">
@@ -439,9 +756,14 @@
 import { ref, computed, onMounted, nextTick, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import apiClient from '../../api/request'
+import { QuillEditor } from '@vueup/vue-quill'
+import '@vueup/vue-quill/dist/vue-quill.snow.css'
 
 export default {
   name: 'ExamSimulation',
+  components: {
+    QuillEditor
+  },
   setup() {
     const activeTab = ref('list')
     const selectedSubject = ref('')
@@ -455,9 +777,22 @@ export default {
     const isShowingResult = ref(false)
     const examResult = ref(null)
     const currentExamSession = ref(null)
-    const currentQuestions = ref([])
+    const currentQuestions = ref([]
+)
     const currentQuestionIndex = ref(0)
     const userAnswers = ref({}) 
+    const answerStatus = ref({})  // Track answered/unanswered status
+    const viewMode = ref('single')  // 'single' or 'full'
+    const showSubmitDialog = ref(false)  // Show submit confirmation dialog
+    
+    // New: Grading flow states
+    const examPhase = ref('list')  // 'list' | 'taking' | 'grading' | 'self-grading' | 'result'
+    const gradingProgress = ref(0)  // 0-100
+    const subjectiveQuestions = ref([])  // Questions that need self-grading
+    const selfGrades = ref({})  // { questionId: score }
+    const objectiveResult = ref(null)  // Objective questions result
+    const examStartTime = ref(null)  // When exam started
+    
     const timeLeft = ref(0);
     const formattedTime = computed(() => {
       const minutes = Math.floor(timeLeft.value / 60);
@@ -599,13 +934,29 @@ export default {
     }
 
     const getQuestionTypeText = (type) => {
+      if (!type) return '主观题'
+      const upperType = type.toUpperCase()
       const typeMap = {
-        single: '单选题',
-        multiple: '多选题',
-        judge: '判断题',
-        fill: '填空题'
+        SINGLE_CHOICE: '单选题',
+        SINGLE: '单选题',
+        MULTIPLE_CHOICE: '多选题',
+        MULTIPLE: '多选题',
+        TRUE_FALSE: '判断题',
+        JUDGE: '判断题',
+        FILL_IN_BLANK: '填空题',
+        FILL: '填空题',
+        SUBJECTIVE: '主观题',
+        ESSAY: '主观题',
+        SHORT_ANSWER: '主观题'
       }
-      return typeMap[type] || '未知题型'
+      return typeMap[upperType] || '主观题'
+    }
+
+    // Helper function to check if question is objective (has options)
+    const isObjectiveQuestion = (type) => {
+      if (!type) return false
+      const upperType = type.toUpperCase()
+      return ['SINGLE_CHOICE', 'SINGLE', 'MULTIPLE_CHOICE', 'MULTIPLE', 'TRUE_FALSE', 'JUDGE'].includes(upperType)
     }
 
     const initCharts = () => {
@@ -772,7 +1123,7 @@ export default {
     const startExam = async (paperId) => {
       try {
         // 1. 创建考试会话
-        const sessionResponse = await apiClient.post('/api/exam/start', {
+        const sessionResponse = await apiClient.post('/api/exam/sessions', {
           paperId: paperId
         })
         
@@ -795,13 +1146,16 @@ export default {
         currentQuestions.value = questionsResponse.data.data || []
         currentQuestionIndex.value = 0
         userAnswers.value = {}
+        answerStatus.value = {}  // Initialize answer status
         
         // 3. 设置考试时长并开始计时
         timeLeft.value = (session.examPaper.duration || 90) * 60
+        examStartTime.value = new Date().toISOString()  // Record start time
         startTimer()
         
         // 4. 进入考试模式
         isTakingExam.value = true
+        examPhase.value = 'taking'  // Set phase to taking
         
       } catch (error) {
         console.error('开始考试失败:', error)
@@ -851,33 +1205,305 @@ export default {
 
     // 完成考试
     const finishExam = async (isTimeout = false) => {
+      console.log('finishExam called, isTimeout:', isTimeout)
+      console.log('currentExamSession:', currentExamSession.value)
+      
       if (!isTimeout) {
-        if (!confirm('确定要交卷吗？')) return
+        // 显示自定义确认对话框
+        showSubmitDialog.value = true
+        return
       }
       
+      // 实际提交逻辑（从confirmSubmit调用）
+      await doSubmitExam()
+    }
+    
+    // 实际执行交卷 - 新的分阶段评分流程
+    const doSubmitExam = async () => {
       try {
+        // Phase 1: Show grading animation
+        isTakingExam.value = false
+        examPhase.value = 'grading'
+        gradingProgress.value = 0
+        
+        // Clear timer
+        if (timerInterval) {
+          clearInterval(timerInterval)
+          timerInterval = null
+        }
+        
+        // Animate progress bar
+        const progressInterval = setInterval(() => {
+          if (gradingProgress.value < 90) {
+            gradingProgress.value += 10
+          }
+        }, 200)
+        
+        // Submit to backend for objective grading
+        console.log('Submitting exam session:', currentExamSession.value.id)
         const response = await apiClient.post(`/api/exam/sessions/${currentExamSession.value.id}/submit`)
+        console.log('Submit response:', response.data)
+        
+        clearInterval(progressInterval)
+        gradingProgress.value = 100
         
         if (response.data.success) {
-          examResult.value = response.data.data
-          isTakingExam.value = false
-          isShowingResult.value = true
+          // Store objective grading result
+          objectiveResult.value = response.data.data
           
-          if (timerInterval) {
-            clearInterval(timerInterval)
-            timerInterval = null
+          // Wait a moment for user to see 100%
+          await new Promise(resolve => setTimeout(resolve, 500))
+          
+          // Check if there are subjective questions that need self-grading
+          const subjective = findSubjectiveQuestions()
+          
+          if (subjective.length > 0) {
+            // Phase 2: Self-grading for subjective questions
+            subjectiveQuestions.value = subjective
+            selfGrades.value = {}  // Initialize self-grades
+            subjective.forEach(q => {
+              selfGrades.value[q.id] = 0  // Default to 0
+            })
+            examPhase.value = 'self-grading'
+          } else {
+            // No subjective questions, go directly to results
+            calculateFinalResult()
+            examPhase.value = 'result'
           }
+        } else {
+          examPhase.value = 'list'
+          alert('交卷失败: ' + (response.data.message || '未知错误'))
         }
       } catch (error) {
         console.error('交卷失败:', error)
-        alert('交卷失败，请稍后重试')
+        examPhase.value = 'list'
+        alert('交卷失败，请稍后重试: ' + (error.response?.data?.message || error.message))
       }
+    }
+    
+    // Find subjective questions from current questions
+    const findSubjectiveQuestions = () => {
+      return currentQuestions.value.filter(q => {
+        const type = (q.questionType || '').toUpperCase()
+        return !['SINGLE_CHOICE', 'SINGLE', 'MULTIPLE_CHOICE', 'MULTIPLE', 'TRUE_FALSE', 'JUDGE'].includes(type)
+      }).map((q, index) => ({
+        ...q,
+        questionNumber: currentQuestions.value.indexOf(q) + 1
+      }))
+    }
+    
+    // Submit self-grading scores
+    const submitSelfGrades = async () => {
+      // Calculate total subjective score
+      let subjectiveScore = 0
+      Object.keys(selfGrades.value).forEach(qId => {
+        const score = selfGrades.value[qId] || 0
+        subjectiveScore += score
+      })
+      
+      // Combine with objective result
+      calculateFinalResult(subjectiveScore)
+      examPhase.value = 'result'
+    }
+    
+    // Calculate final exam result - USE BACKEND DATA
+    const calculateFinalResult = (subjectiveScore = 0) => {
+      const objResult = objectiveResult.value || {}
+      
+      // Use backend-provided values directly
+      const totalScore = objResult.totalScore || 0
+      const correctCount = objResult.correctCount || 0
+      const wrongCount = objResult.wrongCount || 0
+      const correctRate = objResult.correctRate || 0
+      
+      // Generate details from studyRecords if available
+      let details = []
+      if (objResult.studyRecords && Array.isArray(objResult.studyRecords)) {
+        details = objResult.studyRecords.map((record, index) => ({
+          questionNumber: index + 1,
+          questionId: record.question?.id || record.questionId,
+          type: record.question?.questionType || 'UNKNOWN',
+          content: record.question?.content || '',
+          knowledgePoint: record.question?.knowledgePoint || '',
+          correct: record.isCorrect || false,
+          score: record.score || 0,
+          userAnswer: record.userAnswer || '',
+          correctAnswer: record.question?.correctAnswer || ''
+        }))
+      } else {
+        // Fallback: generate from currentQuestions
+        details = generateResultDetailsFromQuestions()
+      }
+      
+      examResult.value = {
+        totalScore: totalScore + subjectiveScore,
+        objectiveScore: totalScore,
+        subjectiveScore: subjectiveScore,
+        correctCount: correctCount,
+        wrongCount: wrongCount,
+        correctRate: correctRate,
+        details: details
+      }
+      
+      console.log('Final exam result:', examResult.value)
+      console.log('Backend studyRecords:', objResult.studyRecords)
+    }
+    
+    // Fallback: Generate result details from questions (if studyRecords not available)
+    const generateResultDetailsFromQuestions = () => {
+      return currentQuestions.value.map((q, index) => {
+        const isObjective = isObjectiveQuestion(q.questionType)
+        const userAns = userAnswers.value[q.id]
+        const correctAns = q.correctAnswer
+        
+        let isCorrect = false
+        if (isObjective && userAns && correctAns) {
+          isCorrect = String(userAns).trim().toUpperCase() === String(correctAns).trim().toUpperCase()
+        } else if (!isObjective) {
+          isCorrect = true
+        }
+        
+        return {
+          questionNumber: index + 1,
+          questionId: q.id,
+          type: q.questionType,
+          content: q.content,
+          knowledgePoint: q.knowledgePoint,
+          correct: isCorrect,
+          score: isObjective ? (isCorrect ? (q.score || 5) : 0) : (selfGrades.value[q.id] || 0),
+          userAnswer: userAns,
+          correctAnswer: correctAns
+        }
+      })
+    }
+    
+    // Generate result details for each question - FIXED: case-insensitive comparison
+    const generateResultDetails = () => {
+      // Use backend data if available
+      const objResult = objectiveResult.value || {}
+      if (objResult.studyRecords && Array.isArray(objResult.studyRecords)) {
+        return objResult.studyRecords.map((record, index) => ({
+          questionNumber: index + 1,
+          questionId: record.question?.id,
+          type: record.question?.questionType || 'UNKNOWN',
+          content: record.question?.content || '',
+          knowledgePoint: record.question?.knowledgePoint || '',
+          correct: record.isCorrect || false,
+          score: record.score || 0,
+          userAnswer: record.userAnswer || '',
+          correctAnswer: record.question?.correctAnswer || ''
+        }))
+      }
+      return generateResultDetailsFromQuestions()
+    }
+    
+    // Format exam duration
+    const formatExamDuration = () => {
+      if (!examStartTime.value) return '未知'
+      const end = new Date()
+      const start = new Date(examStartTime.value)
+      const diff = Math.floor((end - start) / 1000)  // seconds
+      const minutes = Math.floor(diff / 60)
+      const seconds = diff % 60
+      return `${minutes}分${seconds}秒`
+    }
+    
+    // Add wrong answer to mistake book
+    const addToMistakeBook = async (detail, index) => {
+      try {
+        const questionId = detail.questionId
+        if (!questionId) {
+          alert('无法获取题目信息')
+          return
+        }
+        
+        const response = await apiClient.post('/api/mistakes', {
+          questionId: questionId,
+          userAnswer: detail.userAnswer || '',
+          examSessionId: currentExamSession.value?.id
+        })
+        
+        if (response.data.success || response.status === 200) {
+          // Mark as added in details
+          if (examResult.value?.details?.[index]) {
+            examResult.value.details[index].addedToMistakeBook = true
+          }
+          alert('✅ 已成功添加到错题本！\n\n可以在"错题分析"标签页查看。')
+        } else {
+          alert('添加失败: ' + (response.data.message || '未知错误'))
+        }
+      } catch (error) {
+        console.error('添加到错题本失败:', error)
+        // Check if already exists
+        if (error.response?.status === 409 || error.response?.data?.message?.includes('已存在')) {
+          alert('该题目已在错题本中')
+        } else {
+          alert('添加失败: ' + (error.response?.data?.message || error.message))
+        }
+      }
+    }
+
+    // Navigate to discussion forum
+    const goToDiscussion = (detail) => {
+      // Navigate to QA page with question context
+      const topic = encodeURIComponent(detail.content?.substring(0, 50) || '考试问题讨论')
+      window.location.href = `/model?page=qa&topic=${topic}`
+    }
+
+    // Navigate to learning resources for knowledge point
+    const goToKnowledgePoint = (detail) => {
+      // Navigate to resources page with knowledge point filter
+      const kp = encodeURIComponent(detail.knowledgePoint || '')
+      window.location.href = `/model?page=resources&search=${kp}`
+    }
+    
+    // View wrong answers - navigate to mistake book
+    const viewWrongAnswers = () => {
+      window.location.href = '/model?page=mistakebook'
+    }
+    
+    // Retry the same exam
+    const retryExam = () => {
+      if (currentExamSession.value?.examPaper?.id) {
+        examPhase.value = 'list'
+        examResult.value = null
+        startExam(currentExamSession.value.examPaper.id)
+      }
+    }
+    
+    // Go back to exam list
+    const backToList = () => {
+      examPhase.value = 'list'
+      examResult.value = null
+      objectiveResult.value = null
+      subjectiveQuestions.value = []
+      selfGrades.value = {}
+      currentQuestions.value = []
+      userAnswers.value = {}
+      answerStatus.value = {}
+    }
+    
+    // 确认提交
+    const confirmSubmit = async () => {
+      showSubmitDialog.value = false
+      await doSubmitExam()
+    }
+    
+    // 取消提交
+    const cancelSubmit = () => {
+      showSubmitDialog.value = false
     }
 
     // 关闭结果页
     const closeResult = () => {
-      examResult.value = null
-      isShowingResult.value = false
+      backToList()
+    }
+
+    // 暂存试卷
+    const saveDraft = () => {
+      // Just show a message - answers are already auto-saved via submitAnswer
+      const answeredCount = Object.keys(answerStatus.value).filter(k => answerStatus.value[k]).length
+      alert(`已暂存！已答题目: ${answeredCount}/${currentQuestions.value.length}`)
     }
 
     return {
@@ -897,15 +1523,35 @@ export default {
       switchTab,
       getDifficultyText,
       getQuestionTypeText,
+      isObjectiveQuestion,
       startExam,
       isTakingExam,
       currentQuestions,
       currentQuestionIndex,
       currentExamSession,
       userAnswers,
+      answerStatus,
+      viewMode,
+      // New grading flow
+      examPhase,
+      gradingProgress,
+      subjectiveQuestions,
+      selfGrades,
+      objectiveResult,
+      examStartTime,
+      submitSelfGrades,
+      formatExamDuration,
+      viewWrongAnswers,
+      retryExam,
+      backToList,
+      // Wrong answer actions
+      addToMistakeBook,
+      goToDiscussion,
+      goToKnowledgePoint,
       formattedTime,
       submitAnswer,
       finishExam,
+      saveDraft,
       nextQuestion,
       prevQuestion,
       isShowingResult,
@@ -917,6 +1563,9 @@ export default {
       selectedPaper,
       showExamInstructions,
       confirmStartExam,
+      showSubmitDialog,
+      confirmSubmit,
+      cancelSubmit,
       nextQuestion,
       prevQuestion
     }
@@ -1413,71 +2062,423 @@ export default {
 }
 
 /* Taking Exam Styles */
+/* ==================== EXAM TAKING VIEW ==================== */
 .exam-taking-view {
+    min-height: 100vh;
+    background: #f5f7fa;
+    padding: 0;
+}
+
+/* Fixed Header Bar */
+.exam-header-bar {
+    position: sticky;
+    top: 0;
+    left: 0;
+    right: 0;
     background: white;
-    padding: 2rem;
-    border-radius: 1.2rem;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+    border-bottom: 3px solid #0a84ff;
 }
-.taking-header {
-    display: flex;
-    justify-content: space-between;
+
+.exam-header-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 2rem;
     align-items: center;
-    margin-bottom: 2rem;
-    border-bottom: 1px solid #eee;
-    padding-bottom: 1rem;
 }
-.timer-box {
-    font-size: 1.8rem;
+
+/* Header Sections */
+.header-section {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.header-left {
+    justify-content: flex-start;
+}
+
+.header-center {
+    justify-content: center;
+}
+
+.header-right {
+    justify-content: flex-end;
+}
+
+/* Exam Title */
+.exam-title-small {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+    padding-right: 1.5rem;
+    border-right: 2px solid #e8e8e8;
+}
+
+/* Mode Toggle Button */
+.btn-mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem 1.5rem;
+    background: #f0f2f5;
+    border: 1px solid #d9d9d9;
+    border-radius: 0.6rem;
+    font-size: 1.4rem;
+    color: #333;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-mode-toggle:hover {
+    background: #e6f7ff;
+    border-color: #91caff;
+    color: #1890ff;
+}
+
+.btn-mode-toggle i {
+    font-size: 1.4rem;
+}
+
+/* Timer Display */
+.timer-display {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 2.5rem;
+    background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);
+    border-radius: 0.8rem;
+    box-shadow: 0 2px 8px rgba(255, 77, 79, 0.3);
+}
+
+.timer-display i {
+    font-size: 2rem;
+    color: white;
+}
+
+.time-text {
+    font-size: 2.4rem;
     font-weight: bold;
-    color: #ff4d4f;
+    color: white;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 0.1rem;
+}
+
+/* Action Buttons */
+.btn-action {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.9rem 1.8rem;
+    border: none;
+    border-radius: 0.6rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.btn-action i {
+    font-size: 1.5rem;
+}
+
+.btn-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.btn-action:active {
+    transform: translateY(0);
+}
+
+/* Save Button */
+.btn-save {
+    background: #52c41a;
+    color: white;
+}
+
+.btn-save:hover {
+    background: #73d13d;
+}
+
+/* Early Submit Button */
+.btn-submit-early {
+    background: #faad14;
+    color: white;
+}
+
+.btn-submit-early:hover {
+    background: #ffc53d;
+}
+
+/* Submit Button */
+.btn-submit {
+    background: #ff4d4f;
+    color: white;
+}
+
+.btn-submit:hover {
+    background: #ff7875;
+}
+
+/* Exam Content Wrapper with Sidebar */
+.exam-content-wrapper {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex;
+    gap: 2rem;
+    background: white;
+    min-height: calc(100vh - 120px);
+}
+
+/* Answer Status Sidebar */
+.answer-sidebar {
+    width: 200px;
+    background: #f7f9fa;
+    padding: 1.5rem;
+    border-radius: 1rem;
+    flex-shrink: 0;
+    position: sticky;
+    top: 2rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+}
+.answer-sidebar h4 {
+    font-size: 1.6rem;
+    margin-bottom: 1.5rem;
+    color: #333;
+    text-align: center;
+}
+.question-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.8rem;
+}
+.question-num {
+    width: 35px;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d9d9d9;
+    border-radius: 0.5rem;
+    font-size: 1.3rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white;
+}
+.question-num:hover {
+    border-color: #1890ff;
+    transform: scale(1.05);
+}
+.question-num.answered {
+    background: #52c41a;
+    color: white;
+    border-color: #52c41a;
+}
+.question-num.current {
+    background: #1890ff;
+    color: white;
+    border-color: #1890ff;
+    font-weight: bold;
+}
+
+.question-area {
+    flex: 1;
 }
 .question-progress {
     font-size: 1.4rem;
     color: #666;
-    margin-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
 }
 .current-question-card {
     margin-bottom: 2rem;
+    background: #fafafa;
+    padding: 2rem;
+    border-radius: 1rem;
 }
 .q-title {
-    font-size: 1.6rem;
-    margin-bottom: 1.5rem;
-    line-height: 1.5;
+    font-size: 1.7rem;
+    margin-bottom: 2rem;
+    line-height: 1.6;
+    color: #333;
 }
 .q-type-badge {
     background: #0a84ff;
     color: white;
-    padding: 0.2rem 0.6rem;
-    border-radius: 0.4rem;
-    font-size: 1.2rem;
-    margin-right: 0.8rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 0.5rem;
+    font-size: 1.3rem;
+    margin-right: 1rem;
+}
+.q-score {
+    color: #ff4d4f;
+    font-weight: bold;
+    margin-left: 0.5rem;
 }
 .option-row {
     display: flex;
-    padding: 1rem;
-    border: 1px solid #eee;
+    padding: 1.2rem 1.5rem;
+    border: 2px solid #e8e8e8;
     border-radius: 0.8rem;
-    margin-bottom: 0.8rem;
+    margin-bottom: 1rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.3s;
+    background: white;
 }
 .option-row:hover {
-    background: #f5f7fa;
+    background: #f0f7ff;
+    border-color: #91caff;
 }
 .option-row.selected {
     background: #e6f7ff;
     border-color: #1890ff;
+    box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2);
 }
 .option-key {
     font-weight: bold;
     margin-right: 1rem;
-    min-width: 2rem;
+    min-width: 2.5rem;
+    color: #1890ff;
 }
+.option-val {
+    flex: 1;
+}
+/* Navigation Buttons */
 .taking-nav {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid #e8e8e8;
+}
+
+.nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    padding: 1.2rem 2.5rem;
+    border: 2px solid #d9d9d9;
+    border-radius: 0.8rem;
+    font-size: 1.6rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: white;
+    color: #333;
+    min-width: 140px;
+}
+
+.nav-btn i {
+    font-size: 1.6rem;
+}
+
+.nav-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.nav-btn-prev:not(:disabled):hover {
+    background: #f0f2f5;
+    border-color: #91caff;
+    color: #1890ff;
+}
+
+.nav-btn-next {
+    background: #1890ff;
+    color: white;
+    border-color: #1890ff;
+}
+
+.nav-btn-next:not(:disabled):hover {
+    background: #40a9ff;
+    border-color: #40a9ff;
+}
+
+.nav-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #f5f5f5;
+    color: #999;
+    border-color: #d9d9d9;
+}
+
+.nav-btn:disabled:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* Rich Text Editor for Subjective Questions */
+.q-subjective {
     margin-top: 2rem;
+}
+
+/* Full Paper View */
+.full-paper-view {
+    flex: 1;
+}
+.paper-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+.paper-header h3 {
+    font-size: 2rem;
+    color: #333;
+    margin-bottom: 0.5rem;
+}
+.paper-header p {
+    color: #666;
+    font-size: 1.4rem;
+}
+.all-questions-container {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+    padding-right: 1rem;
+}
+.full-question-card {
+    background: #fafafa;
+    padding: 2rem;
+    border-radius: 1rem;
+    margin-bottom: 2rem;
+    border: 1px solid #e8e8e8;
+}
+.q-header-full {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e8e8e8;
+}
+.q-number {
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: #1890ff;
+}
+.q-content-full {
+    font-size: 1.6rem;
+    line-height: 1.6;
+    margin-bottom: 1.5rem;
+    color: #333;
+}
+.q-options-full {
+    margin-top: 1rem;
+}
+.q-subjective-full {
+    margin-top: 1rem;
 }
 
 /* Result View Styles */
@@ -1825,5 +2826,599 @@ export default {
 .dialog-actions .btn-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 0.4rem 1.2rem rgba(10, 132, 255, 0.3);
+}
+
+/* Submit Dialog Styles */
+.submit-dialog {
+  background: white;
+  padding: 3rem;
+  border-radius: 1.6rem;
+  max-width: 480px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+.submit-dialog-icon { font-size: 5rem; color: #faad14; margin-bottom: 1.5rem; }
+.submit-dialog h3 { font-size: 2.2rem; color: #333; margin-bottom: 1rem; }
+.submit-dialog-message { font-size: 1.6rem; color: #666; margin-bottom: 2rem; }
+.submit-dialog-stats { background: #f7f9fa; padding: 1.5rem; border-radius: 0.8rem; margin-bottom: 2.5rem; }
+.submit-dialog-stats .stat-item { display: flex; justify-content: center; gap: 1rem; font-size: 1.6rem; }
+.submit-dialog-stats .label { color: #666; }
+.submit-dialog-stats .value { color: #1890ff; font-weight: bold; font-size: 1.8rem; }
+.submit-dialog-actions { display: flex; justify-content: center; gap: 1.5rem; }
+.btn-dialog { display: flex; align-items: center; gap: 0.6rem; padding: 1.2rem 2.5rem; border: none; border-radius: 0.8rem; font-size: 1.6rem; font-weight: 500; cursor: pointer; transition: all 0.3s; min-width: 150px; }
+.btn-cancel { background: #f0f2f5; color: #333; }
+.btn-cancel:hover { background: #e6e8eb; }
+.btn-confirm { background: #ff4d4f; color: white; }
+.btn-confirm:hover { background: #ff7875; }
+
+/* ==================== GRADING WAIT PAGE ==================== */
+.grading-wait-view {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 2rem;
+  padding: 4rem;
+}
+
+.grading-card {
+  background: white;
+  padding: 4rem 6rem;
+  border-radius: 2rem;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.grading-animation {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 2rem;
+}
+
+.spinner {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: 6px solid #f0f0f0;
+  border-top: 6px solid #667eea;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.grading-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 3rem;
+  color: #667eea;
+}
+
+.grading-card h2 {
+  font-size: 2.4rem;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.grading-hint {
+  font-size: 1.6rem;
+  color: #666;
+  margin-bottom: 2rem;
+}
+
+.progress-bar {
+  width: 300px;
+  height: 12px;
+  background: #e9e9e9;
+  border-radius: 6px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea, #764ba2);
+  border-radius: 6px;
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  font-size: 1.8rem;
+  color: #667eea;
+  font-weight: bold;
+  margin-top: 1rem;
+}
+
+/* ==================== SELF-GRADING PAGE ==================== */
+.self-grading-view {
+  background: white;
+  padding: 3rem;
+  border-radius: 2rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.self-grading-header {
+  text-align: center;
+  margin-bottom: 3rem;
+  padding-bottom: 2rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.self-grading-header h2 {
+  font-size: 2.6rem;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.self-grading-header h2 i {
+  color: #1890ff;
+  margin-right: 1rem;
+}
+
+.self-grading-header p {
+  font-size: 1.6rem;
+  color: #666;
+}
+
+.self-grading-list {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.self-grade-card {
+  background: #f9fafb;
+  border-radius: 1.2rem;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  border: 1px solid #e8e8e8;
+}
+
+.sg-card-header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.sg-number {
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.sg-type-badge {
+  background: #e6f7ff;
+  color: #1890ff;
+  padding: 0.4rem 1rem;
+  border-radius: 4px;
+  font-size: 1.3rem;
+}
+
+.sg-max-score {
+  margin-left: auto;
+  font-size: 1.4rem;
+  color: #ff4d4f;
+  font-weight: 500;
+}
+
+.sg-content {
+  margin-bottom: 1.5rem;
+}
+
+.sg-section {
+  margin-bottom: 1.5rem;
+}
+
+.sg-section h4 {
+  font-size: 1.4rem;
+  color: #666;
+  margin-bottom: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sg-section h4 i {
+  color: #1890ff;
+}
+
+.sg-section p {
+  font-size: 1.6rem;
+  color: #333;
+  line-height: 1.6;
+  padding: 1rem;
+  background: white;
+  border-radius: 0.6rem;
+}
+
+.sg-reference h4 i { color: #faad14; }
+.sg-reference p { background: #fffbe6; border: 1px solid #ffe58f; }
+
+.sg-user-answer h4 i { color: #52c41a; }
+.user-answer-content { 
+  font-size: 1.6rem;
+  padding: 1rem;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  border-radius: 0.6rem;
+}
+
+.sg-score-input {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed #e8e8e8;
+}
+
+.sg-score-input label {
+  font-size: 1.6rem;
+  color: #333;
+  font-weight: 500;
+}
+
+.sg-score-input input {
+  width: 80px;
+  padding: 0.8rem 1rem;
+  border: 2px solid #d9d9d9;
+  border-radius: 0.6rem;
+  font-size: 1.8rem;
+  font-weight: bold;
+  text-align: center;
+  color: #1890ff;
+}
+
+.sg-score-input input:focus {
+  border-color: #1890ff;
+  outline: none;
+}
+
+.sg-max {
+  font-size: 1.6rem;
+  color: #666;
+}
+
+.self-grading-actions {
+  text-align: center;
+  margin-top: 3rem;
+}
+
+.btn-submit-grades {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem 4rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 1rem;
+  font-size: 1.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-submit-grades:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+}
+
+/* ==================== FINAL RESULT PAGE ==================== */
+.final-result-view {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  border-radius: 2rem;
+  padding: 3rem;
+}
+
+.result-container {
+  background: white;
+  padding: 4rem;
+  border-radius: 2rem;
+  text-align: center;
+  max-width: 700px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+.result-trophy {
+  font-size: 6rem;
+  color: #ffc107;
+  margin-bottom: 1rem;
+  animation: bounce 1s ease infinite;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.result-container h2 {
+  font-size: 2.8rem;
+  color: #333;
+  margin-bottom: 2rem;
+}
+
+.total-score-card {
+  margin-bottom: 3rem;
+}
+
+.score-circle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 150px;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  border-radius: 50%;
+  color: white;
+}
+
+.score-number {
+  font-size: 4.5rem;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.score-unit {
+  font-size: 1.8rem;
+}
+
+.score-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+.breakdown-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: #f9fafb;
+  border-radius: 1rem;
+}
+
+.breakdown-icon {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 1.6rem;
+}
+
+.bg-blue { background: #1890ff; }
+.bg-purple { background: #722ed1; }
+.bg-green { background: #52c41a; }
+.bg-orange { background: #fa8c16; }
+
+.breakdown-info {
+  text-align: left;
+}
+
+.breakdown-label {
+  display: block;
+  font-size: 1.3rem;
+  color: #999;
+}
+
+.breakdown-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #333;
+}
+
+.answer-details {
+  text-align: left;
+  margin-bottom: 2rem;
+  max-height: 400px;
+  overflow-y: auto;
+  padding-right: 1rem;
+}
+
+.answer-details h3 {
+  font-size: 1.8rem;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.details-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* New Card-based Detail Layout */
+.detail-card {
+  padding: 1rem 1.2rem;
+  background: #f8f9fa;
+  border-radius: 0.6rem;
+  border: 1px solid #e9ecef;
+}
+
+.detail-card.is-correct {
+  background: #f6ffed;
+  border-color: #b7eb8f;
+}
+
+.detail-card.is-wrong {
+  background: #fff2f0;
+  border-color: #ffccc7;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.detail-left {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.q-num {
+  font-weight: 600;
+  font-size: 1.4rem;
+  color: #333;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.3rem;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.badge-correct {
+  background: #d9f7be;
+  color: #389e0d;
+}
+
+.badge-wrong {
+  background: #ffccc7;
+  color: #cf1322;
+}
+
+.q-type {
+  font-size: 1.2rem;
+  color: #666;
+}
+
+.q-score {
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #1890ff;
+}
+
+/* Wrong Answer Info Section */
+.wrong-info {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed #ffccc7;
+}
+
+.answer-compare {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 0.8rem;
+  font-size: 1.3rem;
+}
+
+.your-ans {
+  color: #cf1322;
+}
+
+.correct-ans {
+  color: #389e0d;
+}
+
+/* Action Buttons - Clean Layout */
+.action-buttons {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.3rem;
+  font-size: 1.2rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+
+.act-mistake {
+  background: #fff7e6;
+  color: #d46b08;
+  border-color: #ffd591;
+}
+
+.act-discuss {
+  background: #e6f7ff;
+  color: #096dd9;
+  border-color: #91d5ff;
+}
+
+.act-knowledge {
+  background: #f6ffed;
+  color: #389e0d;
+  border-color: #b7eb8f;
+}
+
+.act-btn:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.result-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-view-wrong, .btn-retry, .btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem 2.5rem;
+  border: none;
+  border-radius: 0.8rem;
+  font-size: 1.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-view-wrong {
+  background: #1890ff;
+  color: white;
+}
+
+.btn-retry {
+  background: #52c41a;
+  color: white;
+}
+
+.btn-back {
+  background: #f0f2f5;
+  color: #333;
+}
+
+.btn-view-wrong:hover, .btn-retry:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.btn-back:hover {
+  background: #e6e8eb;
 }
 </style>

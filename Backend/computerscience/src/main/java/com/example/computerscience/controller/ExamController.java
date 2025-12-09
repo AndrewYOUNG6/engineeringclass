@@ -77,8 +77,24 @@ public class ExamController {
 
             ExamSession session = examService.createExamSession(user, paperId);
 
+            // Manually build response to include examPaper data (avoid LAZY loading issue)
+            Map<String, Object> sessionData = new HashMap<>();
+            sessionData.put("id", session.getId());
+            sessionData.put("startTime", session.getStartTime());
+            sessionData.put("status", session.getStatus());
+
+            // Include examPaper data
+            if (session.getPaper() != null) {
+                Map<String, Object> paperData = new HashMap<>();
+                paperData.put("id", session.getPaper().getId());
+                paperData.put("title", session.getPaper().getTitle());
+                paperData.put("duration", session.getPaper().getDuration());
+                paperData.put("totalScore", session.getPaper().getTotalScore());
+                sessionData.put("examPaper", paperData);
+            }
+
             response.put("success", true);
-            response.put("data", session);
+            response.put("data", sessionData);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
@@ -194,7 +210,7 @@ public class ExamController {
     }
 
     /**
-     * Finish exam
+     * Finish exam and return complete result
      */
     @PostMapping("/sessions/{id}/submit")
     public Map<String, Object> finishExam(
@@ -204,10 +220,17 @@ public class ExamController {
         Map<String, Object> response = new HashMap<>();
         try {
             getUser(userIdStr);
+            // Finish the exam (updates status and calculates scores)
             ExamSession session = examService.finishExam(id);
 
+            // Get complete result with statistics
+            Map<String, Object> result = examService.getExamResult(id);
+            result.put("totalScore", session.getTotalScore());
+            result.put("objectiveScore", session.getTotalScore()); // For now, all are objective
+            result.put("subjectiveScore", 0); // Placeholder for self-grading
+
             response.put("success", true);
-            response.put("data", session);
+            response.put("data", result);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());

@@ -11,6 +11,7 @@
     "lint:fix": "eslint . --ext .js,.vue,.ts --fix"
   },
   "dependencies": {
+    "@vueup/vue-quill": "^1.2.0",
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
     "axios": "^1.12.2",
