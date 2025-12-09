@@ -195,7 +195,11 @@ public class ExamController {
                 throw new RuntimeException("questionId required");
             Long questionId = Long.valueOf(qIdObj.toString());
 
-            String userAnswer = (String) request.get("userAnswer");
+            // Support both "answer" (from frontend) and "userAnswer" field names
+            String userAnswer = (String) request.get("answer");
+            if (userAnswer == null) {
+                userAnswer = (String) request.get("userAnswer");
+            }
             Integer timeSpent = request.get("timeSpent") != null ? Integer.valueOf(request.get("timeSpent").toString())
                     : 0;
 

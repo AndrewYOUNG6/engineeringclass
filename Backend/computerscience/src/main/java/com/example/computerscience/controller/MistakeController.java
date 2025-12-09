@@ -48,6 +48,32 @@ public class MistakeController {
         return response;
     }
 
+    @PostMapping("")
+    public Map<String, Object> addMistake(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @RequestBody Map<String, Object> request) {
+
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getUser(userIdStr);
+
+            Long questionId = Long.valueOf(request.get("questionId").toString());
+            String userAnswer = (String) request.get("userAnswer");
+            Long examSessionId = request.get("examSessionId") != null
+                    ? Long.valueOf(request.get("examSessionId").toString())
+                    : null;
+
+            mistakeService.addMistake(user, questionId, userAnswer, examSessionId);
+
+            response.put("success", true);
+            response.put("message", "错题添加成功");
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
+
     @GetMapping("/review-plan")
     public Map<String, Object> getReviewPlan(@RequestHeader("X-User-Id") String userIdStr) {
         Map<String, Object> response = new HashMap<>();

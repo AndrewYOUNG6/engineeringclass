@@ -116,7 +116,7 @@
             <div class="breakdown-icon bg-green"><i class="fas fa-check-circle"></i></div>
             <div class="breakdown-info">
               <span class="breakdown-label">正确率</span>
-              <span class="breakdown-value">{{ ((examResult?.correctRate || 0) * 100).toFixed(1) }}%</span>
+              <span class="breakdown-value">{{ (examResult?.correctRate || 0).toFixed(1) }}%</span>
             </div>
           </div>
           <div class="breakdown-item">
@@ -151,12 +151,21 @@
                 </div>
               </div>
               
-              <!-- Wrong Answer Info -->
-              <div class="wrong-info" v-if="!detail.correct">
+              <!-- 题目内容 - 始终显示 -->
+              <div class="question-content-display">
+                <p class="question-text">{{ detail.content || '题目内容加载中...' }}</p>
+              </div>
+              
+              <!-- Answer Info - 显示用户答案和正确答案 -->
+              <div class="answer-info">
                 <div class="answer-compare">
                   <span class="your-ans"><strong>你的答案:</strong> {{ detail.userAnswer || '未作答' }}</span>
                   <span class="correct-ans"><strong>正确答案:</strong> {{ detail.correctAnswer || '暂无' }}</span>
                 </div>
+              </div>
+              
+              <!-- Action Buttons - Only for wrong answers -->
+              <div class="wrong-info" v-if="!detail.correct">
                 
                 <!-- Action Buttons - Only for wrong answers -->
                 <div class="action-buttons">
@@ -438,12 +447,23 @@
         <p class="challenge-desc">从题库中随机抽取20道题目,快速测试你的知识水平!</p>
       </div>
       
-      <div class="subject-cards">
+      <!-- Loading Overlay -->
+      <div v-if="isLoadingRandom" class="loading-overlay">
+        <div class="loading-spinner">
+          <div class="spinner-icon">
+            <i class="fas fa-circle-notch fa-spin"></i>
+          </div>
+          <p>正在生成试卷，请稍候...</p>
+        </div>
+      </div>
+      
+      <div class="subject-cards" :class="{ 'loading-disabled': isLoadingRandom }">
         <div 
           v-for="subject in subjects" 
           :key="subject.key"
           class="subject-card"
-          @click="startRandomExam(subject.key)"
+          :class="{ 'disabled': isLoadingRandom }"
+          @click="!isLoadingRandom && startRandomExam(subject.key)"
         >
           <div class="subject-icon" :style="{ background: subject.color }">
             <i :class="subject.icon"></i>
@@ -454,8 +474,13 @@
             <span><i class="fas fa-question-circle"></i> 20题</span>
             <span><i class="fas fa-clock"></i> 60分钟</span>
           </div>
-          <button class="start-btn">
-            <i class="fas fa-play"></i> 开始挑战
+          <button class="start-btn" :disabled="isLoadingRandom">
+            <template v-if="isLoadingRandom">
+              <i class="fas fa-spinner fa-spin"></i> 加载中...
+            </template>
+            <template v-else>
+              <i class="fas fa-play"></i> 开始挑战
+            </template>
           </button>
         </div>
       </div>
@@ -792,6 +817,7 @@ export default {
     const selfGrades = ref({})  // { questionId: score }
     const objectiveResult = ref(null)  // Objective questions result
     const examStartTime = ref(null)  // When exam started
+    const isLoadingRandom = ref(false)  // Loading state for random challenge
     
     const timeLeft = ref(0);
     const formattedTime = computed(() => {
@@ -1086,20 +1112,33 @@ export default {
 
     // 随机考试方法
     const startRandomExam = async (subject) => {
+      if (isLoadingRandom.value) return  // Prevent double-click
+      
       try {
+        isLoadingRandom.value = true
+        
         const response = await apiClient.post('/api/exam/random', {
           subject: subject
         })
         
         if (response.data.success) {
           const session = response.data.data
-          await startExam(session.examPaper.id)
+          // Check if examPaper exists in the response
+          const paperId = session.examPaper?.id || session.paper?.id
+          if (paperId) {
+            await startExam(paperId)
+          } else {
+            alert('考试创建成功，但无法获取试卷信息')
+          }
         } else {
-          alert('创建随机考试失败: ' + (response.data.message || ''))
+          alert('创建随机考试失败: ' + (response.data.message || '未知错误'))
         }
       } catch (error) {
         console.error('创建随机考试失败:', error)
-        alert('创建随机考试失败，请稍后重试')
+        const errorMsg = error.response?.data?.message || error.message || '未知错误'
+        alert('创建随机考试失败: ' + errorMsg)
+      } finally {
+        isLoadingRandom.value = false
       }
     }
 
@@ -1294,16 +1333,41 @@ export default {
     
     // Submit self-grading scores
     const submitSelfGrades = async () => {
-      // Calculate total subjective score
-      let subjectiveScore = 0
-      Object.keys(selfGrades.value).forEach(qId => {
-        const score = selfGrades.value[qId] || 0
-        subjectiveScore += score
-      })
-      
-      // Combine with objective result
-      calculateFinalResult(subjectiveScore)
-      examPhase.value = 'result'
+      try {
+        // Submit each subjective question score to backend
+        const sessionId = currentExamSession.value?.id
+        if (sessionId) {
+          for (const question of subjectiveQuestions.value) {
+            const score = selfGrades.value[question.id] || 0
+            await apiClient.post(`/api/exam/sessions/${sessionId}/score-subjective`, {
+              questionId: question.id,
+              score: score
+            })
+          }
+        }
+        
+        // Recalculate total subjective score
+        let subjectiveScore = 0
+        Object.keys(selfGrades.value).forEach(qId => {
+          const score = selfGrades.value[qId] || 0
+          subjectiveScore += score
+        })
+        
+        // Fetch updated result from backend after subjective scoring
+        if (sessionId) {
+          const response = await apiClient.get(`/api/exam/sessions/${sessionId}/result`)
+          if (response.data.success) {
+            objectiveResult.value = response.data.data
+          }
+        }
+        
+        // Combine with objective result
+        calculateFinalResult(subjectiveScore)
+        examPhase.value = 'result'
+      } catch (error) {
+        console.error('提交主观题评分失败:', error)
+        alert('提交评分失败，请重试')
+      }
     }
     
     // Calculate final exam result - USE BACKEND DATA
@@ -1559,6 +1623,7 @@ export default {
       closeResult,
       subjects,
       startRandomExam,
+      isLoadingRandom,
       showInstructionsDialog,
       selectedPaper,
       showExamInstructions,
@@ -2654,6 +2719,46 @@ export default {
   box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.08);
   cursor: pointer;
   transition: all 0.3s ease;
+}
+
+.subject-card.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.loading-overlay {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 3rem;
+  border-radius: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.loading-spinner {
+  text-align: center;
+}
+
+.spinner-icon {
+  margin-bottom: 1.5rem;
+}
+
+.spinner-icon i {
+  font-size: 4rem;
+  color: #0a84ff;
+}
+
+.loading-spinner p {
+  font-size: 1.8rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.loading-disabled {
+  opacity: 0.7;
 }
 
 .subject-card:hover {

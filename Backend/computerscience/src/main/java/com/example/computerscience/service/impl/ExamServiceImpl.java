@@ -144,10 +144,11 @@ public class ExamServiceImpl implements ExamService {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new RuntimeException("Question not found with id: " + questionId));
 
-        // 检查答案是否正确
+        // 检查答案是否正确 - 使用大小写不敏感的比较，并去除空白字符
         boolean isCorrect = false;
         if (userAnswer != null && question.getCorrectAnswer() != null) {
-            isCorrect = question.getCorrectAnswer().equals(userAnswer);
+            isCorrect = question.getCorrectAnswer().trim()
+                    .equalsIgnoreCase(userAnswer.trim());
         }
 
         // 计算得分
@@ -290,11 +291,19 @@ public class ExamServiceImpl implements ExamService {
                 .average()
                 .orElse(0);
 
+        // 计算最高分
+        int highestScore = examSessions.stream()
+                .filter(session -> session.getTotalScore() != null)
+                .mapToInt(ExamSession::getTotalScore)
+                .max()
+                .orElse(0);
+
         // 构建统计结果
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalExams", totalExams);
         stats.put("finishedExams", finishedExams);
         stats.put("averageScore", averageScore);
+        stats.put("highestScore", highestScore);
 
         return stats;
     }
