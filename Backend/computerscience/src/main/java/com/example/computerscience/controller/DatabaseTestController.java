@@ -23,10 +23,10 @@ public class DatabaseTestController {
     @Autowired
     private DataSource dataSource;
 
-    @Value("${spring.datasource.url}")
+    @Value("${spring.datasource.url:jdbc:h2:mem:testdb}")
     private String databaseUrl;
 
-    @Value("${spring.datasource.username}")
+    @Value("${spring.datasource.username:sa}")
     private String databaseUsername;
 
     /**
