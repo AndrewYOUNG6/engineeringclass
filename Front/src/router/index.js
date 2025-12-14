@@ -177,8 +177,19 @@ const router = createRouter({
 
 // 全局路由守卫
 router.beforeEach((to, from, next) => {
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
-    const userRole = userInfo.role?.toUpperCase();
+    let userInfo = {};
+    try {
+        const userInfoStr = localStorage.getItem('userInfo') || localStorage.getItem('user');
+        if (userInfoStr) {
+            userInfo = JSON.parse(userInfoStr);
+        }
+    } catch (e) {
+        console.error('解析用户信息失败:', e);
+        localStorage.removeItem('userInfo');
+        localStorage.removeItem('user');
+    }
+    
+    const userRole = userInfo.role ? String(userInfo.role).toUpperCase() : '';
 
     // 检查管理员访问权限
     if (to.path.startsWith('/admin')) {
@@ -189,8 +200,9 @@ router.beforeEach((to, from, next) => {
             return;
         }
 
-        // 检查是否为管理员或教师
-        if (userRole !== 'ADMIN' && userRole !== 'TEACHER' && userRole !== 'INSTRUCTOR') {
+        // 检查是否为管理员或教师（更严格的检查）
+        const allowedRoles = ['ADMIN', 'TEACHER', 'INSTRUCTOR', 'ROLE_ADMIN', 'ROLE_TEACHER', 'ROLE_INSTRUCTOR'];
+        if (!allowedRoles.includes(userRole)) {
             alert('需要管理员或教师权限');
             next('/');
             return;

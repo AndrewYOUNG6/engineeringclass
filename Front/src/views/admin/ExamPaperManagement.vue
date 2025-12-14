@@ -615,11 +615,24 @@ export default {
           this.papers = data.content || []
           this.totalPages = data.totalPages || 1
         } else {
-          alert(data.message || '获取试卷列表失败')
+          // 如果是权限错误，不显示 alert，只记录日志
+          if (data.message && data.message.includes('Unauthorized')) {
+            console.error('权限不足:', data.message)
+            // 路由守卫应该已经拦截了，但如果还是到了这里，重定向到首页
+            this.$router.push('/')
+          } else {
+            alert(data.message || '获取试卷列表失败')
+          }
         }
       } catch (e) {
         console.error('加载试卷列表失败', e)
-        alert('加载试卷列表失败，请稍后重试')
+        // 如果是权限错误，不显示 alert
+        if (e.response?.data?.message && e.response.data.message.includes('Unauthorized')) {
+          console.error('权限不足:', e.response.data.message)
+          this.$router.push('/')
+        } else {
+          alert('加载试卷列表失败，请稍后重试')
+        }
       } finally {
         this.loading = false
       }

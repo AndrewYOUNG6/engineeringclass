@@ -9,6 +9,12 @@ services:
     volumes:
       - redis-data:/data
     command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
   # 后端服务
   backend:
@@ -20,17 +26,18 @@ services:
     ports:
       - "8081:8081"
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     environment:
       - SPRING_REDIS_HOST=redis
       - SPRING_REDIS_PORT=6379
       # 云存储配置（从环境变量读取）
-      - CLOUD_STORAGE_TYPE=${CLOUD_STORAGE_TYPE:cos}
-      - COS_SECRET_ID=${COS_SECRET_ID:}
-      - COS_SECRET_KEY=${COS_SECRET_KEY:}
-      - COS_REGION=${COS_REGION:ap-chengdu}
-      - COS_BUCKET_NAME=${COS_BUCKET_NAME:yan-tu-project-1389939590}
-      - COS_DOMAIN=${COS_DOMAIN:}
+      - CLOUD_STORAGE_TYPE=${CLOUD_STORAGE_TYPE:-cos}
+      - COS_SECRET_ID=${COS_SECRET_ID:-}
+      - COS_SECRET_KEY=${COS_SECRET_KEY:-}
+      - COS_REGION=${COS_REGION:-ap-chengdu}
+      - COS_BUCKET_NAME=${COS_BUCKET_NAME:-yan-tu-project-1389939590}
+      - COS_DOMAIN=${COS_DOMAIN:-}
     volumes:
       # 如果使用本地存储，保留这些volume
       - upload-files:/upload/files
@@ -62,6 +69,12 @@ services:
     depends_on:
       - backend
       - frontend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "test -f /var/run/nginx.pid"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
 volumes:
   redis-data:
