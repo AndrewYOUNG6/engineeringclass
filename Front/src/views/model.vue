@@ -21,11 +21,9 @@
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'home' }" @click="switchPage('home')">首页</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-resources' }" @click="switchPage('learning-resources')">学习资源</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'qa' }" @click="switchPage('qa')">疑点解答</a></li>
-          <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'learning-path' }" @click="switchPage('learning-path')">学习路径</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-simulation' }" @click="switchPage('exam-simulation')">模拟考试</a></li>
           <li><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'wrong-questions' }" @click="switchPage('wrong-questions')">错题本</a></li>
           <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'exam-paper-management' }" @click="switchPage('exam-paper-management')">试卷管理</a></li>
-          <li v-if="isInstructor"><a href="javascript:void(0)" class="nav-link" :class="{ active: currentPage === 'student-management' }" @click="switchPage('student-management')">学生管理</a></li>
         </ul>
         
         <!-- 搜索和用户操作区 -->
@@ -1344,13 +1342,6 @@
                         <span><i class="fas fa-eye"></i> {{ question.viewCount }}浏览</span>
                       </div>
                     </div>
-                    
-                    <!-- 回答问题按钮，仅指导者可见 -->
-                    <div class="instructor-actions" v-if="isInstructor">
-                      <button class="btn btn-outline" @click="handleAnswerQuestion(question.id)">
-                        <i class="fas fa-reply"></i> 回答问题
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1367,11 +1358,6 @@
         </div>
       </div>
       
-        <!-- 学习路径页面 -->
-        <div v-show="currentPage === 'learning-path'" class="page-container">
-          <LearningPath />
-        </div>
-        
         <!-- 模拟考试页面 -->
         <div v-show="currentPage === 'exam-simulation'" class="page-container">
           <ExamSimulation />
@@ -1385,11 +1371,6 @@
         <!-- 试卷管理页面 -->
         <div v-show="currentPage === 'exam-paper-management' && isInstructor" class="page-container">
           <ExamPaperManagement />
-        </div>
-        
-        <!-- 学生管理页面 -->
-        <div v-show="currentPage === 'student-management' && isInstructor" class="page-container">
-          <StudentManagement />
         </div>
       </main>
     </div>
@@ -1670,10 +1651,8 @@ import * as echarts from 'echarts'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
 import apiClient from '@/api/request'
-import LearningPath from '@/components/specific/LearningPath.vue'
 import ExamSimulation from '@/components/specific/ExamSimulation.vue'
 import WrongQuestions from '@/components/specific/WrongQuestions.vue'
-import StudentManagement from '@/components/specific/StudentManagement.vue'
 import ExamPaperManagement from '@/views/admin/ExamPaperManagement.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import AnswerList from '@/components/specific/AnswerList.vue'
@@ -1681,10 +1660,8 @@ import AnswerList from '@/components/specific/AnswerList.vue'
 export default {
   name: 'Model',
   components: {
-    LearningPath,
     ExamSimulation,
     WrongQuestions,
-    StudentManagement,
     ExamPaperManagement,
     AppFooter,
     AnswerList,
@@ -1696,11 +1673,9 @@ export default {
       'home', 
       'learning-resources', 
       'qa', 
-      'learning-path', 
       'exam-simulation', 
       'wrong-questions', 
-      'exam-paper-management',
-      'student-management'
+      'exam-paper-management'
     ]
 
     const router = useRouter()
@@ -1885,10 +1860,6 @@ export default {
       if (!validPages.includes(currentPage.value)) {
         console.warn('初始页面状态无效，自动重置为首页')
         currentPage.value = 'home'
-      } else if (currentPage.value === 'student-management' && !isInstructor.value) {
-        // 即使页面状态有效，但如果是学生管理页面且用户没有权限，也重置为首页
-        console.warn('没有权限访问学生管理页面，自动重置为首页')
-        currentPage.value = 'home'
       }
       
       // 从本地存储获取用户信息
@@ -1914,11 +1885,6 @@ export default {
           const role = storedUserInfo.role
           userRole.value = role ? role.toLowerCase() : 'student'
           
-          // 用户角色更新后，再次验证页面权限
-          if (currentPage.value === 'student-management' && !isInstructor.value) {
-            console.warn('用户角色更新后，没有权限访问学生管理页面，重置为首页')
-            currentPage.value = 'home'
-          }
         }
       } catch (e) {
         console.error('解析用户信息失败:', e)
@@ -1988,12 +1954,7 @@ export default {
 
     const switchPage = (page) => {
       if (validPages.includes(page)) {
-        if (page === 'student-management' && !isInstructor.value) {
-          console.warn('没有权限访问学生管理页面，默认跳转到首页')
-          currentPage.value = 'home'
-        } else {
-          currentPage.value = page
-        }
+        currentPage.value = page
       } else {
         console.warn('无效的页面状态:', page, '，默认跳转到首页')
         currentPage.value = 'home'
@@ -2172,12 +2133,6 @@ export default {
           await searchQuestions(query)
           break
           
-        case 'learning-path':
-          // 学习路径页面：搜索学习路径相关内容
-          console.log('搜索学习路径:', query)
-          // TODO: 实现学习路径搜索功能
-          break
-          
         case 'exam-simulation':
           // 模拟考试页面：搜索考试题目
           console.log('搜索模拟考试:', query)
@@ -2239,8 +2194,6 @@ export default {
           return '搜索学习资源、课程、知识点...'
         case 'qa':
           return '搜索问题、疑点、解答...'
-        case 'learning-path':
-          return '搜索学习路径、课程计划...'
         case 'exam-simulation':
           return '搜索考试题目、模拟试卷...'
         case 'wrong-questions':
@@ -3220,16 +3173,6 @@ export default {
       currentPageNum.value = 1
     })
 
-    // 处理回答问题按钮点击事件
-    const handleAnswerQuestion = (questionId) => {
-      console.log('回答问题按钮被点击，问题ID:', questionId)
-      // 关闭问题详情弹窗
-      closeQuestionDetailModal()
-      // 显示回答问题的输入框或跳转到回答页面
-      alert(`用户将要回答问题ID: ${questionId}，请在此处添加回答问题的具体实现逻辑`)
-      // 这里可以添加回答问题的逻辑，例如显示回答输入框
-    }
-    
     // 打开回答问题弹窗
     const openAnswerModal = () => {
       // 确保selectedQuestion已经有完整数据
@@ -4060,7 +4003,6 @@ export default {
       selectedResource,
       closeResourcePreview,
       getResourceTypeLabel,
-      handleAnswerQuestion,
       openAnswerModal,
       closeAnswerModal,
       submitAnswer,

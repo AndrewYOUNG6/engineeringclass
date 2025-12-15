@@ -13,7 +13,7 @@
             </div>
           </div>
           <p class="brand-description">
-            专业的计算机专业考研学习平台，提供全面的题库系统、个性化学习路径和智能数据分析，助力每一位考研学子实现梦想。
+            专业的计算机专业考研学习平台，提供全面的题库系统和智能数据分析，助力每一位考研学子实现梦想。
           </p>
           <div class="social-links">
             <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="social-link" title="GitHub">
@@ -41,7 +41,6 @@
             <li><router-link to="/about/platform">平台介绍</router-link></li>
             <li><router-link to="/model">核心功能</router-link></li>
             <li><router-link to="/model">题库系统</router-link></li>
-                <li><router-link to="/model">学习路径</router-link></li>
                 <li><router-link to="/model">进度跟踪</router-link></li>
           </ul>
         </div>
