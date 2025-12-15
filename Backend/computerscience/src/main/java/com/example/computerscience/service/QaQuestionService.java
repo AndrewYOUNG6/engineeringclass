@@ -111,10 +111,10 @@ public class QaQuestionService {
     }
     
     /**
-     * 增加浏览次数（使用 ViewCountService，Redis防重复 + 异步更新）
+     * 增加浏览次数（使用 ViewCountService，异步更新）
      * @param questionId 问题ID
      * @param userId 用户ID（可为null）
-     * @param userIp 用户IP（用于未登录用户去重）
+     * @param userIp 用户IP（保留参数，兼容性）
      */
     public void incrementViewCount(Long questionId, Long userId, String userIp) {
         viewCountService.incrementQuestionViewCount(questionId, userId, userIp);
@@ -195,10 +195,19 @@ public class QaQuestionService {
     }
     
     /**
-     * 获取标签统计数据
+     * 获取标签统计数据（按问题数量）
      */
     public List<Object[]> getTagStatistics() {
         return qaQuestionRepository.countQuestionsByTag();
+    }
+    
+    /**
+     * 获取标签点击量统计数据（按点击量降序，返回前5名）
+     */
+    public List<Object[]> getTagViewCountStatistics() {
+        List<Object[]> allTags = qaQuestionRepository.countViewCountByTag();
+        // 返回前5名
+        return allTags.stream().limit(5).collect(java.util.stream.Collectors.toList());
     }
 }
 

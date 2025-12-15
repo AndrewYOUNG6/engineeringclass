@@ -861,7 +861,7 @@
                       <div class="resource-actions" v-else>
                         <button 
                           class="action-btn" 
-                          @click="previewResource(resource)" 
+                          @click.stop="previewResource(resource)" 
                           title="预览"
                           v-if="isPreviewable(resource.type) || resource.resourceMode === 'TEXT'"
                         >
@@ -869,7 +869,7 @@
                         </button>
                         <button 
                           class="action-btn" 
-                          @click="downloadResource(resource)" 
+                          @click.stop="downloadResource(resource)" 
                           title="下载"
                           v-if="resource.url"
                         >
@@ -905,7 +905,7 @@
                     <div 
                       v-if="resource.type === 'video' && resource.url" 
                       class="resource-video-thumbnail"
-                      @click="previewResource(resource)"
+                      @click.stop="previewResource(resource)"
                       style="cursor: pointer;"
                     >
                       <img :src="getVideoThumbnail(resource.url)" alt="视频缩略图" @error="handleImageError" />
@@ -2285,6 +2285,8 @@ export default {
         } else {
           console.error('加载资源失败:', response.data.message)
         }
+        // 加载推荐资源
+        await fetchRecommendedResources()
       } catch (error) {
         console.error('加载资源失败:', error)
       } finally {
@@ -3054,26 +3056,49 @@ export default {
     }
     
     // 预览资源
-    const previewResource = (resource) => {
+    const previewResource = async (resource) => {
+      if (!resource || !resource.id) {
+        console.error('预览资源失败：资源信息不完整', resource)
+        return
+      }
+      console.log('预览资源:', resource.id, resource.title)
+      // 统计浏览量（不等待完成，避免阻塞UI）
+      recordResourceView(resource).catch(error => {
+        console.error('浏览量统计失败:', error)
+      })
       selectedResource.value = resource
       showResourcePreview.value = true
     }
     
     // 下载资源
     const downloadResource = async (resource) => {
+      if (!resource || !resource.id) {
+        console.error('下载资源失败：资源信息不完整', resource)
+        return
+      }
+      
       if (!resource.url) {
         alert('资源文件不存在')
         return
       }
       
+      console.log('下载资源:', resource.id, resource.title)
+      
       try {
-        // 尝试增加下载次数（如果接口存在）
-        try {
-          await apiClient.post(`/api/resources/${resource.id}/download`)
-        } catch (e) {
-          // 如果接口不存在，忽略错误
-          console.log('下载统计接口不存在，跳过')
-        }
+        // 增加下载次数统计（不等待完成，避免阻塞下载）
+        apiClient.post(`/api/resources/${resource.id}/download`)
+          .then(response => {
+            console.log('下载统计成功:', response.data)
+            // 刷新资源列表以更新下载次数和推荐列表
+            setTimeout(() => {
+              loadResources()
+              fetchRecommendedResources()
+            }, 500)
+          })
+          .catch(e => {
+            console.error('下载统计失败:', e)
+            // 即使统计失败，也继续下载
+          })
         // 打开下载链接
         const link = document.createElement('a')
         link.href = getResourceFileUrl(resource.url)
@@ -3082,10 +3107,6 @@ export default {
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
-        // 刷新资源列表以更新下载次数
-        setTimeout(() => {
-          loadResources()
-        }, 500)
       } catch (error) {
         console.error('下载失败:', error)
         // 即使API失败，也尝试直接下载
@@ -3095,12 +3116,25 @@ export default {
     
     // 记录资源浏览
     const recordResourceView = async (resource) => {
+      if (!resource || !resource.id) {
+        console.warn('资源信息不完整，无法统计浏览量', resource)
+        return
+      }
+      console.log('开始统计浏览量，资源ID:', resource.id)
       try {
-        await apiClient.get(`/api/resources/${resource.id}`)
+        // 调用接口统计浏览量（会自动增加 view_count）
+        const response = await apiClient.get(`/api/resources/${resource.id}`)
+        console.log('浏览量统计接口调用成功:', response.data)
         // 添加到最近浏览
         addToRecentResources(resource)
+        // 刷新资源列表以更新浏览量显示
+        setTimeout(() => {
+          loadResources()
+          fetchRecommendedResources() // 刷新推荐列表
+        }, 300)
       } catch (error) {
         console.error('记录浏览失败:', error)
+        // 即使统计失败，也不阻止预览
       }
     }
     
@@ -3137,13 +3171,24 @@ export default {
       }
     })
     
-    // 获取推荐资源（热门资源）
-    const recommendedResources = computed(() => {
-      // 按浏览次数排序，取前5个
-      return [...resources.value]
-        .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
-        .slice(0, 5)
-    })
+    // 推荐资源数据（从后端获取）
+    const recommendedResources = ref([])
+    
+    // 获取推荐资源（从后端获取，按浏览量排序前5名）
+    const fetchRecommendedResources = async () => {
+      try {
+        const response = await apiClient.get('/api/resources/recommended')
+        if (response.data.success) {
+          recommendedResources.value = response.data.data || []
+        } else {
+          console.error('获取推荐资源失败:', response.data.message)
+          recommendedResources.value = []
+        }
+      } catch (error) {
+        console.error('获取推荐资源失败:', error)
+        recommendedResources.value = []
+      }
+    }
     
     // 获取学科资源数量
     const getSubjectCount = (subjectName) => {
@@ -3467,20 +3512,20 @@ export default {
       }
     }
     
-    // 获取标签统计数据
+    // 获取标签统计数据（后端已按点击量降序排序并返回前5名）
     const fetchTagStatistics = async () => {
       try {
         const response = await fetch('/api/qa/tag-statistics')
         const data = await response.json()
         
         if (data.success) {
-          // 转换为数组并按数量排序
+          // 转换为数组（后端已按点击量排序并限制为前5名）
           const tagArray = Object.entries(data.data).map(([tag, count]) => ({
             tag,
             count
           }))
           
-          // 按数量降序排序，取前5个
+          // 后端已排序并限制为前5名，这里保留排序和slice作为容错处理
           hotTags.value = tagArray
             .sort((a, b) => b.count - a.count)
             .slice(0, 5)

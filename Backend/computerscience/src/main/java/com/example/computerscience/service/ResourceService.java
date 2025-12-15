@@ -319,7 +319,7 @@ public class ResourceService {
     }
 
     /**
-     * 增加下载次数
+     * 增加下载次数（同步方法，保留用于兼容）
      * @param id 资源ID
      */
     @Transactional
@@ -330,12 +330,22 @@ public class ResourceService {
     }
 
     /**
-     * 获取热门资源（按浏览次数）
+     * 增加下载次数（异步）
+     * @param id 资源ID
+     * @param userId 用户ID（可为null）
+     * @param userIp 用户IP
+     */
+    public void incrementDownloadCount(Long id, Long userId, String userIp) {
+        viewCountService.incrementResourceDownloadCount(id, userId, userIp);
+    }
+
+    /**
+     * 获取热门资源（按浏览次数，仅已发布的资源）
      * @param limit 返回数量
      * @return 热门资源列表
      */
     public List<Resource> getPopularResources(int limit) {
-        return resourceRepository.findTop10ByOrderByViewCountDesc()
+        return resourceRepository.findByStatusOrderByViewCountDesc("PUBLISHED")
                 .stream()
                 .limit(limit)
                 .collect(java.util.stream.Collectors.toList());

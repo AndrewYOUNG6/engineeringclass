@@ -355,21 +355,22 @@ public class QaQuestionController {
     }
     
     /**
-     * 获取标签统计数据
+     * 获取标签统计数据（按点击量排序，返回前5名）
      */
     @GetMapping("/tag-statistics")
     public ResponseEntity<Map<String, Object>> getTagStatistics() {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            List<Object[]> tagStatistics = qaQuestionService.getTagStatistics();
+            // 获取按点击量排序的标签统计（前5名）
+            List<Object[]> tagStatistics = qaQuestionService.getTagViewCountStatistics();
             
             // 转换为Map格式
             Map<String, Long> tagStatsMap = new HashMap<>();
             for (Object[] row : tagStatistics) {
                 String tag = (String) row[0];
-                Long count = (Long) row[1];
-                tagStatsMap.put(tag, count);
+                Long viewCount = ((Number) row[1]).longValue(); // 点击量总和
+                tagStatsMap.put(tag, viewCount);
             }
             
             response.put("success", true);

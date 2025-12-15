@@ -5,6 +5,8 @@ import com.example.computerscience.model.FileUploadRequest;
 import com.example.computerscience.model.FileUploadResponse;
 import com.example.computerscience.service.ResourceService;
 import com.example.computerscience.service.UploadService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -23,11 +25,16 @@ import java.util.Map;
 @RequestMapping("/api/resources")
 public class ResourceController {
     
+    private static final Logger logger = LoggerFactory.getLogger(ResourceController.class);
+    
     @Autowired
     private ResourceService resourceService;
     
     @Autowired
     private UploadService uploadService;
+    
+    @Autowired
+    private com.example.computerscience.service.ViewCountService viewCountService;
 
     /**
      * 获取所有学习资源
@@ -137,6 +144,28 @@ public class ResourceController {
     }
 
     /**
+     * 获取推荐资源（按浏览量排序，前5名）
+     * 所有用户都可以访问
+     * 注意：此接口必须在 /{id} 之前，避免路由冲突
+     * @return 包含推荐资源列表的响应
+     */
+    @GetMapping("/recommended")
+    public Map<String, Object> getRecommendedResources() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<Resource> resources = resourceService.getPopularResources(5);
+            response.put("success", true);
+            response.put("message", "获取推荐资源成功");
+            response.put("data", resources);
+        } catch (Exception e) {
+            logger.error("获取推荐资源失败", e);
+            response.put("success", false);
+            response.put("message", "获取推荐资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
      * 根据ID获取学习资源
      * 所有用户都可以访问
      * @param id 资源ID
@@ -149,6 +178,10 @@ public class ResourceController {
             javax.servlet.http.HttpServletRequest request) {
         Map<String, Object> response = new HashMap<>();
         try {
+            // 记录请求日志
+            logger.info("收到获取资源请求: resourceId={}, userId={}, userAgent={}", 
+                    id, userIdStr, request.getHeader("User-Agent"));
+            
             // 解析用户ID
             Long userId = null;
             if (userIdStr != null && !userIdStr.isEmpty()) {
@@ -161,9 +194,11 @@ public class ResourceController {
             
             // 获取用户IP
             String userIp = getClientIpAddress(request);
+            logger.info("解析后的用户信息: userId={}, userIp={}", userId, userIp);
             
             // 获取资源（会自动统计点击量）
             Resource resource = resourceService.getResourceById(id, userId, userIp);
+            logger.info("资源获取结果: resourceId={}, resourceExists={}", id, resource != null);
             if (resource != null) {
                 response.put("success", true);
                 response.put("message", "获取学习资源成功");
@@ -179,6 +214,60 @@ public class ResourceController {
         return response;
     }
     
+    /**
+     * 下载资源（统计下载量）
+     * 所有用户都可以访问
+     * @param id 资源ID
+     * @return 包含下载统计结果的响应
+     */
+    @PostMapping("/{id}/download")
+    public Map<String, Object> downloadResource(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            javax.servlet.http.HttpServletRequest request) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 记录请求日志
+            logger.info("收到下载资源请求: resourceId={}, userId={}", id, userIdStr);
+            
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    // 忽略无效的用户ID
+                }
+            }
+            
+            // 获取用户IP
+            String userIp = getClientIpAddress(request);
+            logger.info("下载请求 - 解析后的用户信息: userId={}, userIp={}", userId, userIp);
+            
+            // 检查资源是否存在
+            Resource resource = resourceService.getResourceByIdForView(id);
+            if (resource == null) {
+                logger.warn("下载请求 - 资源不存在: resourceId={}", id);
+                response.put("success", false);
+                response.put("message", "资源不存在");
+                return response;
+            }
+            
+            logger.info("下载请求 - 开始统计下载量: resourceId={}", id);
+            // 异步统计下载量
+            viewCountService.incrementResourceDownloadCount(id, userId, userIp);
+            logger.info("下载请求 - 下载量统计已提交: resourceId={}", id);
+            
+            response.put("success", true);
+            response.put("message", "下载统计成功");
+            response.put("data", resource);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "下载统计失败: " + e.getMessage());
+        }
+        return response;
+    }
+
     /**
      * 获取客户端真实IP地址
      */

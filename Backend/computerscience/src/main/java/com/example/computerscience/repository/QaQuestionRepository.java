@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Q&A问答Repository
@@ -91,9 +90,15 @@ public interface QaQuestionRepository extends JpaRepository<QaQuestion, Long> {
     List<Object[]> countQuestionsByTag();
     
     /**
+     * 根据标签统计总点击量，按点击量降序排序
+     */
+    @Query("SELECT t, SUM(q.viewCount) FROM QaQuestion q JOIN q.tags t GROUP BY t ORDER BY SUM(q.viewCount) DESC")
+    List<Object[]> countViewCountByTag();
+    
+    /**
      * 增加浏览次数
      */
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE QaQuestion q SET q.viewCount = q.viewCount + 1 WHERE q.id = :id")
     void incrementViewCount(@Param("id") Long id);
 }
