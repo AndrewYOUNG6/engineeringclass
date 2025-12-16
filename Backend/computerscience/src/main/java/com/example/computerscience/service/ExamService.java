@@ -81,4 +81,9 @@ public interface ExamService {
      * 获取试卷统计信息
      */
     Map<String, Object> getPaperStats(Long paperId);
+
+    /**
+     * 获取用户考试历史记录（已完成的考试）
+     */
+    List<ExamSession> getExamHistory(User user);
 }

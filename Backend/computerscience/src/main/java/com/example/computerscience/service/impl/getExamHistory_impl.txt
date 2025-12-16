@@ -1,0 +1,25 @@
+    @Override
+    public List<ExamSession> getExamHistory(User user) {
+        // Get all finished exam sessions for the user, ordered by most recent first
+        List<ExamSession> allSessions = examSessionRepository.findByUserAndStatus(
+                user, ExamSession.ExamStatus.FINISHED);
+        
+        // Sort by start time descending
+        allSessions.sort((a, b) -> b.getStartTime().compareTo(a.getStartTime()));
+        
+        // For each session, calculate correctRate if not already set
+        for (ExamSession session : allSessions) {
+            if (session.getCorrectRate() == null || session.getCorrectRate() == 0) {
+                List<StudyRecord> records = studyRecordRepository.findByExamSessionId(session.getId());
+                if (!records.isEmpty()) {
+                    long correctCount = records.stream()
+                            .filter(r -> Boolean.TRUE.equals(r.getIsCorrect()))
+                            .count();
+                    double correctRate = (double) correctCount / records.size() * 100.0;
+                    session.setCorrectRate(correctRate);
+                }
+            }
+        }
+        
+        return allSessions;
+    }

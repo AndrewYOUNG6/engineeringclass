@@ -97,15 +97,18 @@
           </div>
         </div>
         
-        <div class="action-buttons">
-          <button class="btn btn-primary" @click="startReview">
-            <i class="fas fa-play"></i> 开始复习
+        <div class="action-buttons-section">
+          <button class="btn-action btn-primary-action" @click="startReview">
+            <i class="fas fa-play-circle"></i>
+            <span>开始复习</span>
           </button>
-          <button class="btn btn-secondary" @click="exportQuestions">
-            <i class="fas fa-download"></i> 导出错题
+          <button class="btn-action btn-export-action" @click="exportQuestions">
+            <i class="fas fa-file-download"></i>
+            <span>导出错题</span>
           </button>
-          <button class="btn btn-danger" @click="clearAllQuestions">
-            <i class="fas fa-trash"></i> 清空错题本
+          <button class="btn-action btn-danger-action" @click="clearAllQuestions">
+            <i class="fas fa-trash-alt"></i>
+            <span>清空错题本</span>
           </button>
         </div>
       </div>
@@ -886,10 +889,72 @@ export default {
   margin-bottom: 2rem;
 }
 
-.action-buttons {
+.action-buttons-section {
   display: flex;
-  gap: 1rem;
+  gap: 1.5rem;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+  border-radius: 1.2rem;
+  margin-top: 2rem;
+}
+
+.btn-action {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem 2.4rem;
+  border: none;
+  border-radius: 1rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-action i {
+  font-size: 1.8rem;
+}
+
+.btn-action:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+}
+
+.btn-action:active {
+  transform: translateY(0);
+}
+
+.btn-primary-action {
+  background: linear-gradient(135deg, #0a84ff 0%, #0066cc 100%);
+  color: white;
+}
+
+.btn-primary-action:hover {
+  background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+}
+
+.btn-export-action {
+  background: linear-gradient(135deg, #34c759 0%, #2ea94a 100%);
+  color: white;
+}
+
+.btn-export-action:hover {
+  background: linear-gradient(135deg, #2ea94a 0%, #248a3d 100%);
+}
+
+.btn-danger-action {
+  background: linear-gradient(135deg, #ff3b30 0%, #d32f2f 100%);
+  color: white;
+}
+
+.btn-danger-action:hover {
+  background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
 }
 
 .filter-select {
@@ -925,19 +990,23 @@ export default {
 .questions-list {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 2.5rem;
   margin-bottom: 3rem;
+  margin-top: 2rem;
 }
 
 .question-card {
-  border: 1px solid #eaecef;
-  border-radius: 1.2rem;
-  padding: 2rem;
+  border: 2px solid #eaecef;
+  border-radius: 1.6rem;
+  padding: 2.5rem;
   transition: all 0.3s ease;
+  background: white;
 }
 
 .question-card:hover {
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  border-color: #0a84ff;
+  transform: translateY(-2px);
 }
 
 .question-header {

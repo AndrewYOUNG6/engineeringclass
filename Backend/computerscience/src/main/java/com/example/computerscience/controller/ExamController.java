@@ -225,13 +225,12 @@ public class ExamController {
         try {
             getUser(userIdStr);
             // Finish the exam (updates status and calculates scores)
-            ExamSession session = examService.finishExam(id);
+            examService.finishExam(id);
 
             // Get complete result with statistics
             Map<String, Object> result = examService.getExamResult(id);
-            result.put("totalScore", session.getTotalScore());
-            result.put("objectiveScore", session.getTotalScore()); // For now, all are objective
-            result.put("subjectiveScore", 0); // Placeholder for self-grading
+            // Note: getExamResult already includes totalScore, objectiveScore,
+            // subjectiveScore
 
             response.put("success", true);
             response.put("data", result);
@@ -266,15 +265,15 @@ public class ExamController {
     }
 
     /**
-     * Get user exam history
+     * Get exam history for current user
      */
     @GetMapping("/history")
-    public Map<String, Object> getExamHistory(
-            @RequestHeader("X-User-Id") String userIdStr) {
+    public Map<String, Object> getExamHistory(@RequestHeader("X-User-Id") String userIdStr) {
         Map<String, Object> response = new HashMap<>();
         try {
             User user = getUser(userIdStr);
-            List<ExamSession> history = examService.getExamSessionsByUser(user);
+            List<ExamSession> history = examService.getExamHistory(user);
+
             response.put("success", true);
             response.put("data", history);
         } catch (Exception e) {
@@ -284,6 +283,9 @@ public class ExamController {
         return response;
     }
 
+    /**
+     * Get user exam stats
+     */
     @GetMapping("/stats")
     public Map<String, Object> getUserExamStats(
             @RequestHeader("X-User-Id") String userIdStr) {

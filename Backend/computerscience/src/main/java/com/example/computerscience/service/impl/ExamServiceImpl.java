@@ -12,14 +12,20 @@ import com.example.computerscience.service.MistakeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.example.computerscience.entity.QuestionType; // Correct import
+import com.example.computerscience.entity.QuestionType;
 import java.util.stream.Collectors;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import com.example.computerscience.entity.ExamPaper;
+import com.example.computerscience.service.ExamPaperService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 考试服务实现类
@@ -27,6 +33,8 @@ import java.util.Optional;
 @Service
 @Transactional
 public class ExamServiceImpl implements ExamService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ExamServiceImpl.class);
 
     @Autowired
     private ExamSessionRepository examSessionRepository;
@@ -144,11 +152,27 @@ public class ExamServiceImpl implements ExamService {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new RuntimeException("Question not found with id: " + questionId));
 
-        // 检查答案是否正确 - 使用大小写不敏感的比较，并去除空白字符
+        // 检查答案是否正确 - 改进的答案比较逻辑
         boolean isCorrect = false;
         if (userAnswer != null && question.getCorrectAnswer() != null) {
-            isCorrect = question.getCorrectAnswer().trim()
-                    .equalsIgnoreCase(userAnswer.trim());
+            String correctAnswer = question.getCorrectAnswer().trim();
+            String userAnswerTrimmed = userAnswer.trim();
+
+            // 对于多选题，需要对答案进行排序后比较
+            if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
+                // 例如: 用户答案"B,A,C" 和正确答案"A,B,C" 应该被认为是相同的
+                String[] userParts = userAnswerTrimmed.split(",");
+                String[] correctParts = correctAnswer.split(",");
+
+                // 去除空格并排序
+                java.util.Arrays.sort(userParts);
+                java.util.Arrays.sort(correctParts);
+
+                isCorrect = java.util.Arrays.equals(userParts, correctParts);
+            } else {
+                // 对于单选题、判断题等，使用不区分大小写的比较
+                isCorrect = correctAnswer.equalsIgnoreCase(userAnswerTrimmed);
+            }
         }
 
         // 计算得分
@@ -184,17 +208,24 @@ public class ExamServiceImpl implements ExamService {
 
     @Override
     public ExamSession finishExam(Long sessionId) {
+        logger.info("finishExam called for sessionId: {}", sessionId);
+
         // 获取考试会话
         ExamSession examSession = examSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new RuntimeException("Exam session not found with id: " + sessionId));
 
         // 获取该考试的所有学习记录
         List<StudyRecord> studyRecords = studyRecordRepository.findByExamSessionId(sessionId);
+        logger.info("Found {} study records for session {}", studyRecords.size(), sessionId);
 
         // 计算总分
         int totalScore = studyRecords.stream()
                 .mapToInt(StudyRecord::getScore)
                 .sum();
+
+        logger.info("Calculated totalScore: {} from {} records", totalScore, studyRecords.size());
+        studyRecords.forEach(r -> logger.debug("  Record - questionId: {}, score: {}",
+                r.getQuestion().getId(), r.getScore()));
 
         // 更新考试会话
         examSession.setEndTime(LocalDateTime.now());
@@ -203,6 +234,7 @@ public class ExamServiceImpl implements ExamService {
 
         // 保存更新后的考试会话
         ExamSession updatedSession = examSessionRepository.save(examSession);
+        logger.info("Exam session {} finished with totalScore: {}", sessionId, totalScore);
 
         // 自动收集错题
         for (StudyRecord record : studyRecords) {
@@ -235,14 +267,49 @@ public class ExamServiceImpl implements ExamService {
         int wrongCount = totalQuestions - correctCount;
         double correctRate = totalQuestions > 0 ? (double) correctCount / totalQuestions * 100 : 0;
 
+        // 计算客观题和主观题分数
+        int objectiveScore = 0;
+        int subjectiveScore = 0;
+
+        for (StudyRecord record : studyRecords) {
+            Question q = record.getQuestion();
+            if (q.getQuestionType() == QuestionType.SHORT_ANSWER ||
+                    q.getQuestionType() == QuestionType.PROGRAMMING) {
+                subjectiveScore += record.getScore();
+            } else {
+                objectiveScore += record.getScore();
+            }
+        }
+
+        // 构建详细的答题记录列表
+        List<Map<String, Object>> details = new ArrayList<>();
+        for (StudyRecord record : studyRecords) {
+            Map<String, Object> detail = new HashMap<>();
+            Question q = record.getQuestion();
+
+            detail.put("questionId", q.getId());
+            detail.put("content", q.getContent());
+            detail.put("type", q.getQuestionType());
+            detail.put("userAnswer", record.getUserAnswer());
+            detail.put("correctAnswer", q.getCorrectAnswer());
+            detail.put("correct", record.getIsCorrect());
+            detail.put("score", record.getScore());
+            detail.put("maxScore", q.getScore());
+
+            details.add(detail);
+        }
+
         // 构建结果
         Map<String, Object> result = new HashMap<>();
         result.put("examSession", examSession);
-        result.put("studyRecords", studyRecords);
+        result.put("totalScore", examSession.getTotalScore());
+        result.put("objectiveScore", objectiveScore);
+        result.put("subjectiveScore", subjectiveScore);
         result.put("totalQuestions", totalQuestions);
         result.put("correctCount", correctCount);
         result.put("wrongCount", wrongCount);
         result.put("correctRate", correctRate);
+        result.put("details", details);
 
         // Knowledge Point Analysis
         Map<String, Double> knowledgePointAnalysis = studyRecords.stream()
@@ -275,14 +342,25 @@ public class ExamServiceImpl implements ExamService {
 
     @Override
     public Map<String, Object> getUserExamStats(User user) {
+        logger.info("getUserExamStats called for user: {}", user.getUsername());
+
         // 获取用户的所有考试会话
         List<ExamSession> examSessions = examSessionRepository.findByUser(user);
+        logger.info("Found {} exam sessions for user {}", examSessions.size(), user.getUsername());
 
         // 计算统计信息
         long totalExams = examSessions.size();
         long finishedExams = examSessions.stream()
                 .filter(session -> session.getStatus() == ExamSession.ExamStatus.FINISHED)
                 .count();
+
+        logger.info("finishedExams: {}", finishedExams);
+
+        // 打印每个session的分数用于调试
+        examSessions.forEach(session -> {
+            logger.debug("Session {} - status: {}, totalScore: {}",
+                    session.getId(), session.getStatus(), session.getTotalScore());
+        });
 
         // 计算平均分数
         double averageScore = examSessions.stream()
@@ -297,6 +375,8 @@ public class ExamServiceImpl implements ExamService {
                 .mapToInt(ExamSession::getTotalScore)
                 .max()
                 .orElse(0);
+
+        logger.info("Stats calculated - averageScore: {}, highestScore: {}", averageScore, highestScore);
 
         // 构建统计结果
         Map<String, Object> stats = new HashMap<>();
@@ -455,5 +535,17 @@ public class ExamServiceImpl implements ExamService {
         stats.put("passRate", String.format("%.1f", passRate));
 
         return stats;
+    }
+
+    @Override
+    public List<ExamSession> getExamHistory(User user) {
+        // Get all finished exam sessions for the user
+        List<ExamSession> allSessions = examSessionRepository.findByUserAndStatus(
+                user, ExamSession.ExamStatus.FINISHED);
+
+        // Sort by start time descending (most recent first)
+        allSessions.sort((a, b) -> b.getStartTime().compareTo(a.getStartTime()));
+
+        return allSessions;
     }
 }
