@@ -159,7 +159,7 @@ spring:
     allow-circular-references: true
   datasource:
     # TiDB Cloud 数据库连接
-    url: jdbc:mysql://gateway01.ap-shanghai.tidbcloud.com:4000/computerscience_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&useUnicode=true&connectTimeout=30000&socketTimeout=60000
+    url: jdbc:mysql://gateway01.ap-shanghai.tidbcloud.com:4000/computerscience_db?useSSL=true&requireSSL=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&useUnicode=true&connectTimeout=60000&socketTimeout=120000&autoReconnect=true&failOverReadOnly=false&maxReconnects=3
     username: 4r1V9hGxIuH6M1zD
     password: S8nV5mZ9xQ3tR7yE
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -202,7 +202,7 @@ spring:
 
 # 服务器配置
 server:
-  port: 8080
+  port: 8082
   servlet:
     context-path: /
 
