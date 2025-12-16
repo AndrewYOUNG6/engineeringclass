@@ -683,6 +683,54 @@
             </div>
           </div>
         </div>
+        
+        <!-- 考试历史记录列表 -->
+        <div class="exam-history-section">
+          <h3 class="history-title">
+            <i class="fas fa-history"></i> 考试历史记录
+          </h3>
+          <div class="history-list">
+            <div 
+              v-for="(exam, index) in examHistory" 
+              :key="exam.id"
+              class="history-item"
+              :class="{'passed': exam.score >= exam.passScore}"
+            >
+              <div class="history-number">{{ index + 1 }}</div>
+              <div class="history-content">
+                <div class="history-header">
+                  <h4 class="history-exam-title">{{ exam.paperTitle }}</h4>
+                  <span class="history-status" :class="exam.score >= exam.passScore ? 'status-pass' : 'status-fail'">
+                    {{ exam.score >= exam.passScore ? '通过' : '未通过' }}
+                  </span>
+                </div>
+                <div class="history-details">
+                  <div class="history-detail-item">
+                    <i class="fas fa-star"></i>
+                    <span>得分：<strong>{{ exam.score }}</strong> / {{ exam.totalScore }}</span>
+                  </div>
+                  <div class="history-detail-item">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>正确率：<strong>{{ exam.correctRate }}%</strong></span>
+                  </div>
+                  <div class="history-detail-item">
+                    <i class="fas fa-clock"></i>
+                    <span>用时：{{ exam.duration }}</span>
+                  </div>
+                  <div class="history-detail-item">
+                    <i class="fas fa-calendar"></i>
+                    <span>{{ exam.date }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+           <div v-if="examHistory.length === 0" class="empty-history">
+              <i class="fas fa-inbox"></i>
+              <p>暂无考试记录</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -838,6 +886,7 @@ export default {
       // 在切换到统计或分析标签时重新获取数据和渲染图表
       if (tabId === 'stats') {
         fetchExamStats()
+        fetchExamHistory()
         nextTick(() => {
           initCharts()
         })
@@ -867,9 +916,12 @@ export default {
              participants: 0,
              averageScore: 0
            }))
+        } else {
+          alert('加载试卷列表失败: ' + (response.data.message || '未知错误'))
         }
       } catch (error) {
         console.error('Fetch exams failed', error)
+        alert('加载试卷列表错误: ' + (error.response?.data?.message || error.message || '网络错误'))
       }
     }
 
@@ -897,6 +949,8 @@ export default {
 
     const wrongQuestions = ref([])
 
+    const examHistory = ref([])
+
     const isLoadingStats = ref(false)
     const isLoadingWrongQuestions = ref(false)
 
@@ -920,6 +974,40 @@ export default {
         isLoadingStats.value = false
       }
     }
+    
+    // 获取考试历史记录
+    const fetchExamHistory = async () => {
+      try {
+        const response = await apiClient.get('/api/exam/history')
+        if (response.data.success) {
+          examHistory.value = response.data.data.map(session => {
+            const startTime = new Date(session.startTime)
+            const endTime = new Date(session.endTime)
+            const duration = Math.round((endTime - startTime) / 60000) // minutes
+            const durationStr = duration < 60 ? `${duration}分钟` : `${Math.floor(duration/60)}小时${duration%60}分钟`
+            
+            return {
+              id: session.id,
+              paperTitle: session.paper?.title || '未知试卷',
+              score: session.totalScore || 0,
+              totalScore: session.paper?.totalScore || 100,
+              passScore: session.paper?.passScore || 60,
+              correctRate: Math.round(session.correctRate || 0),
+              duration: durationStr,
+              date: startTime.toLocaleString('zh-CN', { 
+                year: 'numeric', 
+                month: '2-digit', 
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+              })
+            }
+          })
+        }
+      } catch (error) {
+        console.error('获取考试历史失败:', error)
+      }
+    }
 
     // 获取错题数据
     const fetchWrongQuestions = async () => {
@@ -927,7 +1015,12 @@ export default {
         isLoadingWrongQuestions.value = true
         const response = await apiClient.get('/api/mistakes/stats')
         if (response.data.success) {
-          wrongQuestionsStats.value = response.data.data
+          const stats = response.data.data
+          wrongQuestionsStats.value = {
+            total: stats.totalMistakes || 0,
+            correctRate: 0, // 后端暂未提供，可以后续计算
+            recent: stats.dueReviews || 0
+          }
         }
 
         // 获取错题列表
@@ -1584,6 +1677,7 @@ export default {
       examStats,
       wrongQuestionsStats,
       wrongQuestions,
+      examHistory,
       switchTab,
       getDifficultyText,
       getQuestionTypeText,
@@ -3488,6 +3582,146 @@ export default {
   justify-content: center;
   gap: 1.5rem;
   flex-wrap: wrap;
+}
+
+/* ===== 考试历史记录样式 ===== */
+.exam-history-section {
+  margin-top: 4rem;
+  background: white;
+  border-radius: 1.6rem;
+  padding: 3rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.history-title {
+  font-size: 2.2rem;
+  color: #1a1a1a;
+  margin-bottom: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.history-title i {
+  color: #0a84ff;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.history-item {
+  display: flex;
+  gap: 2rem;
+  padding: 2rem;
+  border: 2px solid #eaecef;
+  border-radius: 1.2rem;
+  transition: all 0.3s ease;
+  background: #f8f9fa;
+}
+
+.history-item:hover {
+  border-color: #0a84ff;
+  box-shadow: 0 6px 16px rgba(10, 132, 255, 0.15);
+  transform: translateX(5px);
+}
+
+.history-item.passed {
+  border-left: 5px solid #34c759;
+}
+
+.history-number {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0a84ff, #0066cc);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.history-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.history-exam-title {
+  font-size: 1.8rem;
+  color: #1a1a1a;
+  margin: 0;
+  font-weight: 600;
+}
+
+.history-status {
+  padding: 0.5rem 1.2rem;
+  border-radius: 2rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.status-pass {
+  background: #d9f3e1;
+  color: #1e7f3f;
+}
+
+.status-fail {
+  background: #ffe5e5;
+  color: #d32f2f;
+}
+
+.history-details {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.history-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.5rem;
+  color: #666;
+}
+
+.history-detail-item i {
+  color: #0a84ff;
+  font-size: 1.4rem;
+}
+
+.history-detail-item strong {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+.empty-history {
+  text-align: center;
+  padding: 6rem 2rem;
+  color: #999;
+}
+
+.empty-history i {
+  font-size: 6rem;
+  margin-bottom: 2rem;
+  opacity: 0.3;
+}
+
+.empty-history p {
+  font-size: 1.6rem;
 }
 
 .btn-view-wrong, .btn-retry, .btn-back {

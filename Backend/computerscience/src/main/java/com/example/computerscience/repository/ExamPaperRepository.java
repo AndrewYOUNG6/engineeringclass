@@ -41,7 +41,7 @@ public interface ExamPaperRepository extends JpaRepository<ExamPaper, Long> {
     /**
      * 查询用户有权限访问的试卷
      */
-    @Query("SELECT DISTINCT ep FROM ExamPaper ep WHERE ep.status = 'PUBLISHED' OR ep.createdBy = :user")
+    @Query("SELECT DISTINCT ep FROM ExamPaper ep WHERE ep.status = com.example.computerscience.entity.ExamPaper$PaperStatus.PUBLISHED OR ep.createdBy = :user")
     List<ExamPaper> findAccessiblePapers(@Param("user") User user);
 
     /**
@@ -53,7 +53,7 @@ public interface ExamPaperRepository extends JpaRepository<ExamPaper, Long> {
      * 根据标题模糊查询
      */
     List<ExamPaper> findByTitleContainingIgnoreCase(String title);
-    
+
     /**
      * 根据标题模糊查询（分页）
      */

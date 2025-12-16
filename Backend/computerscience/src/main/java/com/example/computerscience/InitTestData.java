@@ -194,6 +194,13 @@ public class InitTestData implements CommandLineRunner {
      * 生成大量题目用于随机考试
      */
     private void generateBulkQuestions() {
+        // 检查题库是否已存在
+        long existingQuestionCount = questionRepository.count();
+        if (existingQuestionCount >= 80) {
+            System.out.println("题库已存在（共 " + existingQuestionCount + " 道题），跳过生成");
+            return;
+        }
+
         System.out.println("开始生成题库...");
 
         String[] subjects = { "数据结构", "操作系统", "计算机网络", "计算机组成原理" };
