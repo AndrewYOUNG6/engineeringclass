@@ -21,7 +21,6 @@
           <li><router-link to="/model" class="nav-link">首页</router-link></li>
           <li><router-link to="/model" class="nav-link">学习资源</router-link></li>
           <li><router-link to="/model" class="nav-link">疑点解答</router-link></li>
-          <li><router-link to="/model" class="nav-link">学习路径</router-link></li>
         </ul>
         
         <!-- 搜索和用户操作区 -->

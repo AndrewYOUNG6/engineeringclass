@@ -11,7 +11,6 @@
         <div class="nav-menu">
           <router-link to="/" class="nav-link">首页</router-link>
           <router-link to="/resources" class="nav-link">题库</router-link>
-          <router-link to="/learning-path" class="nav-link">学习路径</router-link>
           <router-link to="/profile" class="nav-link">个人中心</router-link>
         </div>
       </div>
