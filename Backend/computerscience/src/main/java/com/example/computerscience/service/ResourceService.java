@@ -4,11 +4,13 @@ import com.example.computerscience.entity.Resource;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.ResourceRepository;
 import com.example.computerscience.repository.UserRepository;
+import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +33,8 @@ public class ResourceService {
     
     @Autowired
     private ViewCountService viewCountService;
+    
+    private static final Logger logger = LogUtils.getLogger(ResourceService.class);
 
     /**
      * 获取所有学习资源（仅已发布的，供学生查看）
@@ -38,20 +42,31 @@ public class ResourceService {
      */
     @SuppressWarnings("unchecked")
     public List<Resource> getAllResources() {
-        // 检查缓存
-        String cacheKey = "all_published_resources";
-        List<Resource> cachedResources = (List<Resource>) cacheService.get(cacheKey);
-        if (cachedResources != null) {
-            return cachedResources;
+        LogUtils.methodStart(logger, "getAllResources");
+        long startTime = System.currentTimeMillis();
+        
+        try {
+            // 检查缓存
+            String cacheKey = "all_published_resources";
+            List<Resource> cachedResources = (List<Resource>) cacheService.get(cacheKey);
+            if (cachedResources != null) {
+                LogUtils.debug(logger, "从缓存获取已发布资源, 数量={}", cachedResources.size());
+                return cachedResources;
+            }
+            
+            // 缓存未命中，查询数据库（只查询已发布的资源）
+            LogUtils.debug(logger, "缓存未命中，从数据库查询已发布资源");
+            List<Resource> resources = resourceRepository.findByStatus("PUBLISHED");
+            
+            // 缓存结果
+            cacheService.set(cacheKey, resources, 3600); // 1小时缓存
+            LogUtils.info(logger, "获取已发布资源成功, 数量={}", resources.size());
+            
+            return resources;
+        } finally {
+            LogUtils.methodTime(logger, "getAllResources", startTime);
+            LogUtils.methodEnd(logger, "getAllResources");
         }
-        
-        // 缓存未命中，查询数据库（只查询已发布的资源）
-        List<Resource> resources = resourceRepository.findByStatus("PUBLISHED");
-        
-        // 缓存结果
-        cacheService.set(cacheKey, resources, 3600); // 1小时缓存
-        
-        return resources;
     }
 
     /**
@@ -131,13 +146,17 @@ public class ResourceService {
      * @return 学习资源
      */
     public Resource getResourceById(Long id, Long userId, String userIp) {
+        LogUtils.debug(logger, "获取资源: resourceId={}, userId={}, userIp={}", id, userId, userIp);
         Optional<Resource> optional = resourceRepository.findById(id);
         if (optional.isPresent()) {
             Resource resource = optional.get();
             // 使用 ViewCountService 统计点击量（Redis防重复 + 异步更新）
             viewCountService.incrementResourceViewCount(id, userId, userIp);
+            LogUtils.info(logger, "获取资源成功: resourceId={}, title={}, userId={}", 
+                id, resource.getTitle(), userId);
             return resource;
         }
+        LogUtils.warn(logger, "资源不存在: resourceId={}", id);
         return null;
     }
     
@@ -197,33 +216,51 @@ public class ResourceService {
      */
     @Transactional
     public Resource createResource(Resource resource, Long createdById) {
-        // 设置创建者
-        if (createdById != null && createdById > 0) {
-            Optional<User> user = userRepository.findById(createdById);
-            user.ifPresent(resource::setCreatedBy);
-        }
+        LogUtils.methodStart(logger, "createResource");
+        long startTime = System.currentTimeMillis();
         
-        // 设置默认值
-        if (resource.getDownloadCount() == null) {
-            resource.setDownloadCount(0);
+        try {
+            LogUtils.info(logger, "创建资源: title={}, subject={}, createdById={}", 
+                resource.getTitle(), resource.getSubject(), createdById);
+            
+            // 设置创建者
+            if (createdById != null && createdById > 0) {
+                Optional<User> user = userRepository.findById(createdById);
+                user.ifPresent(resource::setCreatedBy);
+            }
+            
+            // 设置默认值
+            if (resource.getDownloadCount() == null) {
+                resource.setDownloadCount(0);
+            }
+            if (resource.getViewCount() == null) {
+                resource.setViewCount(0);
+            }
+            if (resource.getDuration() == null) {
+                resource.setDuration(0L);
+            }
+            if (resource.getTags() == null) {
+                resource.setTags(new java.util.ArrayList<>());
+            }
+            
+            // 保存到数据库
+            Resource saved = resourceRepository.save(resource);
+            
+            // 清除缓存
+            clearResourceCache();
+            
+            LogUtils.info(logger, "资源创建成功: resourceId={}, title={}, createdById={}", 
+                saved.getId(), saved.getTitle(), createdById);
+            
+            return saved;
+        } catch (Exception e) {
+            LogUtils.error(logger, "创建资源失败: title={}, createdById={}", 
+                resource.getTitle(), createdById, e);
+            throw e;
+        } finally {
+            LogUtils.methodTime(logger, "createResource", startTime);
+            LogUtils.methodEnd(logger, "createResource");
         }
-        if (resource.getViewCount() == null) {
-            resource.setViewCount(0);
-        }
-        if (resource.getDuration() == null) {
-            resource.setDuration(0L);
-        }
-        if (resource.getTags() == null) {
-            resource.setTags(new java.util.ArrayList<>());
-        }
-        
-        // 保存到数据库
-        Resource saved = resourceRepository.save(resource);
-        
-        // 清除缓存
-        clearResourceCache();
-        
-        return saved;
     }
 
     /**

@@ -3,8 +3,11 @@ package com.example.computerscience.controller;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserRole;
 import com.example.computerscience.service.UserService;
+import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import org.slf4j.Logger;
+import javax.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -18,19 +21,47 @@ public class MockLoginController {
     @Autowired
     private UserService userService;
     
+    private static final Logger logger = LogUtils.getLogger(MockLoginController.class);
+    
+    /**
+     * 获取客户端IP地址
+     */
+    private String getClientIpAddress(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
+    }
+    
     /**
      * 模拟登录接口
      */
     @PostMapping("/login")
-    public Map<String, Object> mockLogin(@RequestBody Map<String, String> loginRequest) {
+    public Map<String, Object> mockLogin(@RequestBody Map<String, String> loginRequest, HttpServletRequest request) {
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
+        String clientIp = getClientIpAddress(request);
         
         Map<String, Object> response = new HashMap<>();
+        
+        LogUtils.info(logger, "模拟登录尝试: email={}, ip={}", email, clientIp);
         
         // 模拟登录逻辑 - 不验证密码，只要用户存在就登录成功
         User user = userService.findByEmail(email).orElse(null);
         if (user != null) {
+            LogUtils.info(logger, "模拟登录成功: userId={}, email={}, role={}, ip={}", 
+                user.getId(), email, user.getRole(), clientIp);
+            
             response.put("success", true);
             response.put("message", "模拟登录成功");
             response.put("user", user);
@@ -51,6 +82,8 @@ public class MockLoginController {
             response.put("redirectPage", redirectPage);
         } else {
             // 如果用户不存在，创建一个临时用户用于演示
+            LogUtils.warn(logger, "模拟登录: 用户不存在，创建临时用户, email={}, ip={}", email, clientIp);
+            
             User tempUser = new User();
             tempUser.setId(999L);
             tempUser.setEmail(email);

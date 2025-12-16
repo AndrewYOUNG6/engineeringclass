@@ -3,6 +3,7 @@ package com.example.computerscience.service;
 import com.example.computerscience.entity.QaQuestion;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.QaQuestionRepository;
+import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -10,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,14 +32,35 @@ public class QaQuestionService {
     @Autowired
     private ViewCountService viewCountService;
     
+    private static final Logger logger = LogUtils.getLogger(QaQuestionService.class);
+    
     /**
      * 创建问题
      */
     @Transactional
     public QaQuestion createQuestion(QaQuestion question) {
-        question.setCreatedAt(LocalDateTime.now());
-        question.setUpdatedAt(LocalDateTime.now());
-        return qaQuestionRepository.save(question);
+        LogUtils.methodStart(logger, "createQuestion");
+        long startTime = System.currentTimeMillis();
+        
+        try {
+            LogUtils.info(logger, "创建问题: title={}, userId={}", 
+                question.getTitle(), question.getUser() != null ? question.getUser().getId() : null);
+            
+            question.setCreatedAt(LocalDateTime.now());
+            question.setUpdatedAt(LocalDateTime.now());
+            QaQuestion saved = qaQuestionRepository.save(question);
+            
+            LogUtils.info(logger, "问题创建成功: questionId={}, title={}", 
+                saved.getId(), saved.getTitle());
+            
+            return saved;
+        } catch (Exception e) {
+            LogUtils.error(logger, "创建问题失败: title={}", question.getTitle(), e);
+            throw e;
+        } finally {
+            LogUtils.methodTime(logger, "createQuestion", startTime);
+            LogUtils.methodEnd(logger, "createQuestion");
+        }
     }
     
     /**
@@ -161,7 +184,14 @@ public class QaQuestionService {
      */
     @Transactional
     public void deleteQuestion(Long questionId) {
-        qaQuestionRepository.deleteById(questionId);
+        LogUtils.info(logger, "删除问题: questionId={}", questionId);
+        try {
+            qaQuestionRepository.deleteById(questionId);
+            LogUtils.info(logger, "问题删除成功: questionId={}", questionId);
+        } catch (Exception e) {
+            LogUtils.error(logger, "删除问题失败: questionId={}", questionId, e);
+            throw e;
+        }
     }
     
     /**

@@ -60,21 +60,29 @@ server:
 # 日志配置
 logging:
   level:
+    # 我们自己的代码使用DEBUG级别，可以看到详细的登录日志
     com.example.computerscience: DEBUG
+    # 特定控制器和服务日志配置
     com.example.computerscience.controller.ResourceController: INFO
     com.example.computerscience.service.ViewCountService: INFO
     com.example.computerscience.repository.ResourceRepository: DEBUG
-    org.springframework.cache: DEBUG
-    org.springframework.data.redis: DEBUG
-    io.lettuce.core: DEBUG
-    org.springframework.boot.autoconfigure.data.redis: DEBUG
-    org.springframework.web: DEBUG
+    # Spring框架使用INFO级别，减少框架日志干扰
+    org.springframework.web: INFO
+    org.springframework.cache: INFO
+    org.springframework.data.redis: INFO
+    io.lettuce.core: INFO
+    org.springframework.boot.autoconfigure.data.redis: INFO
     org.springframework.transaction: DEBUG
+    # Hibernate SQL日志（可选，调试数据库时有用）
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
   file:
     name: logs/exam-platform.log
+    max-size: 10MB
+    max-history: 30
 
 # 自定义配置
 app:
