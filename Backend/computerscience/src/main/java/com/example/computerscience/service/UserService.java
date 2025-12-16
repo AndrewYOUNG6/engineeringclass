@@ -4,6 +4,7 @@ import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserRole;
 import com.example.computerscience.entity.UserStatus;
 import com.example.computerscience.repository.UserRepository;
+import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -36,6 +38,8 @@ public class UserService {
     
     @Autowired
     private CacheService cacheService;
+    
+    private static final Logger logger = LogUtils.getLogger(UserService.class);
     
     /**
      * 注册用户
@@ -78,30 +82,48 @@ public class UserService {
      * 用户登录
      */
     public User login(String username, String password) {
-        // 根据用户名或邮箱查找用户
-        Optional<User> userOptional = userRepository.findByEmailOrUsername(username, username);
+        LogUtils.methodStart(logger, "login");
+        long startTime = System.currentTimeMillis();
         
-        if (!userOptional.isPresent()) {
-            throw new RuntimeException("用户不存在");
+        try {
+            // 根据用户名或邮箱查找用户
+            Optional<User> userOptional = userRepository.findByEmailOrUsername(username, username);
+            
+            if (!userOptional.isPresent()) {
+                LogUtils.warn(logger, "登录失败: 用户不存在, username={}", username);
+                throw new RuntimeException("用户不存在");
+            }
+            
+            User user = userOptional.get();
+            LogUtils.debug(logger, "找到用户: userId={}, email={}, status={}", 
+                user.getId(), user.getEmail(), user.getStatus());
+            
+            // 检查密码
+            if (!passwordEncoder.matches(password, user.getPassword())) {
+                LogUtils.warn(logger, "登录失败: 密码错误, userId={}, email={}", user.getId(), user.getEmail());
+                throw new RuntimeException("密码错误");
+            }
+            
+            // 检查用户状态
+            if (user.getStatus() != UserStatus.ACTIVE) {
+                LogUtils.warn(logger, "登录失败: 用户状态异常, userId={}, email={}, status={}", 
+                    user.getId(), user.getEmail(), user.getStatus());
+                throw new RuntimeException("用户状态异常");
+            }
+            
+            // 更新最后登录时间
+            LocalDateTime loginTime = LocalDateTime.now();
+            user.setLastLoginTime(loginTime);
+            userRepository.save(user);
+            
+            LogUtils.info(logger, "用户登录成功: userId={}, email={}, role={}, lastLoginTime={}", 
+                user.getId(), user.getEmail(), user.getRole(), loginTime);
+            
+            return user;
+        } finally {
+            LogUtils.methodTime(logger, "login", startTime);
+            LogUtils.methodEnd(logger, "login");
         }
-        
-        User user = userOptional.get();
-        
-        // 检查密码
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("密码错误");
-        }
-        
-        // 检查用户状态
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new RuntimeException("用户状态异常");
-        }
-        
-        // 更新最后登录时间
-        user.setLastLoginTime(LocalDateTime.now());
-        userRepository.save(user);
-        
-        return user;
     }
     
     /**

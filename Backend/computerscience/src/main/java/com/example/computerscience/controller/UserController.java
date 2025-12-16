@@ -7,11 +7,14 @@ import com.example.computerscience.entity.UserStatus;
 import com.example.computerscience.service.UserService;
 import com.example.computerscience.service.CloudStorageService;
 import com.example.computerscience.config.FileUploadConfig;
+import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.apache.commons.io.IOUtils;
+import org.slf4j.Logger;
+import javax.servlet.http.HttpServletRequest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,18 +39,52 @@ public class UserController {
     @Autowired
     private FileUploadConfig fileUploadConfig;
 
+    private static final Logger logger = LogUtils.getLogger(UserController.class);
+
+    /**
+     * 获取客户端IP地址
+     */
+    private String getClientIpAddress(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_CLIENT_IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("HTTP_X_FORWARDED_FOR");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        // 如果是多级代理，取第一个IP
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
+    }
+
     /**
      * 登录接口
      */
     @PostMapping("/login")
-    public Map<String, Object> login(@RequestBody Map<String, String> loginRequest) {
+    public Map<String, Object> login(@RequestBody Map<String, String> loginRequest, HttpServletRequest request) {
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
+        String clientIp = getClientIpAddress(request);
 
         Map<String, Object> response = new HashMap<>();
 
+        // 记录登录尝试
+        LogUtils.info(logger, "用户尝试登录: email={}, ip={}", email, clientIp);
+
         // 参数验证
         if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
+            LogUtils.warn(logger, "登录失败: 参数为空, email={}, ip={}", email, clientIp);
             response.put("success", false);
             response.put("message", "邮箱和密码不能为空");
             return response;
@@ -57,17 +94,18 @@ public class UserController {
         String errorMessage = null;
         try {
             user = userService.login(email, password);
+            // 登录成功日志
+            LogUtils.info(logger, "用户登录成功: userId={}, email={}, role={}, ip={}", 
+                user.getId(), email, user.getRole(), clientIp);
         } catch (RuntimeException e) {
-            // 记录异常信息，便于调试
+            // 记录登录失败日志
             errorMessage = e.getMessage();
-            System.err.println("登录失败: " + email + ", 错误: " + errorMessage);
-            e.printStackTrace();
+            LogUtils.warn(logger, "用户登录失败: email={}, 原因={}, ip={}", email, errorMessage, clientIp);
             // 登录失败，user保持为null
         } catch (Exception e) {
-            // 捕获其他异常
+            // 记录系统异常日志
             errorMessage = e.getMessage();
-            System.err.println("登录异常: " + email + ", 错误: " + errorMessage);
-            e.printStackTrace();
+            LogUtils.error(logger, "用户登录异常: email={}, 错误={}, ip={}", email, errorMessage, clientIp, e);
         }
 
         if (user != null) {
@@ -105,8 +143,6 @@ public class UserController {
 
         return response;
     }
-
-    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(UserController.class);
 
     /**
      * 注册接口
