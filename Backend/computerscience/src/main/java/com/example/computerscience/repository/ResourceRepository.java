@@ -79,16 +79,18 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     
     /**
      * 增加浏览次数
+     * 注意：此方法必须在事务中调用
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE Resource r SET r.viewCount = r.viewCount + 1 WHERE r.id = :id")
+    @Query("UPDATE Resource r SET r.viewCount = COALESCE(r.viewCount, 0) + 1, r.updatedAt = CURRENT_TIMESTAMP WHERE r.id = :id")
     int incrementViewCount(@Param("id") Long id);
     
     /**
      * 增加下载次数
+     * 注意：此方法必须在事务中调用
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE Resource r SET r.downloadCount = r.downloadCount + 1 WHERE r.id = :id")
+    @Query("UPDATE Resource r SET r.downloadCount = COALESCE(r.downloadCount, 0) + 1, r.updatedAt = CURRENT_TIMESTAMP WHERE r.id = :id")
     int incrementDownloadCount(@Param("id") Long id);
     
     

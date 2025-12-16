@@ -18,10 +18,13 @@ services:
     container_name: backend
     restart: always
     ports:
-      - "8081:8081"
+      - "8081:8080"  # 映射到容器内的 8080 端口
     depends_on:
       - redis
     environment:
+      # Spring Profile 配置（使用 TiDB 数据库）
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-tidb-prod}
+      # Redis 配置
       - SPRING_REDIS_HOST=redis
       - SPRING_REDIS_PORT=6379
       # 云存储配置（从环境变量读取）
@@ -43,7 +46,6 @@ services:
       dockerfile: Dockerfile
     container_name: frontend
     restart: always
-    # 移除直接端口映射，所有请求通过Nginx代理
     expose:
       - "80"
 

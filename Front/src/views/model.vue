@@ -2583,7 +2583,7 @@ export default {
           errorMsg = error.response.data?.message || `服务器错误 (${error.response.status})`
         } else if (error.request) {
           // 请求已发出但没有收到响应
-          errorMsg = '无法连接到服务器，请检查后端服务是否启动（端口 8082）'
+          errorMsg = '无法连接到服务器，请检查后端服务是否启动（端口 8080）'
         } else {
           // 请求配置出错
           errorMsg = error.message || '请求配置错误'
@@ -3042,11 +3042,11 @@ export default {
         apiClient.post(`/api/resources/${resource.id}/download`)
           .then(response => {
             console.log('下载统计成功:', response.data)
-            // 刷新资源列表以更新下载次数和推荐列表
+            // 刷新资源列表以更新下载次数和推荐列表（延迟更长时间，确保异步更新完成）
             setTimeout(() => {
               loadResources()
               fetchRecommendedResources()
-            }, 500)
+            }, 1000) // 增加到1秒，确保异步更新完成
           })
           .catch(e => {
             console.error('下载统计失败:', e)
@@ -3080,11 +3080,11 @@ export default {
         console.log('浏览量统计接口调用成功:', response.data)
         // 添加到最近浏览
         addToRecentResources(resource)
-        // 刷新资源列表以更新浏览量显示
+        // 刷新资源列表以更新浏览量显示（延迟更长时间，确保异步更新完成）
         setTimeout(() => {
           loadResources()
           fetchRecommendedResources() // 刷新推荐列表
-        }, 300)
+        }, 1000) // 增加到1秒，确保异步更新完成
       } catch (error) {
         console.error('记录浏览失败:', error)
         // 即使统计失败，也不阻止预览

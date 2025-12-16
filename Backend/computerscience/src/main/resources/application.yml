@@ -61,10 +61,15 @@ server:
 logging:
   level:
     com.example.computerscience: DEBUG
+    com.example.computerscience.controller.ResourceController: INFO
+    com.example.computerscience.service.ViewCountService: INFO
+    com.example.computerscience.repository.ResourceRepository: DEBUG
     org.springframework.cache: DEBUG
     org.springframework.data.redis: DEBUG
     io.lettuce.core: DEBUG
     org.springframework.boot.autoconfigure.data.redis: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.transaction: DEBUG
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -194,7 +199,7 @@ spring:
 
 # 服务器配置
 server:
-  port: 8082
+  port: 8080
   servlet:
     context-path: /
 

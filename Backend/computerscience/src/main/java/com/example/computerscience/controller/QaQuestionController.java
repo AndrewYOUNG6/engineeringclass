@@ -2,12 +2,16 @@ package com.example.computerscience.controller;
 
 import com.example.computerscience.entity.QaQuestion;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.repository.QaQuestionRepository;
 import com.example.computerscience.service.KeywordFilterService;
 import com.example.computerscience.service.QaQuestionService;
 import com.example.computerscience.service.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -24,8 +28,13 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/qa")
 public class QaQuestionController {
     
+    private static final Logger logger = LoggerFactory.getLogger(QaQuestionController.class);
+    
     @Autowired
     private QaQuestionService qaQuestionService;
+    
+    @Autowired
+    private QaQuestionRepository qaQuestionRepository;
     
     @Autowired
     private UserService userService;
@@ -199,7 +208,8 @@ public class QaQuestionController {
     /**
      * 根据ID获取问题详情
      */
-    @GetMapping("/questions/{id}")
+    @GetMapping("/questions/{id:\\d+}")
+    @Transactional  // 确保事务提交
     public ResponseEntity<Map<String, Object>> getQuestionById(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
@@ -207,14 +217,9 @@ public class QaQuestionController {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            Optional<QaQuestion> questionOpt = qaQuestionService.findById(id);
-            if (!questionOpt.isPresent()) {
-                response.put("success", false);
-                response.put("message", "问题不存在");
-                return ResponseEntity.notFound().build();
-            }
-            
-            QaQuestion question = questionOpt.get();
+            // 记录请求日志
+            logger.error("========== 收到获取问题请求 ========== questionId={}, userId={}, URI={}", 
+                    id, userIdStr, request.getRequestURI());
             
             // 解析用户ID
             Long userId = null;
@@ -228,9 +233,37 @@ public class QaQuestionController {
             
             // 获取用户IP
             String userIp = getClientIpAddress(request);
+            logger.info("解析后的用户信息: userId={}, userIp={}", userId, userIp);
             
-            // 增加浏览次数（Redis防重复 + 异步更新）
-            qaQuestionService.incrementViewCount(id, userId, userIp);
+            // 先获取问题（不统计点击量）
+            Optional<QaQuestion> questionOpt = qaQuestionService.findById(id);
+            if (!questionOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "问题不存在");
+                return ResponseEntity.notFound().build();
+            }
+            
+            QaQuestion question = questionOpt.get();
+            logger.info("问题获取结果: questionId={}, questionExists={}", id, question != null);
+            
+            // 直接更新浏览量（在Controller层直接调用，确保事务提交）
+            try {
+                logger.error("========== 开始更新问题 {} 的浏览量 ==========", id);
+                int updated = qaQuestionRepository.incrementViewCount(id);
+                logger.error("========== 问题 {} 浏览量更新结果: 影响行数={} ==========", id, updated);
+                
+                if (updated > 0) {
+                    // 重新获取问题以获取最新的浏览量
+                    question = qaQuestionService.findById(id).orElse(question);
+                    logger.error("========== 问题 {} 浏览量已更新，当前浏览量: {} ==========", id, question.getViewCount());
+                } else {
+                    logger.error("========== 问题 {} 浏览量更新失败，影响行数为0，可能问题不存在 ==========", id);
+                }
+            } catch (Exception e) {
+                logger.error("========== 更新问题浏览量失败: questionId={}, error={} ==========", id, e.getMessage(), e);
+                e.printStackTrace(); // 打印完整堆栈
+                // 即使更新失败，也返回问题信息
+            }
             
             response.put("success", true);
             response.put("message", "获取问题详情成功");
@@ -239,6 +272,7 @@ public class QaQuestionController {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
+            logger.error("获取问题详情失败: questionId={}, error={}", id, e.getMessage(), e);
             response.put("success", false);
             response.put("message", "获取问题详情失败: " + e.getMessage());
             return ResponseEntity.internalServerError().body(response);
@@ -355,32 +389,64 @@ public class QaQuestionController {
     }
     
     /**
-     * 获取标签统计数据（按点击量排序，返回前5名）
+     * 获取热门标签统计数据（按标签出现次数排序，返回前5名）
+     * 统计的是发布时选择该标签的问题数量，而不是点击量
      */
     @GetMapping("/tag-statistics")
     public ResponseEntity<Map<String, Object>> getTagStatistics() {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            // 获取按点击量排序的标签统计（前5名）
-            List<Object[]> tagStatistics = qaQuestionService.getTagViewCountStatistics();
+            // 获取按标签出现次数排序的标签统计（前5名）
+            List<Object[]> tagStatistics = qaQuestionService.getPopularTagStatistics();
             
             // 转换为Map格式
             Map<String, Long> tagStatsMap = new HashMap<>();
             for (Object[] row : tagStatistics) {
                 String tag = (String) row[0];
-                Long viewCount = ((Number) row[1]).longValue(); // 点击量总和
-                tagStatsMap.put(tag, viewCount);
+                Long count = ((Number) row[1]).longValue(); // 标签出现次数（问题数量）
+                tagStatsMap.put(tag, count);
             }
             
             response.put("success", true);
-            response.put("message", "获取标签统计数据成功");
+            response.put("message", "获取热门标签统计数据成功");
             response.put("data", tagStatsMap);
             
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
-            response.put("message", "获取标签统计数据失败: " + e.getMessage());
+            response.put("message", "获取热门标签统计数据失败: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+    
+    /**
+     * 获取热门标签统计数据（按标签出现次数排序，返回前5名）
+     */
+    @GetMapping("/popular-tags")
+    public ResponseEntity<Map<String, Object>> getPopularTags() {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            // 获取按标签出现次数排序的统计（前5名）
+            List<Object[]> tagStatistics = qaQuestionService.getPopularTagStatistics();
+            
+            // 转换为Map格式
+            Map<String, Long> tagStatsMap = new HashMap<>();
+            for (Object[] row : tagStatistics) {
+                String tag = (String) row[0];
+                Long count = ((Number) row[1]).longValue(); // 标签出现次数（问题数量）
+                tagStatsMap.put(tag, count);
+            }
+            
+            response.put("success", true);
+            response.put("message", "获取热门标签统计数据成功");
+            response.put("data", tagStatsMap);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取热门标签统计数据失败: " + e.getMessage());
             return ResponseEntity.internalServerError().body(response);
         }
     }

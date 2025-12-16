@@ -10,7 +10,7 @@ RUN mvn dependency:go-offline -B
 COPY src ./src
 RUN mvn clean package -DskipTests
 
-# 运行阶段：使用 JRE 镜像（更小）
+# 运行阶段：使用 JRE 镜像
 FROM eclipse-temurin:17-jre-alpine
 
 # 安装 curl 用于健康检查
