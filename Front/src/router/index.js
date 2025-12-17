@@ -25,6 +25,7 @@ import Privacy from '../views/support/Privacy.vue'
 import Technical from '../views/support/Technical.vue'
 import Terms from '../views/support/Terms.vue'
 import UserProfile from '../views/UserProfile.vue'
+import QuestionDetail from '../views/QuestionDetail.vue'
 
 const routes = [
     {
@@ -55,6 +56,11 @@ const routes = [
         path: '/model',
         name: 'Model',
         component: Model
+    },
+    {
+        path: '/question/:id',
+        name: 'QuestionDetail',
+        component: QuestionDetail
     },
     {
         path: '/instructor',

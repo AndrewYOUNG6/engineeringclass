@@ -3427,23 +3427,9 @@ export default {
       }
     }
     
-        // 查看问题详情
-    const viewQuestionDetail = async (questionId) => {
-      try {
-        const response = await fetch(`/api/qa/questions/${questionId}`)
-        const data = await response.json()
-        
-        if (data.success) {
-          selectedQuestion.value = data.data
-          showQuestionDetailModal.value = true
-        } else {
-          console.error('获取问题详情失败:', data.message)
-          alert('获取问题详情失败: ' + data.message)
-        }
-      } catch (error) {
-        console.error('获取问题详情错误:', error)
-        alert('获取问题详情时出现错误，请稍后重试')
-      }
+        // 查看问题详情 - 跳转到详情页面
+    const viewQuestionDetail = (questionId) => {
+      router.push(`/question/${questionId}`)
     }
     
     // 关闭问题详情弹窗
