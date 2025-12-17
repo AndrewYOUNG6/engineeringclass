@@ -239,5 +239,14 @@ public class QaQuestionService {
         // 返回前5名
         return allTags.stream().limit(5).collect(java.util.stream.Collectors.toList());
     }
+    
+    /**
+     * 获取热门标签统计数据（按标签出现次数降序，返回前5名）
+     */
+    public List<Object[]> getPopularTagStatistics() {
+        List<Object[]> allTags = qaQuestionRepository.countQuestionsByTagOrderByCount();
+        // 返回前5名
+        return allTags.stream().limit(5).collect(java.util.stream.Collectors.toList());
+    }
 }
 

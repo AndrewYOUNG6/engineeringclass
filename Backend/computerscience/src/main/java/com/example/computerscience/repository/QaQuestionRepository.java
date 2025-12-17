@@ -47,9 +47,9 @@ public interface QaQuestionRepository extends JpaRepository<QaQuestion, Long> {
     Page<QaQuestion> findByTag(@Param("tag") String tag, Pageable pageable);
     
     /**
-     * 查找热门问题（按浏览次数和回答数排序）
+     * 查找热门问题（按浏览次数排序）
      */
-    @Query("SELECT q FROM QaQuestion q ORDER BY (q.viewCount + q.answerCount * 10) DESC")
+    @Query("SELECT q FROM QaQuestion q ORDER BY COALESCE(q.viewCount, 0) DESC")
     Page<QaQuestion> findHotQuestions(Pageable pageable);
     
     /**
@@ -96,10 +96,17 @@ public interface QaQuestionRepository extends JpaRepository<QaQuestion, Long> {
     List<Object[]> countViewCountByTag();
     
     /**
+     * 根据标签统计问题数量，按出现次数降序排序（用于热门标签）
+     */
+    @Query("SELECT t, COUNT(q) as tagCount FROM QaQuestion q JOIN q.tags t GROUP BY t ORDER BY tagCount DESC")
+    List<Object[]> countQuestionsByTagOrderByCount();
+    
+    /**
      * 增加浏览次数
+     * 注意：此方法必须在事务中调用
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE QaQuestion q SET q.viewCount = q.viewCount + 1 WHERE q.id = :id")
-    void incrementViewCount(@Param("id") Long id);
+    @Query("UPDATE QaQuestion q SET q.viewCount = COALESCE(q.viewCount, 0) + 1, q.updatedAt = CURRENT_TIMESTAMP WHERE q.id = :id")
+    int incrementViewCount(@Param("id") Long id);
 }
 

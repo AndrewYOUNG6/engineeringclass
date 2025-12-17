@@ -29,7 +29,7 @@ spring:
     exclude: org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
 
 server:
-  port: 8082
+  port: 8080
   servlet:
     context-path: /
 

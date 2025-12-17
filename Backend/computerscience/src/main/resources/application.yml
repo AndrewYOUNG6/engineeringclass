@@ -62,12 +62,17 @@ logging:
   level:
     # 我们自己的代码使用DEBUG级别，可以看到详细的登录日志
     com.example.computerscience: DEBUG
+    # 特定控制器和服务日志配置
+    com.example.computerscience.controller.ResourceController: INFO
+    com.example.computerscience.service.ViewCountService: INFO
+    com.example.computerscience.repository.ResourceRepository: DEBUG
     # Spring框架使用INFO级别，减少框架日志干扰
     org.springframework.web: INFO
     org.springframework.cache: INFO
     org.springframework.data.redis: INFO
     io.lettuce.core: INFO
     org.springframework.boot.autoconfigure.data.redis: INFO
+    org.springframework.transaction: DEBUG
     # Hibernate SQL日志（可选，调试数据库时有用）
     org.hibernate.SQL: DEBUG
     org.hibernate.type.descriptor.sql.BasicBinder: TRACE
@@ -202,7 +207,7 @@ spring:
 
 # 服务器配置
 server:
-  port: 8082
+  port: 8080
   servlet:
     context-path: /
 
