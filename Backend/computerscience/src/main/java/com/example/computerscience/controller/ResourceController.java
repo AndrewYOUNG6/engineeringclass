@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.Resource;
 import com.example.computerscience.model.FileUploadRequest;
 import com.example.computerscience.model.FileUploadResponse;
@@ -341,6 +342,7 @@ public class ResourceController {
      */
     @PostMapping
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    @LogOperation(operationType = "CREATE", module = "RESOURCE", description = "创建学习资源")
     public Map<String, Object> createResource(
             @RequestBody Resource resource,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
@@ -377,6 +379,7 @@ public class ResourceController {
      */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    @LogOperation(operationType = "UPDATE", module = "RESOURCE", description = "更新学习资源")
     public Map<String, Object> updateResource(
             @PathVariable Long id, 
             @RequestBody Resource resource,
@@ -440,6 +443,7 @@ public class ResourceController {
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    @LogOperation(operationType = "DELETE", module = "RESOURCE", description = "删除学习资源")
     public Map<String, Object> deleteResource(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
@@ -506,6 +510,7 @@ public class ResourceController {
      */
     @PostMapping("/upload")
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    @LogOperation(operationType = "UPLOAD", module = "RESOURCE", description = "上传资源文件")
     public Map<String, Object> uploadResourceFile(
             @RequestParam("file") MultipartFile file,
             @RequestParam("title") String title,
@@ -661,6 +666,7 @@ public class ResourceController {
      */
     @PostMapping("/text")
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
+    @LogOperation(operationType = "CREATE", module = "RESOURCE", description = "创建文本资源")
     public Map<String, Object> createTextResource(
             @RequestBody Resource resource,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {

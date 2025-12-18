@@ -38,6 +38,9 @@ public class UserController {
 
     @Autowired
     private FileUploadConfig fileUploadConfig;
+    
+    @Autowired
+    private com.example.computerscience.service.LoginLogService loginLogService;
 
     private static final Logger logger = LogUtils.getLogger(UserController.class);
 
@@ -92,20 +95,28 @@ public class UserController {
 
         User user = null;
         String errorMessage = null;
+        String userAgent = request.getHeader("User-Agent");
         try {
             user = userService.login(email, password);
             // 登录成功日志
             LogUtils.info(logger, "用户登录成功: userId={}, email={}, role={}, ip={}", 
                 user.getId(), email, user.getRole(), clientIp);
+            // 记录登录成功日志到数据库
+            loginLogService.logLoginSuccess(user.getId(), user.getUsername(), user.getEmail(), 
+                                           clientIp, userAgent);
         } catch (RuntimeException e) {
             // 记录登录失败日志
             errorMessage = e.getMessage();
             LogUtils.warn(logger, "用户登录失败: email={}, 原因={}, ip={}", email, errorMessage, clientIp);
+            // 记录登录失败日志到数据库
+            loginLogService.logLoginFailure(email, clientIp, userAgent, errorMessage);
             // 登录失败，user保持为null
         } catch (Exception e) {
             // 记录系统异常日志
             errorMessage = e.getMessage();
             LogUtils.error(logger, "用户登录异常: email={}, 错误={}, ip={}", email, errorMessage, clientIp, e);
+            // 记录登录失败日志到数据库
+            loginLogService.logLoginFailure(email, clientIp, userAgent, errorMessage);
         }
 
         if (user != null) {

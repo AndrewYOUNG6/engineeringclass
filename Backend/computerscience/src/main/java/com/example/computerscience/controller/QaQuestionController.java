@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.QaQuestion;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.QaQuestionRepository;
@@ -46,6 +47,7 @@ public class QaQuestionController {
      * 创建问题
      */
     @PostMapping("/questions")
+    @LogOperation(operationType = "CREATE", module = "QA", description = "创建问题")
     public ResponseEntity<Map<String, Object>> createQuestion(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         
@@ -341,6 +343,7 @@ public class QaQuestionController {
      * 删除问题（管理员使用）
      */
     @DeleteMapping("/questions/{id}")
+    @LogOperation(operationType = "DELETE", module = "QA", description = "删除问题")
     public ResponseEntity<Map<String, Object>> deleteQuestion(@PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
 

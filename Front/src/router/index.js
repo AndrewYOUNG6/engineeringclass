@@ -118,6 +118,11 @@ const routes = [
                 component: CarouselManagement
             },
             {
+                path: 'logs',
+                name: 'LogManagement',
+                component: () => import('../views/admin/LogManagement.vue')
+            },
+            {
                 path: 'settings',
                 name: 'SystemSettings',
                 component: SystemSettings

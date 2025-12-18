@@ -58,6 +58,7 @@ export default {
       menuItems: [
         { to: '/admin/overview', icon: '📊', text: '系统概览', roles: ['ADMIN'] },
         { to: '/admin/users', icon: '👥', text: '用户管理', roles: ['ADMIN'] },
+        { to: '/admin/logs', icon: '📋', text: '日志监控', roles: ['ADMIN'] },
         { to: '/admin/feedbacks', icon: '💬', text: '意见反馈管理', roles: ['ADMIN'] },
         { to: '/admin/resources', icon: '📚', text: '学习资源管理', roles: ['ADMIN'] },
         { to: '/admin/questions', icon: '❓', text: '问题管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
