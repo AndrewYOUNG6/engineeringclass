@@ -378,14 +378,31 @@ public class ResourceService {
 
     /**
      * 获取热门资源（按浏览次数，仅已发布的资源）
+     * 使用Redis缓存热门资源列表，减少数据库查询
      * @param limit 返回数量
      * @return 热门资源列表
      */
+    @SuppressWarnings("unchecked")
     public List<Resource> getPopularResources(int limit) {
-        return resourceRepository.findByStatusOrderByViewCountDesc("PUBLISHED")
+        // 先尝试从Redis获取缓存
+        Object cached = cacheService.getPopularResourcesCache();
+        if (cached != null) {
+            logger.info("========== 从Redis缓存获取热门资源列表 ==========");
+            return (List<Resource>) cached;
+        }
+        
+        // 缓存未命中，从数据库查询
+        logger.info("========== 缓存未命中，从数据库查询热门资源 ==========");
+        List<Resource> resources = resourceRepository.findByStatusOrderByViewCountDesc("PUBLISHED")
                 .stream()
                 .limit(limit)
                 .collect(java.util.stream.Collectors.toList());
+        
+        // 存入Redis缓存（30分钟过期）
+        cacheService.setPopularResourcesCache(resources);
+        logger.info("========== 热门资源列表已存入Redis缓存，数量={} ==========", resources.size());
+        
+        return resources;
     }
 
     /**

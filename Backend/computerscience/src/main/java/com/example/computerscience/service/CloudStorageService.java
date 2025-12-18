@@ -200,5 +200,13 @@ public class CloudStorageService {
     public boolean isCloudStorageEnabled() {
         return "cos".equals(storageType) && cosClient != null;
     }
+
+    /**
+     * 获取 COSClient（仅在启用COS时可用）
+     * 供 multipart upload 等高级能力使用
+     */
+    public COSClient getCosClient() {
+        return cosClient;
+    }
 }
 

@@ -279,7 +279,7 @@ public class Resource {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
-
+    
     public String getChapter() {
         return chapter;
     }

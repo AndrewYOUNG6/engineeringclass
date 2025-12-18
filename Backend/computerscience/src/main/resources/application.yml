@@ -23,7 +23,7 @@ spring:
   
   # 缓存配置
   cache:
-    type: none  # 暂时禁用 Redis
+    type: redis  # 启用 Redis 缓存
     redis:
       time-to-live: 3600000  # 1小时过期时间
       cache-null-values: false

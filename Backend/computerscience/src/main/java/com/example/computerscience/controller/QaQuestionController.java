@@ -43,6 +43,9 @@ public class QaQuestionController {
     @Autowired
     private KeywordFilterService keywordFilterService;
     
+    @Autowired(required = false)
+    private com.example.computerscience.service.CacheService cacheService;
+    
     /**
      * 创建问题
      */
@@ -255,6 +258,10 @@ public class QaQuestionController {
                 logger.error("========== 问题 {} 浏览量更新结果: 影响行数={} ==========", id, updated);
                 
                 if (updated > 0) {
+                    // 清除相关缓存，确保数据一致性
+                    if (cacheService != null) {
+                        cacheService.deletePopularTagsCache(); // 清除热门标签缓存（浏览量变化可能影响热门问题排序）
+                    }
                     // 重新获取问题以获取最新的浏览量
                     question = qaQuestionService.findById(id).orElse(question);
                     logger.error("========== 问题 {} 浏览量已更新，当前浏览量: {} ==========", id, question.getViewCount());

@@ -515,7 +515,7 @@
                     <i class="fas fa-vials"></i>模拟试题
                   </div>
                   <div class="filter-btn" @click="showPublishSection = true" v-if="isInstructor">
-                    <i class="fas fa-upload"></i>上传资源
+                    <i class="fas fa-upload"></i>发布
                   </div>
                 </div>
                 
@@ -570,102 +570,10 @@
                 <h3 class="publish-title">
                   <i class="fas fa-plus-circle"></i> 发布新资源
                 </h3>
-                <div class="publish-mode-tabs">
-                  <button 
-                    class="mode-tab" 
-                    :class="{ active: publishMode === 'text' }"
-                    @click="publishMode = 'text'"
-                  >
-                    <i class="fas fa-file-alt"></i> 纯文本资源
-                  </button>
-                  <button 
-                    class="mode-tab" 
-                    :class="{ active: publishMode === 'file' }"
-                    @click="publishMode = 'file'"
-                  >
-                    <i class="fas fa-upload"></i> 文件资源
-                  </button>
-                </div>
-              </div>
-              
-              <!-- 纯文本资源发布表单 -->
-              <div v-if="publishMode === 'text'" class="publish-form text-resource-form">
-                <form @submit.prevent="handlePublishTextResource">
-                  <div class="form-group">
-                    <label>标题 <span class="required">*</span></label>
-                    <input v-model="textResourceForm.title" type="text" required placeholder="请输入资源标题" />
-                  </div>
-                  
-                  <div class="form-row">
-                    <div class="form-group">
-                      <label>科目 <span class="required">*</span></label>
-                      <select v-model="textResourceForm.subject" required @change="loadChaptersForSubject(textResourceForm.subject)">
-                        <option value="">请选择</option>
-                        <option value="数据结构">数据结构</option>
-                        <option value="操作系统">操作系统</option>
-                        <option value="计算机网络">计算机网络</option>
-                        <option value="计算机组成原理">计算机组成原理</option>
-                        <option value="算法设计与分析">算法设计与分析</option>
-                      </select>
-                    </div>
-                    <div class="form-group">
-                      <label>章节 <span class="required">*</span></label>
-                      <select v-model="textResourceForm.chapter" required :disabled="!textResourceForm.subject || loadingChapters">
-                        <option value="">
-                          {{ !textResourceForm.subject ? '请先选择科目' : (loadingChapters ? '加载中...' : (chaptersLoadError ? '加载失败，请重试' : (availableChapters.length === 0 ? '暂无章节' : '请选择章节'))) }}
-                        </option>
-                        <option v-for="chapter in availableChapters" :key="chapter" :value="chapter">
-                          {{ chapter }}
-                        </option>
-                      </select>
-                      <div v-if="chaptersLoadError" class="error-message" style="color: #f56c6c; font-size: 12px; margin-top: 4px;">
-                        {{ chaptersLoadError }}
-                      </div>
-                    </div>
-              </div>
-              
-                  <div class="form-group">
-                    <label>内容 <span class="required">*</span></label>
-                    <div class="editor-wrapper">
-                      <Toolbar 
-                        :editor="textResourceEditorRef" 
-                        :defaultConfig="textResourceEditorConfig.toolbarConfig || {}"
-                        style="border-bottom: 1px solid #ccc;"
-                      />
-                      <Editor
-                        v-model="textResourceForm.content"
-                        :defaultConfig="textResourceEditorConfig"
-                        style="height: 300px; overflow-y: hidden;"
-                        @onCreated="handleTextResourceEditorCreated"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div class="form-group">
-                    <label>标签（逗号分隔）</label>
-                    <input v-model="textResourceForm.tags" type="text" placeholder="例如：基础,入门,导论" />
-              </div>
-              
-                  <div class="form-group">
-                    <label>发布状态</label>
-                    <select v-model="textResourceForm.status">
-                      <option value="PUBLISHED">立即发布</option>
-                      <option value="DRAFT">保存为草稿</option>
-                    </select>
-                  </div>
-                  
-                  <div class="form-actions">
-                    <button type="button" @click="resetTextForm" class="btn-cancel">取消</button>
-                    <button type="submit" class="btn-submit" :disabled="publishingTextResource">
-                      <i class="fas fa-spinner fa-spin" v-if="publishingTextResource"></i>
-                      {{ editingResourceId ? (textResourceForm.status === 'DRAFT' ? '更新草稿' : '更新资源') : (textResourceForm.status === 'DRAFT' ? '保存草稿' : '发布资源') }}
-                    </button>
-                </div>
-                </form>
               </div>
               
               <!-- 文件资源上传表单 -->
-              <div v-if="publishMode === 'file'" class="publish-form file-resource-form">
+              <div class="publish-form file-resource-form">
                 <form @submit.prevent="handlePublishFileResource">
                   <!-- 编辑模式提示 -->
                   <div v-if="editingResourceId" class="edit-mode-notice" style="background: #e3f2fd; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; border-left: 4px solid #2196f3;">
@@ -681,7 +589,7 @@
                   
                   <div class="form-group">
                     <label>标题 <span class="required">*</span></label>
-                    <input v-model="uploadForm.title" type="text" required placeholder="请输入资源标题" />
+                    <input v-model="uploadForm.title" type="text" required placeholder="请输入标题" />
                   </div>
                   
                   <div class="form-row">
@@ -736,7 +644,7 @@
               </div>
                   
                   <div class="form-group">
-                    <label>文件 <span class="required">*</span></label>
+                    <label>文件（可选）</label>
                     <div class="file-upload-area" @click="triggerFileInput" :class="{ 'has-file': selectedFile }">
                       <input 
                         ref="fileInput" 
@@ -762,8 +670,18 @@
                   </div>
                   
                   <div class="form-group">
+                    <label>内容</label>
+                    <textarea
+                      v-model="uploadForm.content"
+                      rows="10"
+                      placeholder="请输入内容"
+                      style="width: 100%; resize: vertical;"
+                    ></textarea>
+                  </div>
+                  
+                  <div class="form-group">
                     <label>描述</label>
-                    <textarea v-model="uploadForm.description" rows="3" placeholder="请输入资源描述"></textarea>
+                    <textarea v-model="uploadForm.description" rows="3" placeholder="请输入描述"></textarea>
                   </div>
                   
                   <div class="form-group">
@@ -788,9 +706,9 @@
                   
                   <div class="form-actions">
                     <button type="button" @click="resetFileForm" class="btn-cancel">取消</button>
-                    <button type="submit" class="btn-submit" :disabled="uploading || (!selectedFile && !editingResourceId)">
+                    <button type="submit" class="btn-submit" :disabled="uploading">
                       <i class="fas fa-spinner fa-spin" v-if="uploading"></i>
-                      {{ editingResourceId ? (uploadForm.status === 'DRAFT' ? '更新草稿' : '更新资源') : (uploadForm.status === 'DRAFT' ? '保存草稿' : '上传资源') }}
+                      {{ editingResourceId ? (uploadForm.status === 'DRAFT' ? '更新草稿' : '更新资源') : (uploadForm.status === 'DRAFT' ? '保存草稿' : '发布') }}
                     </button>
                   </div>
                 </form>
@@ -1074,12 +992,12 @@
               <!-- 资源信息表单 -->
               <div class="form-group">
                 <label>标题 <span class="required">*</span></label>
-                <input v-model="uploadForm.title" type="text" required placeholder="请输入资源标题" />
+                <input v-model="uploadForm.title" type="text" required placeholder="请输入标题" />
               </div>
               
               <div class="form-group">
                 <label>描述</label>
-                <textarea v-model="uploadForm.description" rows="3" placeholder="请输入资源描述"></textarea>
+                <textarea v-model="uploadForm.description" rows="3" placeholder="请输入描述"></textarea>
               </div>
               
               <div class="form-row">
@@ -1140,7 +1058,7 @@
               <div class="form-actions">
                 <button type="button" @click="closeUploadDialog" class="btn-cancel">取消</button>
                 <button type="submit" :disabled="uploading || !selectedFile" class="btn-submit">
-                  {{ uploading ? '上传中...' : '上传资源' }}
+                  {{ uploading ? '发布中...' : '发布' }}
                 </button>
               </div>
             </form>
@@ -1810,25 +1728,7 @@ export default {
       }
     }
     
-    // 纯文本资源编辑器配置
-    const textResourceEditorConfig = {
-      placeholder: '请输入资源内容...',
-      MENU_CONF: {
-        // 配置图片上传
-        uploadImage: {
-          server: '/api/upload/chunk',
-          fieldName: 'file',
-          maxFileSize: 5 * 1024 * 1024, // 最大文件大小 5M
-          headers: {},
-          withCredentials: false,
-          timeout: 10 * 1000, // 超时时间 10s
-          // 自定义上传图片
-          customUpload(file, insertFn) {
-            uploadImage(file, insertFn)
-          }
-        }
-      }
-    }
+    // 资源发布内容已改为纯文本 textarea，不再使用富文本编辑器
     
     // 统计数据
     const stats = ref({
@@ -1860,11 +1760,7 @@ export default {
       answerEditorRef.value = editor
     }
     
-    // 纯文本资源编辑器创建回调
-    const handleTextResourceEditorCreated = (editor) => {
-      textResourceEditorRef.value = editor
-      console.log('纯文本资源编辑器初始化成功')
-    }
+    // 资源发布内容已改为纯文本 textarea，不再使用富文本编辑器回调
     
     const handleChange = (editor) => {
       // 更新问题内容
@@ -2300,25 +2196,13 @@ export default {
 
     // 资源发布相关状态
     const showPublishSection = ref(false) // 控制"发布新资源"区域的显示
-    const publishMode = ref('text') // 'text' 或 'file'
+    // publishMode 已废弃（历史上区分纯文本/文件资源），现在只有单一发布表单
+    const publishMode = ref('file') // 保留兼容性：固定为 file
     const availableChapters = ref([]) // 当前科目可用的章节列表
     const loadingChapters = ref(false) // 正在加载章节列表
     const chaptersLoadError = ref('') // 章节加载错误信息
-    const publishingTextResource = ref(false) // 正在发布纯文本资源
     const editingResourceId = ref(null) // 正在编辑的资源ID（null表示新建）
-    
-    // 纯文本资源表单
-    const textResourceForm = ref({
-      title: '',
-      subject: '',
-      chapter: '',
-      content: '',
-      tags: '',
-      status: 'PUBLISHED'
-    })
-    
-    // 富文本编辑器实例
-    const textResourceEditorRef = ref(null)
+    // 资源发布内容改为纯文本 textarea，不再维护 textResourceEditorRef
     
     // 上传资源相关状态
     const showUploadDialog = ref(false)
@@ -2335,7 +2219,8 @@ export default {
       difficulty: '',
       tags: '',
       status: 'PUBLISHED',
-      duration: null
+      duration: null,
+      content: ''
     })
     const currentFileUrl = ref(null) // 当前编辑资源的文件URL（用于显示）
 
@@ -2394,11 +2279,12 @@ export default {
             description: uploadForm.value.description || '',
             subject: uploadForm.value.subject,
             chapter: uploadForm.value.chapter || '',
-            type: uploadForm.value.type,
+            type: 'text',
             difficulty: uploadForm.value.difficulty,
             status: uploadForm.value.status || 'PUBLISHED',
             duration: uploadForm.value.duration || null,
-            tags: uploadForm.value.tags ? uploadForm.value.tags.split(',').map(t => t.trim()) : []
+            tags: uploadForm.value.tags ? uploadForm.value.tags.split(',').map(t => t.trim()) : [],
+            content: uploadForm.value.content || ''
           }
           
           const response = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
@@ -2431,68 +2317,125 @@ export default {
         return
       }
       
-      // 新建资源或更新资源时需要上传新文件
-      if (!selectedFile.value) {
-        alert('请选择文件')
-        return
-      }
-      
       uploading.value = true
       uploadProgress.value = 0
       
       try {
-        const formData = new FormData()
-        formData.append('file', selectedFile.value)
-        formData.append('title', uploadForm.value.title)
-        formData.append('description', uploadForm.value.description || '')
-        formData.append('subject', uploadForm.value.subject)
-        formData.append('chapter', uploadForm.value.chapter || '')
-        formData.append('type', uploadForm.value.type)
-        formData.append('difficulty', uploadForm.value.difficulty)
-        formData.append('status', uploadForm.value.status || 'PUBLISHED')
-        if (uploadForm.value.duration) {
-          formData.append('duration', uploadForm.value.duration)
-        }
-        if (uploadForm.value.tags) {
-          formData.append('tags', uploadForm.value.tags)
-        }
+        // 1) 先上传文件（如果选择了文件）
+        let uploadedUrl = null
+        let uploadedFileName = null
+        let uploadedFileSize = null
         
-        // 如果是编辑模式，添加资源ID
-        if (editingResourceId.value) {
-          formData.append('resourceId', editingResourceId.value)
-        }
-        
-        // 注意：FormData 会自动设置正确的 Content-Type（包括 boundary）
-        // 请求拦截器会删除默认的 application/json，让浏览器自动设置
-        const response = await apiClient.post('/api/resources/upload', formData, {
-          onUploadProgress: (progressEvent) => {
-            if (progressEvent.total) {
-              uploadProgress.value = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+        const file = selectedFile.value
+        if (file) {
+          uploadedFileName = file.name
+          uploadedFileSize = file.size
+          
+          const BIG_FILE_THRESHOLD = 5 * 1024 * 1024 // 5MB：大文件走 multipart
+          
+          if (file.size > BIG_FILE_THRESHOLD) {
+            // 大文件：COS multipart（init/part/complete）
+            const initRes = await apiClient.post('/api/upload/multipart/init', null, {
+              params: {
+                fileName: file.name,
+                contentType: file.type || ''
+              }
+            })
+            if (!initRes.data.success) throw new Error(initRes.data.message || '初始化分片上传失败')
+            
+            const { uploadId, cosKey } = initRes.data.data || initRes.data
+            
+            const chunkSize = 5 * 1024 * 1024 // 5MB
+            const totalParts = Math.ceil(file.size / chunkSize)
+            const parts = []
+            
+            for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+              const start = (partNumber - 1) * chunkSize
+              const end = Math.min(file.size, start + chunkSize)
+              const blob = file.slice(start, end)
+              
+              const partForm = new FormData()
+              partForm.append('cosKey', cosKey)
+              partForm.append('uploadId', uploadId)
+              partForm.append('partNumber', partNumber)
+              partForm.append('file', blob, file.name)
+              
+              const partRes = await apiClient.post('/api/upload/multipart/part', partForm, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+              })
+              if (!partRes.data.success) throw new Error(partRes.data.message || `分片${partNumber}上传失败`)
+              
+              // 记录 ETag，用于 complete（不依赖Redis）
+              const etag = partRes.data.etag || partRes.data.data?.etag
+              if (!etag) throw new Error(`分片${partNumber}缺少etag`)
+              parts.push({ partNumber, etag })
+              
+              uploadProgress.value = Math.round((partNumber * 100) / totalParts)
             }
-          }
-        })
-        
-        if (response.data.success) {
-          // 根据状态显示不同的提示信息
-          if (uploadForm.value.status === 'DRAFT') {
-            alert('保存成功，前往草稿箱查看')
+            
+            const completeRes = await apiClient.post('/api/upload/multipart/complete', { parts }, {
+              params: { cosKey, uploadId },
+              headers: { 'Content-Type': 'application/json' }
+            })
+            if (!completeRes.data.success) throw new Error(completeRes.data.message || '合并失败')
+            uploadedUrl = completeRes.data.url || completeRes.data.data?.url
           } else {
-            alert(editingResourceId.value ? '资源更新成功！' : '资源上传成功！')
+            // 小文件：直传 COS（不分片）
+            const fd = new FormData()
+            fd.append('file', file)
+            const upRes = await apiClient.post('/api/upload/file', fd, {
+              headers: { 'Content-Type': 'multipart/form-data' }
+            })
+            if (!upRes.data.success) throw new Error(upRes.data.message || '上传失败')
+            uploadedUrl = upRes.data.url
           }
-          resetFileForm()
-          // 重新加载资源列表（无论当前筛选模式）
-          await loadResources()
-          // 如果是教师，总是重新加载"我的发布"列表（确保"我的发布"模式能看到新资源）
-          if (isInstructor.value) {
-            await loadMyResources()
-          }
-          showPublishSection.value = false // 发布成功后关闭发布区域
-        } else {
-          alert((editingResourceId.value ? '更新' : '上传') + '失败: ' + response.data.message)
         }
+        
+        // 2) 保存资源（纯文本/文件资源统一走 /api/resources 或 PUT /api/resources/{id}）
+          const noFileTextType = 'text'
+          const resourceData = {
+          title: uploadForm.value.title,
+          description: uploadForm.value.description || '',
+          subject: uploadForm.value.subject,
+          chapter: uploadForm.value.chapter || '',
+            type: uploadedUrl ? uploadForm.value.type : noFileTextType,
+          difficulty: uploadForm.value.difficulty,
+          status: uploadForm.value.status || 'PUBLISHED',
+          duration: uploadForm.value.duration || null,
+          tags: uploadForm.value.tags ? uploadForm.value.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
+          content: uploadForm.value.content || '',
+          resourceMode: uploadedUrl ? 'FILE' : 'TEXT',
+          url: uploadedUrl,
+          fileName: uploadedFileName,
+          fileSize: uploadedFileSize
+        }
+        
+        let saveRes
+        if (editingResourceId.value) {
+          saveRes = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
+            headers: { 'X-User-Id': userInfo.value.id, 'X-User-Role': userInfo.value.role }
+          })
+        } else {
+          saveRes = await apiClient.post('/api/resources', resourceData, {
+            headers: { 'X-User-Id': userInfo.value.id }
+          })
+        }
+        
+        if (!saveRes.data.success) throw new Error(saveRes.data.message || '保存资源失败')
+        
+        if (uploadForm.value.status === 'DRAFT') {
+          alert('保存成功，前往草稿箱查看')
+        } else {
+          alert('发布成功！')
+        }
+        
+        resetFileForm()
+        await loadResources()
+        if (isInstructor.value) await loadMyResources()
+        showPublishSection.value = false
       } catch (error) {
-        console.error('上传失败:', error)
-        alert((editingResourceId.value ? '更新' : '上传') + '失败: ' + (error.response?.data?.message || error.message))
+        console.error('发布失败:', error)
+        alert('发布失败: ' + (error.response?.data?.message || error.message))
       } finally {
         uploading.value = false
         uploadProgress.value = 0
@@ -2501,90 +2444,13 @@ export default {
     
     // 处理文件资源发布（新表单）
     const handlePublishFileResource = async () => {
-      if (!selectedFile.value) {
-        alert('请选择文件')
-        return
-      }
       await handleResourceUpload()
-    }
-    
-    // 处理纯文本资源发布
-    const handlePublishTextResource = async () => {
-      if (!textResourceForm.value.title || !textResourceForm.value.subject || !textResourceForm.value.chapter) {
-        alert('请填写完整的资源信息')
-        return
-      }
-      
-      // 直接使用 v-model 绑定的内容，编辑器会自动更新
-      const content = textResourceForm.value.content
-      if (!content || content.trim() === '' || content === '<p><br></p>') {
-        alert('请输入资源内容')
-        return
-      }
-      
-      publishingTextResource.value = true
-      
-      try {
-        const resourceData = {
-          title: textResourceForm.value.title,
-          subject: textResourceForm.value.subject,
-          chapter: textResourceForm.value.chapter,
-          content: content,
-          type: 'text',
-          resourceMode: 'TEXT',
-          status: textResourceForm.value.status || 'PUBLISHED',
-          tags: textResourceForm.value.tags ? textResourceForm.value.tags.split(',').map(t => t.trim()) : []
-        }
-        
-        let response
-        // 判断是更新还是新建
-        if (editingResourceId.value) {
-          // 更新已有资源
-          response = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
-            headers: {
-              'X-User-Id': userInfo.value.id,
-              'X-User-Role': userInfo.value.role
-            }
-          })
-        } else {
-          // 新建资源
-          response = await apiClient.post('/api/resources/text', resourceData)
-        }
-        
-        if (response.data.success) {
-          // 根据状态显示不同的提示信息
-          if (textResourceForm.value.status === 'DRAFT') {
-            alert('保存成功，前往草稿箱查看')
-          } else {
-            alert(editingResourceId.value ? '资源更新成功！' : '资源发布成功！')
-          }
-          resetTextForm()
-          // 重新加载资源列表（无论当前筛选模式）
-          await loadResources()
-          // 如果是教师，总是重新加载"我的发布"列表（确保"我的发布"模式能看到新资源）
-          if (isInstructor.value) {
-            await loadMyResources()
-          }
-          showPublishSection.value = false // 发布成功后关闭发布区域
-        } else {
-          alert((editingResourceId.value ? '更新' : '发布') + '失败: ' + response.data.message)
-        }
-      } catch (error) {
-        console.error('发布失败:', error)
-        alert((editingResourceId.value ? '更新' : '发布') + '失败: ' + (error.response?.data?.message || error.message))
-      } finally {
-        publishingTextResource.value = false
-      }
     }
     
     // 加载指定科目的章节列表
     const loadChaptersForSubject = async (subject) => {
-      // 清除之前的章节选择
-      if (publishMode.value === 'text') {
-        textResourceForm.value.chapter = ''
-      } else {
-        uploadForm.value.chapter = ''
-      }
+      // 清除之前的章节选择（单一表单）
+      uploadForm.value.chapter = ''
       
       if (!subject) {
         availableChapters.value = []
@@ -2658,23 +2524,7 @@ export default {
       }
     }
     
-    // 重置纯文本资源表单
-    const resetTextForm = () => {
-      textResourceForm.value = {
-        title: '',
-        subject: '',
-        chapter: '',
-        content: '',
-        tags: '',
-        status: 'PUBLISHED'
-      }
-      if (textResourceEditorRef.value) {
-        textResourceEditorRef.value.clear()
-      }
-      availableChapters.value = []
-      editingResourceId.value = null // 清除编辑ID
-      showPublishSection.value = false // 关闭发布区域
-    }
+    // resetTextForm 已废弃：不再有“纯文本资源独立窗口”
     
     // 重置文件资源表单
     const resetFileForm = () => {
@@ -2687,7 +2537,8 @@ export default {
         difficulty: '',
         tags: '',
         status: 'PUBLISHED',
-        duration: null
+        duration: null,
+        content: ''
       }
       selectedFile.value = null
       uploadProgress.value = 0
@@ -2701,14 +2552,8 @@ export default {
     }
     
     // 监听科目变化，自动加载章节（使用 watch 作为备用方案）
-    watch(() => textResourceForm.value.subject, (newSubject) => {
-      if (newSubject && publishMode.value === 'text') {
-        loadChaptersForSubject(newSubject)
-      }
-    })
-    
     watch(() => uploadForm.value.subject, (newSubject) => {
-      if (newSubject && publishMode.value === 'file') {
+      if (newSubject) {
         loadChaptersForSubject(newSubject)
       }
     })
@@ -2922,59 +2767,31 @@ export default {
     const editResource = (resource) => {
       // 保存正在编辑的资源ID
       editingResourceId.value = resource.id
-      
-      if (resource.resourceMode === 'TEXT') {
-        // 编辑纯文本资源
-        publishMode.value = 'text'
-        textResourceForm.value = {
-          title: resource.title,
-          subject: resource.subject,
-          chapter: resource.chapter || '',
-          content: resource.content || '',
-          tags: resource.tags ? resource.tags.join(',') : '',
-          status: resource.status || 'PUBLISHED'
-        }
-        // 显示发布区域
-        showPublishSection.value = true
-        // 滚动到发布区域
-        nextTick(() => {
-          const publishSection = document.querySelector('.resource-publish-section')
-          if (publishSection) {
-            publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          // 编辑器内容会通过 v-model 自动更新，如果需要手动设置可以使用：
-          if (textResourceEditorRef.value && resource.content) {
-            textResourceEditorRef.value.setHtml(resource.content)
-            // 同时更新表单数据
-            textResourceForm.value.content = resource.content
-          }
-        })
-      } else {
-        // 编辑文件资源
-        publishMode.value = 'file'
-        uploadForm.value = {
-          title: resource.title,
-          description: resource.description || '',
-          subject: resource.subject,
-          chapter: resource.chapter || '',
-          type: resource.type || '',
-          difficulty: resource.difficulty || '',
-          tags: resource.tags ? resource.tags.join(',') : '',
-          status: resource.status || 'PUBLISHED',
-          duration: resource.duration || null
-        }
-        // 保存当前文件的URL，用于显示
-        currentFileUrl.value = resource.url || null
-        // 显示发布区域
-        showPublishSection.value = true
-        // 滚动到发布区域
-        nextTick(() => {
-          const publishSection = document.querySelector('.resource-publish-section')
-          if (publishSection) {
-            publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-        })
+
+      // 统一表单（无“纯文本/文件”双窗口）
+      publishMode.value = 'file'
+      uploadForm.value = {
+        title: resource.title,
+        description: resource.description || '',
+        subject: resource.subject,
+        chapter: resource.chapter || '',
+        type: resource.type || '',
+        difficulty: resource.difficulty || '',
+        tags: resource.tags ? resource.tags.join(',') : '',
+        status: resource.status || 'PUBLISHED',
+        duration: resource.duration || null,
+        content: resource.content || ''
       }
+      currentFileUrl.value = resource.url || null
+      selectedFile.value = null
+
+      showPublishSection.value = true
+      nextTick(() => {
+        const publishSection = document.querySelector('.resource-publish-section')
+        if (publishSection) {
+          publishSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+      })
     }
     
     // 删除资源
@@ -3883,33 +3700,9 @@ export default {
       }
     }
 
-    // 上传图片函数（改为使用简单上传接口，不依赖分片和 Redis）
-    const uploadImage = async (file, insertFn) => {
-      // 创建FormData对象
-      const formData = new FormData()
-      formData.append('file', file)
-      
-      try {
-        // 发送上传请求到新的简单图片上传接口
-        const response = await apiClient.post('/api/simple-upload/image', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        })
-        
-        // 检查响应结果
-        if (response.data.success) {
-          // 后端已经返回可直接访问的图片URL
-          const imageUrl = response.data.url
-          insertFn(imageUrl)
-        } else {
-          console.error('图片上传失败:', response.data.message)
-          alert('图片上传失败: ' + response.data.message)
-        }
-      } catch (error) {
-        console.error('图片上传异常:', error)
-        alert('图片上传异常: ' + error.message)
-      }
+    // 禁用富文本图片上传（全站：问答/回答等富文本不允许上传图片）
+    const uploadImage = async () => {
+      alert('已禁用富文本图片/视频等上传功能')
     }
 
     // 退出登录
@@ -3956,10 +3749,8 @@ export default {
       toolbarRef,
       editorConfig,
       answerEditorConfig,
-      textResourceEditorConfig,
       handleCreated,
       handleAnswerEditorCreated,
-      handleTextResourceEditorCreated,
       handleChange,
       handleAnswerChange,
       submittingQuestion,
@@ -4004,16 +3795,12 @@ export default {
       // 资源发布相关
       showPublishSection,
       publishMode,
-      textResourceForm,
-      textResourceEditorRef,
-      publishingTextResource,
+      // textResourceEditorRef 已废弃
       availableChapters,
       loadingChapters,
       chaptersLoadError,
-      handlePublishTextResource,
       handlePublishFileResource,
       loadChaptersForSubject,
-      resetTextForm,
       resetFileForm,
       triggerFileInput,
       clearSelectedFile,

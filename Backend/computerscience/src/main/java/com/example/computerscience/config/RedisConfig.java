@@ -44,13 +44,22 @@ public class RedisConfig {
      */
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
+        org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(RedisConfig.class);
+        logger.info("========== 开始配置Redis连接 ==========");
+        logger.info("Redis Host: {}", redisHost);
+        logger.info("Redis Port: {}", redisPort);
+        logger.info("Redis Password: {}", redisPassword != null && !redisPassword.trim().isEmpty() ? "***已设置***" : "未设置");
+        
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
         config.setHostName(redisHost);
         config.setPort(redisPort);
         if (redisPassword != null && !redisPassword.trim().isEmpty()) {
             config.setPassword(redisPassword);
         }
-        return new LettuceConnectionFactory(config);
+        
+        LettuceConnectionFactory factory = new LettuceConnectionFactory(config);
+        logger.info("========== Redis连接工厂配置完成 ==========");
+        return factory;
     }
 
     /**
@@ -59,6 +68,9 @@ public class RedisConfig {
      */
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
+        org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(RedisConfig.class);
+        logger.info("========== 开始配置RedisTemplate ==========");
+        
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
@@ -76,6 +88,16 @@ public class RedisConfig {
         template.setHashValueSerializer(jackson2JsonRedisSerializer);
 
         template.afterPropertiesSet();
+        
+        // 测试连接
+        try {
+            template.getConnectionFactory().getConnection().ping();
+            logger.info("========== Redis连接测试成功 ==========");
+        } catch (Exception e) {
+            logger.error("========== Redis连接测试失败: {} ==========", e.getMessage(), e);
+        }
+        
+        logger.info("========== RedisTemplate配置完成 ==========");
         return template;
     }
 

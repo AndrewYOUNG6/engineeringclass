@@ -37,6 +37,11 @@ public class ResourceController {
     
     @Autowired
     private com.example.computerscience.repository.ResourceRepository resourceRepository;
+    
+    @Autowired(required = false)
+    private com.example.computerscience.service.CacheService cacheService;
+    
+    // Attachment 模式已移除
 
     /**
      * 获取所有学习资源
@@ -211,6 +216,11 @@ public class ResourceController {
                     logger.error("========== 资源 {} 浏览量更新结果: 影响行数={} ==========", id, updated);
                     
                     if (updated > 0) {
+                        // 清除相关缓存，确保数据一致性
+                        if (cacheService != null) {
+                            cacheService.deleteResourceCache(id);
+                            cacheService.deletePopularResourcesCache(); // 清除热门资源缓存
+                        }
                         // 重新获取资源以获取最新的浏览量
                         resource = resourceService.getResourceByIdForView(id);
                         logger.error("========== 资源 {} 浏览量已更新，当前浏览量: {} ==========", id, resource.getViewCount());
@@ -285,6 +295,11 @@ public class ResourceController {
                 logger.error("========== 资源 {} 下载量更新结果: 影响行数={} ==========", id, updated);
                 
                 if (updated > 0) {
+                    // 清除相关缓存，确保数据一致性
+                    if (cacheService != null) {
+                        cacheService.deleteResourceCache(id);
+                        cacheService.deletePopularResourcesCache(); // 清除热门资源缓存
+                    }
                     // 重新获取资源以获取最新的下载量
                     resource = resourceService.getResourceByIdForView(id);
                     logger.error("========== 资源 {} 下载量已更新，当前下载量: {} ==========", id, resource.getDownloadCount());
@@ -335,10 +350,7 @@ public class ResourceController {
     }
 
     /**
-     * 创建学习资源（不包含文件上传）
-     * @param resource 资源对象
-     * @param userIdStr 用户ID（从请求头获取）
-     * @return 包含创建结果的响应
+     * 创建学习资源（纯文本或文件资源均可；文件资源请在创建前完成文件上传并填充 url/fileName/fileSize）
      */
     @PostMapping
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
@@ -356,12 +368,13 @@ public class ResourceController {
                     // 忽略格式错误
                 }
             }
-            
+
             Resource createdResource = resourceService.createResource(resource, userId);
             response.put("success", true);
             response.put("message", "创建学习资源成功");
             response.put("data", createdResource);
         } catch (Exception e) {
+            logger.error("创建学习资源失败", e);
             response.put("success", false);
             response.put("message", "创建学习资源失败: " + e.getMessage());
         }
@@ -369,19 +382,13 @@ public class ResourceController {
     }
 
     /**
-     * 更新学习资源
-     * 权限：教师只能更新自己发布的资源，管理员可以更新所有资源
-     * @param id 资源ID
-     * @param resource 更新的资源对象
-     * @param userIdStr 用户ID（从请求头获取，用于权限检查）
-     * @param userRole 用户角色（从请求头获取，用于权限检查）
-     * @return 包含更新结果的响应
+     * 更新学习资源（纯文本或文件资源均可；文件资源请在更新前完成文件上传并填充 url/fileName/fileSize）
      */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
     @LogOperation(operationType = "UPDATE", module = "RESOURCE", description = "更新学习资源")
     public Map<String, Object> updateResource(
-            @PathVariable Long id, 
+            @PathVariable Long id,
             @RequestBody Resource resource,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) {
@@ -427,6 +434,7 @@ public class ResourceController {
                 response.put("message", "更新失败");
             }
         } catch (Exception e) {
+            logger.error("更新学习资源失败", e);
             response.put("success", false);
             response.put("message", "更新学习资源失败: " + e.getMessage());
         }
@@ -512,7 +520,7 @@ public class ResourceController {
     @PreAuthorize("hasAnyRole('ROLE_TEACHER', 'ROLE_ADMIN')")
     @LogOperation(operationType = "UPLOAD", module = "RESOURCE", description = "上传资源文件")
     public Map<String, Object> uploadResourceFile(
-            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam("title") String title,
             @RequestParam(value = "description", required = false) String description,
             @RequestParam("subject") String subject,
@@ -523,39 +531,39 @@ public class ResourceController {
             @RequestParam(value = "chapter", required = false) String chapter,
             @RequestParam(value = "status", required = false, defaultValue = "PUBLISHED") String status,
             @RequestParam(value = "resourceId", required = false) Long resourceId,
+            @RequestParam(value = "content", required = false) String content,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            // 1. 上传文件（使用分片上传逻辑，但这里简化处理，直接上传整个文件）
-            // 注意：对于大文件，应该使用分片上传，这里先实现简单版本
-            String fileName = file.getOriginalFilename();
-            if (fileName == null || fileName.isEmpty()) {
-                response.put("success", false);
-                response.put("message", "文件名不能为空");
-                return response;
-            }
+            // 1) 可选上传文件：如果选择了文件，则用现有分片上传逻辑（单分片简化版）上传到COS
+            //    如果没选文件，则视为“纯文本资源”（只保存content）
+            FileUploadResponse uploadResponse = null;
+            String fileName = null;
+            if (file != null && !file.isEmpty()) {
+                fileName = file.getOriginalFilename();
+                if (fileName == null || fileName.isEmpty()) {
+                    response.put("success", false);
+                    response.put("message", "文件名不能为空");
+                    return response;
+                }
 
-            // 生成文件标识符
-            String fileIdentifier = fileName + "_" + System.currentTimeMillis();
-            
-            // 创建文件上传请求（简化版：将整个文件作为一个分片上传）
-            FileUploadRequest uploadRequest = new FileUploadRequest();
-            uploadRequest.setFile(file);
-            uploadRequest.setFileName(fileName);
-            uploadRequest.setFileIdentifier(fileIdentifier);
-            uploadRequest.setChunkNumber(1);
-            uploadRequest.setTotalChunks(1);
-            uploadRequest.setFileSize(file.getSize());
+                String fileIdentifier = fileName + "_" + System.currentTimeMillis();
+                FileUploadRequest uploadRequest = new FileUploadRequest();
+                uploadRequest.setFile(file);
+                uploadRequest.setFileName(fileName);
+                uploadRequest.setFileIdentifier(fileIdentifier);
+                uploadRequest.setChunkNumber(1);
+                uploadRequest.setTotalChunks(1);
+                uploadRequest.setFileSize(file.getSize());
 
-            // 上传文件
-            FileUploadResponse uploadResponse = uploadService.uploadChunk(uploadRequest);
-            
-            if (!uploadResponse.isSuccess() || uploadResponse.getFileUrl() == null) {
-                response.put("success", false);
-                response.put("message", "文件上传失败: " + uploadResponse.getMessage());
-                return response;
+                uploadResponse = uploadService.uploadChunk(uploadRequest);
+                if (!uploadResponse.isSuccess() || uploadResponse.getFileUrl() == null) {
+                    response.put("success", false);
+                    response.put("message", "文件上传失败: " + uploadResponse.getMessage());
+                    return response;
+                }
             }
 
             // 获取用户ID
@@ -601,10 +609,21 @@ public class ResourceController {
                 resource.setType(type);
                 resource.setStatus(status);
                 resource.setDifficulty(difficulty);
-                resource.setUrl(uploadResponse.getFileUrl()); // 更新文件URL
-                resource.setFileName(fileName); // 更新文件名
-                resource.setFileSize(file.getSize()); // 更新文件大小
+                // 有文件才更新文件字段
+                if (uploadResponse != null && file != null && !file.isEmpty()) {
+                    resource.setResourceMode("FILE");
+                    resource.setUrl(uploadResponse.getFileUrl()); // 更新文件URL
+                    resource.setFileName(fileName); // 更新文件名
+                    resource.setFileSize(file.getSize()); // 更新文件大小
+                } else {
+                    // 无文件：纯文本模式
+                    resource.setResourceMode("TEXT");
+                    resource.setUrl(null);
+                    resource.setFileName(null);
+                    resource.setFileSize(null);
+                }
                 resource.setDuration(duration != null ? duration : 0L);
+                resource.setContent(content != null ? content : resource.getContent());
                 
                 // 处理标签
                 if (tags != null && !tags.trim().isEmpty()) {
@@ -612,10 +631,10 @@ public class ResourceController {
                     resource.setTags(tagList);
                 }
                 
-                // 更新资源
+                // 更新资源（不更新附件关联）
                 Resource updatedResource = resourceService.updateResource(resourceId, resource);
                 response.put("success", true);
-                response.put("message", "文件上传并更新资源成功");
+                response.put("message", uploadResponse != null ? "文件上传并更新资源成功" : "更新资源成功");
                 response.put("data", updatedResource);
             } else {
                 // 创建新资源
@@ -625,12 +644,20 @@ public class ResourceController {
                 resource.setSubject(subject);
                 resource.setChapter(chapter); // 设置章节
                 resource.setType(type);
-                resource.setResourceMode("FILE"); // 文件资源
                 resource.setStatus(status); // 设置发布状态
                 resource.setDifficulty(difficulty);
-                resource.setUrl(uploadResponse.getFileUrl()); // 保存文件访问URL
-                resource.setFileName(fileName); // 保存原始文件名
-                resource.setFileSize(file.getSize()); // 保存文件大小
+                resource.setContent(content != null ? content : null);
+                if (uploadResponse != null && file != null && !file.isEmpty()) {
+                    resource.setResourceMode("FILE"); // 文件资源
+                    resource.setUrl(uploadResponse.getFileUrl()); // 保存文件访问URL
+                    resource.setFileName(fileName); // 保存原始文件名
+                    resource.setFileSize(file.getSize()); // 保存文件大小
+                } else {
+                    resource.setResourceMode("TEXT"); // 纯文本资源（无文件）
+                    resource.setUrl(null);
+                    resource.setFileName(null);
+                    resource.setFileSize(null);
+                }
                 resource.setDuration(duration != null ? duration : 0L);
                 resource.setDownloadCount(0);
                 resource.setViewCount(0);
@@ -643,10 +670,10 @@ public class ResourceController {
                     resource.setTags(new ArrayList<>());
                 }
 
-                // 保存资源（关联用户）
+                // 保存资源（关联用户，不绑定附件）
                 Resource createdResource = resourceService.createResource(resource, userId);
                 response.put("success", true);
-                response.put("message", "文件上传并创建资源成功");
+                response.put("message", uploadResponse != null ? "文件上传并创建资源成功" : "创建资源成功");
                 response.put("data", createdResource);
             }
             

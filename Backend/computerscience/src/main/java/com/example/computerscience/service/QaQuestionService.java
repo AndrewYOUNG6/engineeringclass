@@ -32,6 +32,9 @@ public class QaQuestionService {
     @Autowired
     private ViewCountService viewCountService;
     
+    @Autowired(required = false)
+    private CacheService cacheService;
+    
     private static final Logger logger = LogUtils.getLogger(QaQuestionService.class);
     
     /**
@@ -242,11 +245,37 @@ public class QaQuestionService {
     
     /**
      * 获取热门标签统计数据（按标签出现次数降序，返回前5名）
+     * 使用Redis缓存热门标签统计，减少数据库查询
      */
+    @SuppressWarnings("unchecked")
     public List<Object[]> getPopularTagStatistics() {
+        // 先尝试从Redis获取缓存
+        if (cacheService != null) {
+            Object cached = cacheService.getPopularTagsCache();
+            if (cached != null) {
+                org.slf4j.LoggerFactory.getLogger(QaQuestionService.class)
+                    .info("========== 从Redis缓存获取热门标签统计 ==========");
+                return (List<Object[]>) cached;
+            }
+        }
+        
+        // 缓存未命中，从数据库查询
+        org.slf4j.LoggerFactory.getLogger(QaQuestionService.class)
+            .info("========== 缓存未命中，从数据库查询热门标签统计 ==========");
         List<Object[]> allTags = qaQuestionRepository.countQuestionsByTagOrderByCount();
         // 返回前5名
-        return allTags.stream().limit(5).collect(java.util.stream.Collectors.toList());
+        List<Object[]> result = allTags.stream()
+                .limit(5)
+                .collect(java.util.stream.Collectors.toList());
+        
+        // 存入Redis缓存（30分钟过期）
+        if (cacheService != null) {
+            cacheService.setPopularTagsCache(result);
+            org.slf4j.LoggerFactory.getLogger(QaQuestionService.class)
+                .info("========== 热门标签统计已存入Redis缓存，数量={} ==========", result.size());
+        }
+        
+        return result;
     }
 }
 
