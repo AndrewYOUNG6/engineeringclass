@@ -379,4 +379,25 @@ public class ExamController {
         }
         return response;
     }
+
+    /**
+     * Get study time statistics for current user
+     */
+    @GetMapping("/study-time-stats")
+    public Map<String, Object> getStudyTimeStats(
+            @RequestHeader("X-User-Id") String userIdStr,
+            @RequestParam(required = false, defaultValue = "7") Integer days) {
+
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = getUser(userIdStr);
+            Map<String, Object> stats = examService.getStudyTimeStats(user, days);
+            response.put("success", true);
+            response.put("data", stats);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+        }
+        return response;
+    }
 }
