@@ -204,6 +204,15 @@ spring:
         min-idle: 0
         max-wait: -1ms
     database: 0
+  
+  # 缓存配置 - 如果Redis不可用，将自动降级为simple缓存
+  cache:
+    type: redis  # 优先使用Redis缓存
+    redis:
+      time-to-live: 7200000  # 2小时过期时间
+      cache-null-values: false
+      key-prefix: exam_platform
+      use-key-prefix: true
 
 # 服务器配置
 server:

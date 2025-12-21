@@ -68,14 +68,20 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     /**
      * 搜索：标题或描述包含关键词
      */
-    @Query("SELECT r FROM Resource r WHERE r.title LIKE %:keyword% OR r.description LIKE %:keyword%")
+    @Query("SELECT r FROM Resource r WHERE r.title LIKE CONCAT('%', :keyword, '%') OR r.description LIKE CONCAT('%', :keyword, '%')")
     List<Resource> searchByKeyword(@Param("keyword") String keyword);
     
     /**
      * 搜索：标题或描述包含关键词（分页）
      */
-    @Query("SELECT r FROM Resource r WHERE r.title LIKE %:keyword% OR r.description LIKE %:keyword%")
+    @Query("SELECT r FROM Resource r WHERE r.title LIKE CONCAT('%', :keyword, '%') OR r.description LIKE CONCAT('%', :keyword, '%')")
     Page<Resource> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+    
+    /**
+     * 搜索：标题或描述包含关键词（分页，指定状态）
+     */
+    @Query("SELECT r FROM Resource r WHERE (r.title LIKE CONCAT('%', :keyword, '%') OR r.description LIKE CONCAT('%', :keyword, '%')) AND r.status = :status")
+    Page<Resource> searchByKeywordAndStatus(@Param("keyword") String keyword, @Param("status") String status, Pageable pageable);
     
     /**
      * 增加浏览次数
@@ -135,9 +141,34 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     List<Resource> findBySubjectAndStatus(String subject, String status);
     
     /**
+     * 根据学科和状态查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndStatus(String subject, String status, Pageable pageable);
+    
+    /**
+     * 根据类型和状态查询资源（分页）
+     */
+    Page<Resource> findByTypeAndStatus(String type, String status, Pageable pageable);
+    
+    /**
+     * 根据学科、类型和状态查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndTypeAndStatus(String subject, String type, String status, Pageable pageable);
+    
+    /**
      * 根据学科、章节和状态查询资源
      */
     List<Resource> findBySubjectAndChapterAndStatus(String subject, String chapter, String status);
+    
+    /**
+     * 根据学科、章节和状态查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndChapterAndStatus(String subject, String chapter, String status, Pageable pageable);
+    
+    /**
+     * 根据学科、类型、章节和状态查询资源（分页）
+     */
+    Page<Resource> findBySubjectAndTypeAndChapterAndStatus(String subject, String type, String chapter, String status, Pageable pageable);
     
     /**
      * 根据创建者和状态查询资源

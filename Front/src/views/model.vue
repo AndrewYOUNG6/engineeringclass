@@ -725,7 +725,7 @@
               </div>
               
               <!-- 空状态 -->
-              <div v-else-if="filteredResources.length === 0" class="empty-state">
+              <div v-else-if="resources.length === 0" class="empty-state">
                 <div class="empty-icon">
                   <i class="fas fa-folder-open"></i>
                 </div>
@@ -880,19 +880,21 @@
               </div>
               
               <!-- 分页 -->
-              <div class="pagination" v-if="totalPages > 1">
+              <div class="pagination" v-if="totalResources > 0">
                 <button 
                   class="page-btn" 
                   @click="goToPage(currentPageNum - 1)" 
-                  :disabled="currentPageNum === 1"
+                  :disabled="currentPageNum === 1 || totalPages <= 1"
+                  v-if="totalPages > 1"
                 >
                   <i class="fas fa-chevron-left"></i> 上一页
                 </button>
-                <span class="page-info">第 {{ currentPageNum }} / {{ totalPages }} 页（共 {{ filteredResources.length }} 条）</span>
+                <span class="page-info">第 {{ currentPageNum }} / {{ totalPages }} 页（共 {{ totalResources }} 条）</span>
                 <button 
                   class="page-btn" 
                   @click="goToPage(currentPageNum + 1)" 
-                  :disabled="currentPageNum === totalPages"
+                  :disabled="currentPageNum === totalPages || totalPages <= 1"
+                  v-if="totalPages > 1"
                 >
                   下一页 <i class="fas fa-chevron-right"></i>
                 </button>
@@ -1947,41 +1949,50 @@ export default {
     const toggleSubject = (subject) => {
       const index = expandedSubjects.value.indexOf(subject)
       if (index > -1) {
+        // 收起科目
         expandedSubjects.value.splice(index, 1)
-        // 如果收起科目，清除章节选择
+        // 如果当前选中的学科是这个学科，清除章节和学科选择
         if (selectedSubject.value === subject) {
           selectedChapter.value = null
+          selectedSubject.value = null
         }
       } else {
+        // 展开科目
         expandedSubjects.value.push(subject)
+        // 设置 selectedSubject 用于 UI 高亮，但清除章节选择，这样不会触发过滤
+        selectedSubject.value = subject
+        selectedChapter.value = null // 清除章节选择，点击学科时不进行过滤
       }
-      selectedSubject.value = subject
       showPublishSection.value = false // 选择学科时关闭发布区域
+      // 不调用 loadResources()，因为清除 selectedChapter 后，应该显示所有资源
     }
     
     // 选择章节
     const selectChapter = async (subject, chapter) => {
+      // 中文学科名称到学科代码的映射
+      const subjectNameToCode = {
+        '数据结构': 'data-structure',
+        '操作系统': 'os',
+        '计算机网络': 'network',
+        '计算机组成原理': 'architecture',
+        '算法设计与分析': 'algorithm',
+        'C/C++程序设计': 'programming'
+      }
+      
+      // 根据中文学科名称找到对应的学科代码
+      selectedSubject.value = subjectNameToCode[subject] || null
       selectedChapter.value = chapter
       showPublishSection.value = false // 选择章节时关闭发布区域
-      // 根据科目和章节加载资源
-      await loadResourcesByChapter(subject, chapter)
+      currentPageNum.value = 1 // 重置到第一页
+      // 使用统一的loadResources函数，它会根据selectedChapter自动筛选
+      await loadResources()
     }
     
-    // 根据章节加载资源
+    // 根据章节加载资源（已废弃，现在使用loadResources统一处理）
     const loadResourcesByChapter = async (subject, chapter) => {
-      resourcesLoading.value = true
-      try {
-        const response = await apiClient.get(`/api/resources/subject/${encodeURIComponent(subject)}/chapter/${encodeURIComponent(chapter)}`)
-        if (response.data.success) {
-          resources.value = response.data.data || []
-        } else {
-          console.error('加载章节资源失败:', response.data.message)
-        }
-      } catch (error) {
-        console.error('加载章节资源失败:', error)
-      } finally {
-        resourcesLoading.value = false
-      }
+      // 这个方法保留用于兼容，但实际使用loadResources
+      currentPageNum.value = 1
+      await loadResources()
     }
     
     // 获取章节资源数量
@@ -2168,27 +2179,108 @@ export default {
       }
     }
 
-    // 加载学习资源
+    // 加载学习资源（使用分页接口）
     const loadResources = async () => {
       resourcesLoading.value = true
       try {
-        // 添加时间戳防止缓存
-        const response = await apiClient.get('/api/resources', {
-          params: {
-            _t: Date.now() // 防止缓存
+        // 构建查询参数
+        const params = {
+          page: currentPageNum.value - 1, // 后端从0开始，前端从1开始
+          size: pageSize.value,
+          _t: Date.now() // 防止缓存
+        }
+        
+        // 根据筛选条件添加参数
+        const subjectMap = {
+          'data-structure': '数据结构',
+          'os': '操作系统',
+          'network': '计算机网络',
+          'architecture': '计算机组成原理',
+          'algorithm': '算法设计与分析',
+          'programming': 'C/C++程序设计'
+        }
+        
+        // 定义不进行学科过滤的排序方式（仅在没有选择章节时生效）
+        const noSubjectFilterSorts = ['newest', 'popular', 'easy-hard', 'hard-easy']
+        
+        // 如果选择了章节，无论排序方式如何，都按章节过滤
+        if (selectedChapter.value && currentFilter.value !== 'my') {
+          const subjectName = subjectMap[selectedSubject.value]
+          if (subjectName) {
+            params.subject = subjectName
           }
-        })
+          params.chapter = selectedChapter.value
+        } 
+        // 如果没有选择章节，且排序方式不是"最新添加"、"热度排序"、"难度排序"，进行学科过滤
+        else if (!selectedChapter.value && currentFilter.value !== 'my' && !noSubjectFilterSorts.includes(sortBy.value) && selectedSubject.value) {
+          const subjectName = subjectMap[selectedSubject.value]
+          if (subjectName) {
+            params.subject = subjectName
+          }
+        }
+        // 如果没有选择章节，且排序方式是"最新添加"、"热度排序"、"难度排序"，不进行学科过滤，显示所有资源
+        
+        // 添加类型筛选
+        if (currentFilter.value !== 'all' && currentFilter.value !== 'my') {
+          const typeMap = {
+            'video': 'video',
+            'document': 'document',
+            'exercise': 'exercise',
+            'test': 'exercise'
+          }
+          const type = typeMap[currentFilter.value]
+          if (type) {
+            params.type = type
+          }
+        }
+        
+        // 添加搜索关键词
+        if (resourceSearchQuery.value && resourceSearchQuery.value.trim()) {
+          params.keyword = resourceSearchQuery.value.trim()
+        }
+        
+        // 添加排序参数
+        if (sortBy.value === 'newest') {
+          params.sortBy = 'createdAt'
+          params.sortDir = 'desc'
+        } else if (sortBy.value === 'popular') {
+          params.sortBy = 'viewCount'
+          params.sortDir = 'desc'
+        } else if (sortBy.value === 'easy-hard') {
+          // 难度从低到高
+          params.sortBy = 'difficulty'
+          params.sortDir = 'asc'
+        } else if (sortBy.value === 'hard-easy') {
+          // 难度从高到低
+          params.sortBy = 'difficulty'
+          params.sortDir = 'desc'
+        } else {
+          params.sortBy = 'createdAt'
+          params.sortDir = 'desc'
+        }
+        
+        // 调用分页接口
+        const response = await apiClient.get('/api/resources/page', { params })
+        
         if (response.data.success) {
-          const newResources = response.data.data || []
-          console.log('加载资源成功，共', newResources.length, '条资源')
-          resources.value = newResources
+          const pageData = response.data.data || {}
+          resources.value = pageData.content || []
+          totalResources.value = pageData.totalElements || 0
+          totalPages.value = pageData.totalPages || 1
+          console.log('加载资源成功，当前页:', currentPageNum.value, '共', totalResources.value, '条资源，', totalPages.value, '页')
         } else {
           console.error('加载资源失败:', response.data.message)
+          resources.value = []
+          totalResources.value = 0
+          totalPages.value = 1
         }
         // 加载推荐资源
         await fetchRecommendedResources()
       } catch (error) {
         console.error('加载资源失败:', error)
+        resources.value = []
+        totalResources.value = 0
+        totalPages.value = 1
       } finally {
         resourcesLoading.value = false
       }
@@ -2682,29 +2774,26 @@ export default {
     // 资源搜索相关
     const resourceSearchQuery = ref('')
     const currentPageNum = ref(1)
-    const pageSize = ref(6) // 每页最多展示6条资源
+    const pageSize = ref(20) // 每页最多展示20条资源（与后端默认值一致）
+    const totalResources = ref(0) // 总资源数（从后端获取）
+    const totalPages = ref(1) // 总页数（从后端获取）
     
     // 处理资源搜索
     const handleResourceSearch = () => {
       currentPageNum.value = 1 // 搜索时重置到第一页
+      loadResources() // 重新加载数据
     }
     
-    // 分页后的资源列表
+    // 分页后的资源列表（直接使用后端返回的数据，不再前端分页）
     const paginatedResources = computed(() => {
-      const start = (currentPageNum.value - 1) * pageSize.value
-      const end = start + pageSize.value
-      return filteredResources.value.slice(start, end)
-    })
-    
-    // 总页数
-    const totalPages = computed(() => {
-      return Math.ceil(filteredResources.value.length / pageSize.value)
+      return resources.value // 直接返回resources，因为后端已经分页了
     })
     
     // 跳转到指定页
     const goToPage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPageNum.value = page
+        loadResources() // 重新加载数据
         // 滚动到顶部
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }
@@ -3036,9 +3125,14 @@ export default {
       selectedResource.value = null
     }
     
-    // 监听筛选条件变化，重置页码
-    watch([selectedSubject, currentFilter, sortBy, resourceSearchQuery], () => {
+    // 监听筛选条件变化，重置页码并重新加载
+    // 改为监听 selectedChapter 而不是 selectedSubject，这样点击学科时不会触发加载
+    watch([selectedChapter, currentFilter, sortBy, resourceSearchQuery], () => {
       currentPageNum.value = 1
+      // 如果不是"我的发布"模式，重新加载资源
+      if (currentFilter.value !== 'my') {
+        loadResources()
+      }
     })
 
     // 处理回答问题按钮点击事件
@@ -3815,6 +3909,7 @@ export default {
       paginatedResources,
       currentPageNum,
       totalPages,
+      totalResources,
       goToPage,
       getResourceTypeIcon,
       getTextPreview,

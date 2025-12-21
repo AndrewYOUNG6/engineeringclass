@@ -9,6 +9,10 @@ import com.example.computerscience.service.UploadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -57,6 +61,89 @@ public class ResourceController {
             response.put("message", "获取学习资源成功");
             response.put("data", resources);
         } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 分页获取学习资源
+     * 所有用户都可以访问
+     * @param page 页码（从0开始，默认0）
+     * @param size 每页数量（默认20）
+     * @param subject 学科领域（可选）
+     * @param type 资源类型（可选）
+     * @param keyword 搜索关键词（可选）
+     * @param chapter 章节名称（可选）
+     * @param sortBy 排序字段（可选：createdAt, viewCount, downloadCount，默认createdAt）
+     * @param sortDir 排序方向（可选：asc, desc，默认desc）
+     * @return 包含分页资源列表的响应
+     */
+    @GetMapping("/page")
+    public Map<String, Object> getResourcesPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String subject,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String chapter,
+            @RequestParam(required = false, defaultValue = "createdAt") String sortBy,
+            @RequestParam(required = false, defaultValue = "desc") String sortDir) {
+        
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 构建排序
+            Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
+            Sort sort = Sort.by(direction, sortBy);
+            Pageable pageable = PageRequest.of(page, size, sort);
+            
+            Page<Resource> resourcePage;
+            
+            // 根据条件查询（优先级：keyword > chapter > type > subject）
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                // 搜索关键词（直接搜索已发布的资源）
+                resourcePage = resourceRepository.searchByKeywordAndStatus(keyword, "PUBLISHED", pageable);
+            } else if (subject != null && chapter != null && type != null) {
+                // 按学科、类型和章节（优先判断chapter，确保章节过滤生效）
+                resourcePage = resourceRepository.findBySubjectAndTypeAndChapterAndStatus(
+                    subject, type, chapter, "PUBLISHED", pageable);
+            } else if (subject != null && chapter != null) {
+                // 按学科和章节
+                resourcePage = resourceRepository.findBySubjectAndChapterAndStatus(
+                    subject, chapter, "PUBLISHED", pageable);
+            } else if (subject != null && type != null) {
+                // 按学科和类型
+                resourcePage = resourceRepository.findBySubjectAndTypeAndStatus(
+                    subject, type, "PUBLISHED", pageable);
+            } else if (subject != null) {
+                // 按学科
+                resourcePage = resourceRepository.findBySubjectAndStatus(
+                    subject, "PUBLISHED", pageable);
+            } else if (type != null) {
+                // 按类型
+                resourcePage = resourceRepository.findByTypeAndStatus(
+                    type, "PUBLISHED", pageable);
+            } else {
+                // 全部已发布资源
+                resourcePage = resourceRepository.findByStatus("PUBLISHED", pageable);
+            }
+            
+            // 构建响应
+            Map<String, Object> pageData = new HashMap<>();
+            pageData.put("content", resourcePage.getContent());
+            pageData.put("totalElements", resourcePage.getTotalElements());
+            pageData.put("totalPages", resourcePage.getTotalPages());
+            pageData.put("number", resourcePage.getNumber());
+            pageData.put("size", resourcePage.getSize());
+            pageData.put("first", resourcePage.isFirst());
+            pageData.put("last", resourcePage.isLast());
+            
+            response.put("success", true);
+            response.put("message", "获取学习资源成功");
+            response.put("data", pageData);
+        } catch (Exception e) {
+            logger.error("分页获取学习资源失败", e);
             response.put("success", false);
             response.put("message", "获取学习资源失败: " + e.getMessage());
         }
@@ -146,6 +233,77 @@ public class ResourceController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "搜索学习资源失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * 检查数据库中的资源统计信息（用于调试）
+     * 注意：此接口必须在 /{id} 之前，避免路由冲突
+     * @return 包含统计信息的响应
+     */
+    @GetMapping("/debug/stats")
+    public Map<String, Object> getResourceStats() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 获取所有资源（包括所有状态）
+            List<Resource> allResources = resourceRepository.findAll();
+            
+            // 统计信息
+            Map<String, Object> stats = new HashMap<>();
+            stats.put("totalCount", allResources.size());
+            
+            // 按状态统计
+            Map<String, Long> statusCount = new HashMap<>();
+            statusCount.put("PUBLISHED", allResources.stream().filter(r -> "PUBLISHED".equals(r.getStatus())).count());
+            statusCount.put("DRAFT", allResources.stream().filter(r -> "DRAFT".equals(r.getStatus())).count());
+            statusCount.put("NULL", allResources.stream().filter(r -> r.getStatus() == null).count());
+            stats.put("statusCount", statusCount);
+            
+            // 按学科统计
+            Map<String, Long> subjectCount = new HashMap<>();
+            allResources.forEach(r -> {
+                String subj = r.getSubject() != null ? r.getSubject() : "NULL";
+                subjectCount.put(subj, subjectCount.getOrDefault(subj, 0L) + 1);
+            });
+            stats.put("subjectCount", subjectCount);
+            
+            // 按类型统计
+            Map<String, Long> typeCount = new HashMap<>();
+            allResources.forEach(r -> {
+                String type = r.getType() != null ? r.getType() : "NULL";
+                typeCount.put(type, typeCount.getOrDefault(type, 0L) + 1);
+            });
+            stats.put("typeCount", typeCount);
+            
+            // 最近10条资源的简要信息
+            List<Map<String, Object>> recentResources = allResources.stream()
+                .sorted((a, b) -> {
+                    if (a.getCreatedAt() == null || b.getCreatedAt() == null) return 0;
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                })
+                .limit(10)
+                .map(r -> {
+                    Map<String, Object> info = new HashMap<>();
+                    info.put("id", r.getId());
+                    info.put("title", r.getTitle());
+                    info.put("subject", r.getSubject());
+                    info.put("status", r.getStatus());
+                    info.put("type", r.getType());
+                    info.put("createdAt", r.getCreatedAt());
+                    return info;
+                })
+                .collect(java.util.stream.Collectors.toList());
+            stats.put("recentResources", recentResources);
+            
+            response.put("success", true);
+            response.put("message", "统计信息获取成功");
+            response.put("data", stats);
+        } catch (Exception e) {
+            logger.error("获取资源统计信息失败", e);
+            response.put("success", false);
+            response.put("message", "获取统计信息失败: " + e.getMessage());
+            response.put("error", e.getClass().getName() + ": " + e.getMessage());
         }
         return response;
     }
@@ -849,7 +1007,7 @@ public class ResourceController {
         }
         return response;
     }
-    
+
     /**
      * 获取指定学科的所有章节列表
      * 所有用户都可以访问
@@ -883,4 +1041,5 @@ public class ResourceController {
         }
         return response;
     }
+
 }
