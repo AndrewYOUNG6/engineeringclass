@@ -60,142 +60,235 @@
       <!-- 主内容区域 - 使用互斥条件渲染 -->
       <main class="main-content">
         <!-- 首页 -->
-        <div v-show="currentPage === 'home'" class="page-container">
-          <div class="page-title">
-            <i class="fas fa-home"></i>首页
-          </div>
+        <!-- 首页 - Redesigned -->
+        <div v-show="currentPage === 'home'" class="page-container home-v2">
           
-          <!-- Hero区域 -->
-          <section class="hero">
-            <h1 class="hero-title">计算机专业考研一站式学习平台</h1>
-            <p class="hero-subtitle">精选408考研核心内容，海量真题与详解，专业学习社区，助你高效备考</p>
-            <div class="search-box">
-              <input type="text" placeholder="搜索科目、知识点或题目..." v-model="searchQuery">
-              <button @click="performSearch"><i class="fas fa-search"></i> 搜索</button>
+          <!-- Hero Section V2 - Typography & Layout Updated -->
+          <section class="hero-v2">
+            <div class="hero-content">
+              <div class="hero-text">
+                <h1 class="hero-greeting">
+                  <span v-if="userInfo && userInfo.name">早安，{{ userInfo.name }}! 🌞</span>
+                  <span v-else>你好，考研人! 👋</span>
+                </h1>
+                <p class="hero-quote">"既然选择了远方，便只顾风雨兼程。"</p>
+                <div class="hero-stats" v-if="userInfo">
+                   <!-- Only show exam countdown here, move others to widgets -->
+                  <div class="stat-pill">
+                    <i class="fas fa-bullseye"></i> 距离考研仅剩 <span class="highlight">372</span> 天
+                  </div>
+                </div>
+              </div>
+              <div class="hero-search">
+                  <!-- Larger search bar -->
+                <div class="glass-search-bar huge">
+                  <i class="fas fa-search"></i>
+                  <input type="text" placeholder="搜索知识点、真题、或者是你的错题..." v-model="searchQuery" @keyup.enter="performSearch">
+                  <button @click="performSearch">Go</button>
+                </div>
+              </div>
             </div>
+            <!-- Decorative Background Elements -->
+            <div class="hero-bg-circle c1"></div>
+            <div class="hero-bg-circle c2"></div>
           </section>
-          
-          <!-- 轮播图区域 -->
-          <section class="carousel-section">
-            <div class="carousel-container">
-              <!-- 轮播图 -->
-              <div 
-                class="carousel-wrapper" 
-                v-if="carouselImages.length > 0"
-                @mouseenter="stopCarouselAutoPlay"
-                @mouseleave="startCarouselAutoPlay"
-              >
-                <div class="carousel-slides" :style="{ transform: `translateX(-${currentCarouselIndex * 100}%)` }">
-                  <div 
-                    v-for="(image, index) in carouselImages" 
-                    :key="image.id || index"
-                    class="carousel-slide"
-                    @click="handleCarouselClick(image)"
-                  >
-                    <img :src="getImageUrl(image.url)" :alt="image.title || '轮播图'" />
-                    <div v-if="image.title || image.description" class="carousel-caption">
-                      <h3 v-if="image.title">{{ image.title }}</h3>
-                      <p v-if="image.description">{{ image.description }}</p>
+
+          <!-- NEW: Featured Carousel -->
+          <section class="featured-carousel-section">
+             <div class="carousel-container">
+                <div class="carousel-track" :style="{ transform: `translateX(-${currentSlide * 100}%)` }">
+                   <!-- Slide 1: Welcome -->
+                   <div class="carousel-slide slide-1">
+                      <div class="slide-content">
+                         <h2>研途漫漫，亦是灿灿</h2>
+                         <p>新版首页上线，助你高效备考，一战成硕！</p>
+                         <button class="slide-btn" @click="switchPage('exam-simulation')">立即刷题</button>
+                      </div>
+                   </div>
+                   <!-- Slide 2: Review Mistake -->
+                   <div class="carousel-slide slide-2">
+                      <div class="slide-content">
+                         <h2>温故而知新</h2>
+                         <p>错题本功能升级，智能推荐复习计划。</p>
+                         <button class="slide-btn" @click="switchPage('wrong-questions')">查看错题</button>
+                      </div>
+                   </div>
+                   <!-- Slide 3: Resources -->
+                   <div class="carousel-slide slide-3">
+                      <div class="slide-content">
+                         <h2>海量资料免费阅</h2>
+                         <p>涵盖数据结构、操作系统等核心课程精华讲义。</p>
+                         <button class="slide-btn" @click="switchPage('learning-resources')">浏览资料</button>
+                      </div>
+                   </div>
+                </div>
+                <div class="carousel-indicators">
+                   <span v-for="(n, index) in 3" :key="index" :class="{ active: currentSlide === index }" @click="setSlide(index)"></span>
+                </div>
+             </div>
+          </section>
+
+          <!-- Main Dashboard Grid -->
+          <div class="dashboard-grid">
+            
+            <!-- Left Column: Primary Actions & Content -->
+            <div class="dashboard-left">
+              
+              <!-- Quick Actions Grid -->
+              <section class="dashboard-section">
+                <div class="section-header">
+                  <h3>🚀 快速开始</h3>
+                </div>
+                <div class="quick-actions-grid">
+                  <div class="action-card primary" @click="switchPage('exam-simulation')">
+                    <div class="icon-box"><i class="fas fa-pencil-alt"></i></div>
+                    <div class="action-info">
+                      <h4>智能刷题</h4>
+                      <p>随机/专项练习</p>
+                    </div>
+                  </div>
+                  <div class="action-card success" @click="switchPage('wrong-questions')">
+                    <div class="icon-box"><i class="fas fa-book-open"></i></div>
+                    <div class="action-info">
+                      <h4>错题回顾</h4>
+                      <p>消灭薄弱点</p>
+                    </div>
+                  </div>
+                  <div class="action-card info" @click="switchPage('learning-resources')">
+                    <div class="icon-box"><i class="fas fa-layer-group"></i></div>
+                    <div class="action-info">
+                      <h4>知识宝库</h4>
+                      <p>全科资料查阅</p>
+                    </div>
+                  </div>
+                  <div class="action-card warning" @click="switchPage('qa')">
+                    <div class="icon-box"><i class="fas fa-comments"></i></div>
+                    <div class="action-info">
+                      <h4>疑难解答</h4>
+                      <p>社区互助讨论</p>
                     </div>
                   </div>
                 </div>
+              </section>
+
+              <!-- Recent/Recommended Tabs -->
+              <section class="dashboard-section">
+                <div class="section-header tabs-header">
+                  <div class="tab-btn" :class="{ active: recommendationTab === 'popular' }" @click="recommendationTab = 'popular'">🔥 热门推荐</div>
+                   <div class="tab-btn" :class="{ active: recommendationTab === 'review' }" @click="recommendationTab = 'review'" v-if="userInfo">📋 智能复习</div>
+                </div>
                 
-                <!-- 左右切换按钮 -->
-                <button class="carousel-btn carousel-btn-prev" @click="prevCarousel" v-if="carouselImages.length > 1">
-                  <i class="fas fa-chevron-left"></i>
-                </button>
-                <button class="carousel-btn carousel-btn-next" @click="nextCarousel" v-if="carouselImages.length > 1">
-                  <i class="fas fa-chevron-right"></i>
-                </button>
-                
-                <!-- 指示器 -->
-                <div class="carousel-indicators" v-if="carouselImages.length > 1">
-                  <span 
-                    v-for="(image, index) in carouselImages" 
-                    :key="index"
-                    class="indicator"
-                    :class="{ active: currentCarouselIndex === index }"
-                    @click="goToCarousel(index)"
-                  ></span>
+                <div class="resource-list-v2" v-if="resourcesLoading">
+                   <div class="loading-placeholder">
+                      <i class="fas fa-spinner fa-spin"></i> 加载推荐中...
+                   </div>
+                </div>
+
+                <!-- Popular Resources List -->
+                <div class="resource-list-v2" v-else-if="recommendationTab === 'popular'">
+                  <div class="resource-item-v2" v-for="res in recommendedResources" :key="res.id">
+                    <div class="res-icon" :class="getResourceTypeClass(res.type)">
+                       <i :class="getResourceTypeIcon(res)"></i>
+                    </div>
+                    <div class="res-content">
+                      <h4 @click="previewResource(res)">{{ res.title }}</h4>
+                      <div class="res-meta">
+                        <span><i class="fas fa-eye"></i> {{ res.viewCount || 0 }}</span>
+                        <span class="tag">{{ res.subject }}</span>
+                      </div>
+                    </div>
+                    <button class="btn-sm" @click="previewResource(res)">查看</button>
+                  </div>
+                  <div v-if="recommendedResources.length === 0" class="empty-text">暂无热门推荐</div>
+                </div>
+
+                <!-- Review Recommendation List -->
+                 <div class="resource-list-v2" v-else-if="recommendationTab === 'review'">
+                    <div class="resource-item-v2" v-for="mistake in recommendedReviews" :key="mistake.id">
+                       <div class="res-icon exam"><i class="fas fa-times-circle" style="color:#e53e3e"></i></div>
+                       <div class="res-content">
+                          <h4>{{ mistake.question?.content ? (mistake.question.content.substring(0, 30) + '...') : '未知题目' }}</h4>
+                          <div class="res-meta">
+                             <span style="color:#e53e3e">掌握度: {{ mistake.masteryLevel || 0 }}%</span>
+                             <span class="tag">{{ mistake.question?.knowledgePoint || '未分类' }}</span>
+                          </div>
+                       </div>
+                       <button class="btn-sm" @click="startReview(mistake)">复习</button>
+                    </div>
+                    <div v-if="recommendedReviews.length === 0" class="empty-text">太棒了！暂无待复习的错题。</div>
+                 </div>
+              </section>
+
+            </div>
+
+            <!-- Right Column: Stats & Calendar -->
+            <div class="dashboard-right">
+              
+              <!-- User Stats Card -->
+              <div class="widget-card stats-widget">
+                <div class="widget-header">
+                  <h3>📊 学习数据</h3>
+                </div>
+                <div class="stats-grid-v2">
+                  <div class="stat-item">
+                    <span class="stat-val">{{ userStats?.totalExams || 0 }}</span>
+                    <span class="stat-label">试卷</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-val">{{ userStats?.mistakeCount || 0 }}</span>
+                    <span class="stat-label">错题</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-val">{{ userStats?.averageScore || 0 }}</span>
+                    <span class="stat-label">平均分</span>
+                  </div>
+                </div>
+                 <!-- Score Trend Chart -->
+                 <div class="score-trend-chart" ref="scoreTrendChart" style="height: 120px; margin-top: 1rem;"></div>
+              </div>
+
+               <!-- Calendar Widget -->
+               <div class="widget-card calendar-widget">
+                <div class="widget-header">
+                  <h3>📅 备考日历</h3>
+                  <div class="calendar-nav">
+                    <button @click="prevMonth" class="cal-nav-btn">
+                      <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span class="current-month">{{ currentCalendarMonth }}</span>
+                    <button @click="nextMonth" class="cal-nav-btn">
+                      <i class="fas fa-chevron-right"></i>
+                    </button>
+                  </div>
+                </div>
+                <!-- Dynamic calendar -->
+                <div class="simple-calendar">
+                    <div class="cal-week-row header">
+                        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+                    </div>
+                    <div class="cal-week-row" v-for="(week, index) in calendarWeeks" :key="index">
+                        <span 
+                          v-for="(day, dayIndex) in week" 
+                          :key="dayIndex"
+                          :class="{ 
+                            'dim': !day.isCurrentMonth, 
+                            'today': day.isToday,
+                            'has-activity': day.hasActivity
+                          }"
+                          @click="selectDate(day)"
+                        >
+                          {{ day.date }}
+                        </span>
+                    </div>
+                </div>
+                <div class="countdown-mini">
+                    <span>距离初试还有 <strong>{{ daysUntilExam }}</strong> 天</span>
                 </div>
               </div>
-              
-              <!-- 空状态 -->
-              <div v-else class="carousel-empty">
-                <i class="fas fa-images"></i>
-                <p>暂无轮播图</p>
-              </div>
-              
-              <!-- 管理员/教师上传按钮 -->
-              <div v-if="isInstructor || isAdmin" class="carousel-admin-panel">
-                <button class="btn btn-primary" @click="showCarouselUploadModal = true">
-                  <i class="fas fa-plus"></i> 上传轮播图
-                </button>
-                <button class="btn btn-outline" @click="showCarouselManageModal = true" v-if="carouselImages.length > 0">
-                  <i class="fas fa-cog"></i> 管理轮播图
-                </button>
-              </div>
-            </div>
-          </section>
-        
-        <!-- 核心功能区域 -->
-        <section class="features">
-          <h2 class="section-title">核心学习功能</h2>
-          <div class="feature-cards">
-            <!-- 学习资料 -->
-            <div class="card">
-              <div class="card-img">
-                <img src="https://images.unsplash.com/photo-1546552087-8190891036be?auto=format&fit=crop&w=500" alt="学习资料">
-              </div>
-              <div class="card-body">
-                <i class="fas fa-book-reader card-icon"></i>
-                <h3 class="card-title">系统性学习资料</h3>
-                <p class="card-text">数据结构、操作系统、组成原理、计算机网络四大核心科目完整知识体系，覆盖所有考点重难点，层层递进式学习路径。</p>
-                <button class="btn btn-outline" @click="switchPage('learning-resources')">开始学习</button>
-              </div>
-            </div>
-            
-            <!-- 真题练习 -->
-            <div class="card">
-              <div class="card-img">
-                <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=500" alt="真题练习">
-              </div>
-              <div class="card-body">
-                <i class="fas fa-file-code card-icon"></i>
-                <h3 class="card-title">真题严选精练</h3>
-                <p class="card-text">20年经典考研真题，专业解析与完整答案，智能组卷与模拟考试，考点练习与错题回顾，针对性提升能力。</p>
-                <button class="btn btn-outline">开始练习</button>
-              </div>
-            </div>
-            
-            <!-- 难点解析 -->
-            <div class="card">
-              <div class="card-img">
-                <img src="https://images.unsplash.com/photo-1533750349088-cd871a92f312?auto=format&fit=crop&w=500" alt="难点解析">
-              </div>
-              <div class="card-body">
-                <i class="fas fa-graduation-cap card-icon"></i>
-                <h3 class="card-title">考点难点解析</h3>
-                <p class="card-text">视频精讲、图文详解、知识图谱，突破学习瓶颈。常见混淆点清晰辨析，易错点深度剖析，提升学习效率。</p>
-                <button class="btn btn-outline">立即探索</button>
-              </div>
-            </div>
-            
-            <!-- 学习社区 -->
-            <div class="card">
-              <div class="card-img">
-                <img src="https://images.unsplash.com/photo-1607789382281-e427c937dfde?auto=format&fit=crop&w=500" alt="学习社区">
-              </div>
-              <div class="card-body">
-                <i class="fas fa-comments card-icon"></i>
-                <h3 class="card-title">学习互助社区</h3>
-                <p class="card-text">与考友共同讨论学习难题，分享备考经验，获得导师专业解答。组队学习，相互监督，一路同行。</p>
-                <button class="btn btn-outline" @click="switchPage('qa')">加入讨论</button>
-              </div>
+
             </div>
           </div>
-        </section>
-      </div>
+        </div>
       
         <!-- 学习资源模块 -->
         <div v-show="currentPage === 'learning-resources'" class="page-container">
@@ -1669,6 +1762,14 @@ export default {
     
     // 提问相关状态
     const showAskModal = ref(false)
+    
+    // Home V2 Data
+    const recommendedResources = ref([]) // Top popular resources
+    const recommendedReviews = ref([]) // Mistake review plan
+    const recommendationTab = ref('popular') // 'popular' or 'review'
+    const currentSlide = ref(0)
+    const carouselInterval = ref(null)
+    const userStats = ref({ totalExams: 0, mistakeCount: 0, averageScore: 0 }) // User statistics for dashboard
     const showQuestionDetailModal = ref(false)
     const showAnswerModal = ref(false)
     const submittingQuestion = ref(false)
@@ -1685,6 +1786,13 @@ export default {
     })
     const tagInput = ref('')
     const selectedQuestion = ref({})
+    const scoreTrendChart = ref(null) // ECharts instance for score trend
+    
+    // Calendar state
+    const currentCalendarYear = ref(new Date().getFullYear())
+    const currentCalendarMonth = ref(new Date().getMonth()) // 0-11
+    const calendarWeeks = ref([])
+    const daysUntilExam = ref(0)
     
     // wangEditor相关状态
     const editorRef = ref()
@@ -1780,6 +1888,125 @@ export default {
       const role = userRole.value?.toLowerCase()
       return role === 'admin'
     })
+    
+    // Calendar computed properties
+    const currentCalendarMonthDisplay = computed(() => {
+      const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', 
+                         '七月', '八月', '九月', '十月', '十一月', '十二月']
+      return `${currentCalendarYear.value}年 ${monthNames[currentCalendarMonth.value]}`
+    })
+    
+    // Generate calendar weeks
+    const generateCalendar = () => {
+      const year = currentCalendarYear.value
+      const month = currentCalendarMonth.value
+      const today = new Date()
+      
+      // First day of the month
+      const firstDay = new Date(year, month, 1)
+      const firstDayOfWeek = firstDay.getDay() // 0 = Sunday
+      
+      // Last day of the month
+      const lastDay = new Date(year, month + 1, 0)
+      const lastDate = lastDay.getDate()
+      
+      // Previous month's last date
+      const prevMonthLastDate = new Date(year, month, 0).getDate()
+      
+      const weeks = []
+      let currentWeek = []
+      
+      // Fill in previous month's dates
+      for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+        currentWeek.push({
+          date: prevMonthLastDate - i,
+          isCurrentMonth: false,
+          isToday: false,
+          hasActivity: false
+        })
+      }
+      
+      // Fill in current month's dates
+      for (let date = 1; date <= lastDate; date++) {
+        const isToday = today.getFullYear() === year && 
+                       today.getMonth() === month && 
+                       today.getDate() === date
+        
+        currentWeek.push({
+          date,
+          isCurrentMonth: true,
+          isToday,
+          hasActivity: false // TODO: Check if user has activity on this date
+        })
+        
+        if (currentWeek.length === 7) {
+          weeks.push(currentWeek)
+          currentWeek = []
+        }
+      }
+      
+      // Fill in next month's dates
+      if (currentWeek.length > 0) {
+        let nextDate = 1
+        while (currentWeek.length < 7) {
+          currentWeek.push({
+            date: nextDate++,
+            isCurrentMonth: false,
+            isToday: false,
+            hasActivity: false
+          })
+        }
+        weeks.push(currentWeek)
+      }
+      
+      calendarWeeks.value = weeks
+    }
+    
+    // Calendar navigation
+    const prevMonth = () => {
+      if (currentCalendarMonth.value === 0) {
+        currentCalendarMonth.value = 11
+        currentCalendarYear.value--
+      } else {
+        currentCalendarMonth.value--
+      }
+      generateCalendar()
+    }
+    
+    const nextMonth = () => {
+      if (currentCalendarMonth.value === 11) {
+        currentCalendarMonth.value = 0
+        currentCalendarYear.value++
+      } else {
+        currentCalendarMonth.value++
+      }
+      generateCalendar()
+    }
+    
+    const selectDate = (day) => {
+      if (day.isCurrentMonth) {
+        console.log('Selected date:', day.date)
+        // TODO: Show activities for this date
+      }
+    }
+    
+    // Calculate days until exam (假设考研时间是每年12月底)
+    const calculateDaysUntilExam = () => {
+      const today = new Date()
+      const currentYear = today.getFullYear()
+      // 假设考研日期是下一年的12月25日
+      let examDate = new Date(currentYear + 1, 11, 25) // 2025-12-25
+      
+      // 如果今年还没到12月25日,就用今年的
+      const thisYearExam = new Date(currentYear, 11, 25)
+      if (today < thisYearExam) {
+        examDate = thisYearExam
+      }
+      
+      const diffTime = examDate - today
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+      daysUntilExam.value = diffDays
+    }
 
     // 在组件挂载时获取用户信息并验证页面状态
     onMounted(async () => {
@@ -1835,6 +2062,20 @@ export default {
         await loadQuestions()
         await fetchStatistics()
         await fetchTagStatistics()
+      }
+      
+      // Home V2 Init
+      if (currentPage.value === 'home') {
+          startCarousel();
+          fetchRecommendedResources();
+          if (userInfo.value) {
+             fetchReviewPlan();
+             // Initialize score trend chart
+             initScoreTrendChart();
+          }
+          // Initialize calendar
+          generateCalendar();
+          calculateDaysUntilExam();
       }
       
       // 使用nextTick确保DOM完全渲染后再初始化图表
@@ -2063,7 +2304,66 @@ export default {
       }
     }
 
-    // 根据当前页面执行不同的搜索
+    // Home V2 Methods
+    const setSlide = (index) => {
+        currentSlide.value = index;
+    }
+
+    const startCarousel = () => {
+        // Clear existing interval if any
+        stopCarousel();
+        carouselInterval.value = setInterval(() => {
+            currentSlide.value = (currentSlide.value + 1) % 3;
+        }, 5000);
+    }
+
+    const stopCarousel = () => {
+        if (carouselInterval.value) {
+            clearInterval(carouselInterval.value);
+            carouselInterval.value = null;
+        }
+    }
+
+    const fetchRecommendedResources = async () => {
+        try {
+            resourcesLoading.value = true;
+            const res = await apiClient.get('/api/resources/recommended');
+            if (res.data.success) {
+                recommendedResources.value = res.data.data || [];
+            }
+        } catch (error) {
+            console.error('Failed to fetch recommended resources', error);
+        } finally {
+            resourcesLoading.value = false;
+        }
+    }
+
+    const fetchReviewPlan = async () => {
+        if (!userInfo.value) return;
+        try {
+            const res = await apiClient.get('/api/mistakes/review-plan', {
+                 headers: { 'X-User-Id': userInfo.value.id }
+            });
+            if (res.data.success) {
+                recommendedReviews.value = res.data.data || [];
+                // Auto switch to review tab if there are mistakes
+                if (recommendedReviews.value.length > 0) {
+                    recommendationTab.value = 'review';
+                }
+            }
+        } catch (error) {
+            console.error('Failed to fetch review plan', error);
+        }
+    }
+
+    const startReview = (mistake) => {
+        // Navigate or start review session
+        // For now, just go to wrong questions page
+        switchPage('wrong-questions');
+    }
+
+
+
     const performSearch = async () => {
       const query = searchQuery.value.trim()
       if (!query) {
@@ -3081,24 +3381,11 @@ export default {
       }
     })
     
-    // 推荐资源数据（从后端获取）
-    const recommendedResources = ref([])
+    // 推荐资源数据（已在上方定义，此处删除重复声明）
     
-    // 获取推荐资源（从后端获取，按浏览量排序前5名）
-    const fetchRecommendedResources = async () => {
-      try {
-        const response = await apiClient.get('/api/resources/recommended')
-        if (response.data.success) {
-          recommendedResources.value = response.data.data || []
-        } else {
-          console.error('获取推荐资源失败:', response.data.message)
-          recommendedResources.value = []
-        }
-      } catch (error) {
-        console.error('获取推荐资源失败:', error)
-        recommendedResources.value = []
-      }
-    }
+    // 获取推荐资源（已在上方定义，此处删除重复声明）
+
+
     
     // 获取学科资源数量
     const getSubjectCount = (subjectName) => {
@@ -3821,6 +4108,95 @@ export default {
       router.push('/profile')
     }
 
+    // Initialize score trend chart
+    const initScoreTrendChart = async () => {
+      try {
+        // Fetch exam history
+        const response = await apiClient.get('/api/exam/history', {
+          headers: {
+            'X-User-Id': userInfo.value?.id
+          }
+        })
+        
+        if (response.data.success && response.data.data) {
+          const examHistory = response.data.data.slice(0, 10).reverse() // Last 10 exams, oldest first
+          
+          // Update userStats
+          if (examHistory.length > 0) {
+            const totalScore = examHistory.reduce((sum, exam) => sum + (exam.totalScore || 0), 0)
+            userStats.value.totalExams = examHistory.length
+            userStats.value.averageScore = Math.round(totalScore / examHistory.length)
+          }
+          
+          // Prepare chart data
+          const dates = examHistory.map((exam, index) => `第${index + 1}次`)
+          const scores = examHistory.map(exam => exam.totalScore || 0)
+          
+          // Initialize chart
+          nextTick(() => {
+            if (scoreTrendChart.value) {
+              const chartInstance = echarts.init(scoreTrendChart.value)
+              chartInstance.setOption({
+                tooltip: {
+                  trigger: 'axis',
+                  formatter: '{b}: {c}分'
+                },
+                grid: {
+                  left: '10%',
+                  right: '10%',
+                  top: '15%',
+                  bottom: '15%'
+                },
+                xAxis: {
+                  type: 'category',
+                  data: dates,
+                  axisLabel: {
+                    fontSize: 10
+                  }
+                },
+                yAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    fontSize: 10
+                  }
+                },
+                series: [{
+                  data: scores,
+                  type: 'line',
+                  smooth: true,
+                  lineStyle: {
+                    color: '#0a84ff',
+                    width: 2
+                  },
+                  itemStyle: {
+                    color: '#0a84ff'
+                  },
+                  areaStyle: {
+                    color: {
+                      type: 'linear',
+                      x: 0,
+                      y: 0,
+                      x2: 0,
+                      y2: 1,
+                      colorStops: [{
+                        offset: 0,
+                        color: 'rgba(10, 132, 255, 0.3)'
+                      }, {
+                        offset: 1,
+                        color: 'rgba(10, 132, 255, 0.05)'
+                      }]
+                    }
+                  }
+                }]
+              })
+            }
+          })
+        }
+      } catch (error) {
+        console.error('Failed to load score trend:', error)
+      }
+    }
+
     return {
       currentPage,
       userRole,
@@ -3927,7 +4303,14 @@ export default {
       recordResourceView,
       recentResources,
       recommendedResources,
+      recommendedReviews,
+      recommendationTab,
+      currentSlide,
+      setSlide,
+      startReview,
+      viewResource,
       getSubjectCount,
+      userStats,
       showResourcePreview,
       selectedResource,
       closeResourcePreview,
@@ -3954,7 +4337,6 @@ export default {
       handleAnswerAccepted,
       handleAnswerDeleted,
       handleAnswerUpdated,
-      viewResource,
       // 轮播图相关
       carouselImages,
       currentCarouselIndex,
@@ -3975,7 +4357,16 @@ export default {
       moveCarouselDown,
       saveCarouselOrder,
       getImageUrl,
-      handleCarouselClick
+      handleCarouselClick,
+      scoreTrendChart,
+      initScoreTrendChart,
+      // Calendar
+      currentCalendarMonth: currentCalendarMonthDisplay,
+      calendarWeeks,
+      daysUntilExam,
+      prevMonth,
+      nextMonth,
+      selectDate
     }
   }
 }
@@ -6605,5 +6996,672 @@ body {
 .editor-wrapper .w-e-text-container {
   min-height: 300px;
 }
+/* 新首页样式 */
+.quick-section { margin: 3rem 0; }
+.quick-btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.5rem; }
+.qbtn { background: white; border: 1px solid #e0e0e0; border-radius: 1rem; padding: 2rem 1rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+.qbtn:hover { border-color: #0a84ff; box-shadow: 0 2px 8px rgba(10,132,255,0.15); transform: translateY(-2px); }
+.qicon { font-size: 3rem; margin-bottom: 0.8rem; }
+.qbtn div:last-child { font-size: 1.3rem; color: #333; font-weight: 500; }
 
+.home-main { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; margin: 3rem 0; }
+.hcard { background: white; border: 1px solid #e0e0e0; border-radius: 1rem; padding: 2rem; margin-bottom: 2rem; }
+.hcard-title { font-size: 1.6rem; margin-bottom: 1.5rem; color: #333; font-weight: 600; }
+
+.rec-list { display: flex; flex-direction: column; gap: 1.2rem; }
+.rec-item { padding: 1.2rem; border: 1px solid #f0f0f0; border-radius: 0.8rem; cursor: pointer; transition: all 0.2s; }
+.rec-item:hover { border-color: #0a84ff; background: #f8f9fa; }
+.rec-name { font-size: 1.4rem; color: #333; margin-bottom: 0.6rem; font-weight: 500; }
+.rec-tags { display: flex; gap: 0.8rem; }
+.rec-tags span { font-size: 1.2rem; padding: 0.3rem 0.8rem; border-radius: 0.4rem; background: #f0f0f0; color: #666; }
+
+.stats-boxes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2rem; }
+.sbox { text-align: center; padding: 1.5rem; border: 1px solid #f0f0f0; border-radius: 0.8rem; }
+.snum { font-size: 2.8rem; color: #0a84ff; font-weight: 600; margin-bottom: 0.5rem; }
+.slabel { font-size: 1.3rem; color: #666; }
+
+.mini-cal { margin-top: 1rem; }
+.cal-head { text-align: center; margin-bottom: 1rem; font-size: 1.4rem; font-weight: 500; }
+.cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.4rem; margin-bottom: 0.4rem; }
+.cal-days div { text-align: center; font-size: 1.2rem; color: #999; padding: 0.5rem 0; font-weight: 500; }
+.cal-dates { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.4rem; }
+.cdate { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; border-radius: 0.5rem; cursor: pointer; }
+.cdate.today { background: #0a84ff; color: white; font-weight: 600; }
+
+.countdown-wrap { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #f0f0f0; }
+.cd-item { display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 0; }
+.cd-item span:first-child { font-size: 1.3rem; color: #666; }
+.cd-num { font-size: 1.6rem; color: #ff6b00; font-weight: 600; }
+
+@media (max-width: 1200px) { 
+  .home-main { grid-template-columns: 1fr; }
+  .quick-btns { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) { 
+  .quick-btns { grid-template-columns: repeat(2, 1fr); }
+  .stats-boxes { grid-template-columns: 1fr; }
+}
+
+</style>
+
+<style scoped>
+/* Reset & Variables for Home V2 */
+.home-v2 {
+  --primary-color: #667eea;
+  --secondary-color: #764ba2;
+  --text-dark: #2d3748;
+  --text-gray: #718096;
+  --bg-light: #f7fafc;
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: var(--text-dark);
+}
+
+/* Hero Section V2 */
+.hero-v2 {
+  position: relative;
+  background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); /* Fresh gradient */
+  padding: 4rem 2rem;
+  border-radius: 1rem;
+  margin-bottom: 2rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  box-shadow: 0 10px 30px rgba(102, 126, 234, 0.15);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.5rem;
+}
+
+.hero-bg-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(10px);
+}
+.c1 { width: 300px; height: 300px; top: -100px; left: -100px; }
+.c2 { width: 200px; height: 200px; bottom: -50px; right: -50px; }
+
+.hero-greeting {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #2d3748;
+  margin: 0;
+  text-shadow: 0 2px 4px rgba(255,255,255,0.5);
+}
+
+.hero-quote {
+  font-size: 1rem;
+  color: #4a5568;
+  margin-top: 5px;
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.stat-pill {
+  background: rgba(255, 255, 255, 0.8);
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #555;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.stat-pill .highlight {
+  color: #e53e3e;
+  font-weight: 800;
+  font-size: 1.1em;
+}
+
+/* Glass Search Bar */
+.glass-search-bar {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(12px);
+  padding: 0.5rem 0.8rem;
+  border-radius: 50px;
+  width: 100%;
+  max-width: 500px;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: all 0.3s ease;
+}
+
+.glass-search-bar:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(31, 38, 135, 0.15);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.glass-search-bar i {
+  color: var(--primary-color);
+  margin: 0 10px;
+  font-size: 1.1rem;
+}
+
+.glass-search-bar input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 1rem;
+  color: #333;
+  padding: 0.5rem 0;
+}
+
+.glass-search-bar button {
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 0.4rem 1.2rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-left: 0.5rem;
+}
+
+.glass-search-bar button:hover {
+  background: var(--secondary-color);
+}
+
+/* Dashboard Layout */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 2.5fr 1fr;
+  gap: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (max-width: 960px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr; /* Stack on mobile/tablet */
+  }
+}
+
+.dashboard-section {
+  background: #fff;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--card-shadow);
+  border: 1px solid rgba(0,0,0,0.02);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.section-header h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #2d3748;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Quick Actions Grid */
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.2rem;
+}
+
+.action-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.2rem;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+}
+
+.action-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 15px rgba(0,0,0,0.08);
+}
+
+.action-card.primary { background: linear-gradient(145deg, #eef2ff, #fff); border-left: 4px solid #667eea; }
+.action-card.success { background: linear-gradient(145deg, #f0fff4, #fff); border-left: 4px solid #48bb78; }
+.action-card.info { background: linear-gradient(145deg, #ebf8ff, #fff); border-left: 4px solid #4299e1; }
+.action-card.warning { background: linear-gradient(145deg, #fffff0, #fff); border-left: 4px solid #ecc94b; }
+
+.action-card .icon-box {
+  width: 45px;
+  height: 45px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.action-card.primary .icon-box { background: rgba(102, 126, 234, 0.15); color: #667eea; }
+.action-card.success .icon-box { background: rgba(72, 187, 120, 0.15); color: #48bb78; }
+.action-card.info .icon-box { background: rgba(66, 153, 225, 0.15); color: #4299e1; }
+.action-card.warning .icon-box { background: rgba(236, 201, 75, 0.15); color: #ecc94b; }
+
+.action-info h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #2d3748;
+}
+
+.action-info p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #718096;
+}
+
+/* Resource List V2 */
+.resource-list-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.resource-item-v2 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 0.8rem;
+  background: #f8f9fa;
+  transition: background 0.2s;
+}
+
+.resource-item-v2:hover {
+  background: #f1f3f5;
+}
+
+.res-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+}
+.res-icon.file { color: #e53e3e; } /* PDF red */
+.res-icon.video { color: #3182ce; } /* Video blue */
+.res-icon.exam { color: #805ad5; } /* Exam purple */
+
+.res-content {
+  flex: 1;
+}
+
+.res-content h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #2d3748;
+  margin-bottom: 0.3rem;
+  cursor: pointer;
+}
+.res-content h4:hover { color: var(--primary-color); }
+
+.res-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: #a0aec0;
+}
+
+.res-meta .tag {
+  background: #edf2f7;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  color: #718096;
+}
+
+.btn-sm {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: white;
+  color: #4a5568;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-sm:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+/* Widget Cards (Right Column) */
+.widget-card {
+  background: #fff;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--card-shadow);
+}
+
+.widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+.widget-header h3 { margin: 0; font-size: 1.1rem; color: #2d3748; }
+
+.stats-grid-v2 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.stat-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #718096;
+  margin-top: 2px;
+}
+
+/* Mini Chart Placeholder */
+.mini-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 80px;
+  padding-top: 1rem;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.chart-bar {
+  width: 15%;
+  background: #e2e8f0;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.5s ease;
+}
+.chart-bar.active { background: var(--primary-color); }
+
+/* Calendar Widget */
+.simple-calendar {
+  margin-bottom: 1rem;
+}
+.cal-week-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.cal-week-row.header span {
+  font-size: 0.8rem;
+  color: #a0aec0;
+  font-weight: 600;
+}
+.cal-week-row span {
+  font-size: 0.9rem;
+  padding: 0.3rem 0;
+}
+.cal-week-row .today {
+  background: var(--primary-color);
+  color: white;
+  border-radius: 50%;
+  width: 24px;   /* Set a fixed width */
+  height: 24px;  /* Set a fixed height */
+  line-height: 24px; /* Center text vertically */
+  margin: 0 auto; /* Center visually in the grid cell */
+  display: block; /* Ensure block layout for width/margin to work */
+}
+.cal-week-row .dim { color: #cbd5e0; }
+
+.countdown-mini {
+  background: #fff5f5;
+  color: #e53e3e;
+  padding: 0.8rem;
+  border-radius: 0.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+</style>
+
+<style scoped>
+/* Featured Carousel */
+.featured-carousel-section {
+  margin-bottom: 2rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  position: relative;
+}
+
+.carousel-container {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+  background: #333;
+}
+
+.carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s ease-in-out;
+}
+
+.carousel-slide {
+  min-width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Slide Backgrounds */
+.slide-1 { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.slide-2 { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); }
+.slide-3 { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); }
+
+.slide-content {
+  text-align: center;
+  color: white;
+  z-index: 2;
+  max-width: 600px;
+  padding: 2rem;
+}
+
+.slide-content h2 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+
+.slide-content p {
+  font-size: 1.2rem;
+  margin-bottom: 2rem;
+  opacity: 0.9;
+}
+
+.slide-btn {
+  background: white;
+  color: var(--primary-color);
+  border: none;
+  padding: 0.8rem 2rem;
+  border-radius: 50px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+.slide-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+}
+
+.carousel-indicators {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 3;
+}
+
+.carousel-indicators span {
+  width: 10px;
+  height: 10px;
+  background: rgba(255,255,255,0.4);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.carousel-indicators span.active {
+  background: white;
+  transform: scale(1.2);
+}
+
+/* Typography Improvements */
+.glass-search-bar.huge {
+    padding: 1rem 1.5rem;
+    max-width: 650px;
+}
+.glass-search-bar.huge input {
+    font-size: 1.1rem;
+}
+.glass-search-bar.huge i {
+    font-size: 1.3rem;
+}
+
+.tabs-header {
+    gap: 1.5rem;
+    justify-content: flex-start;
+}
+
+.tab-btn {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #a0aec0;
+    cursor: pointer;
+    padding-bottom: 0.5rem;
+    border-bottom: 3px solid transparent;
+    transition: all 0.3s;
+}
+
+.tab-btn.active {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+.empty-text {
+    text-align: center;
+    padding: 2rem;
+    color: #a0aec0;
+    font-style: italic;
+}
+
+/* Calendar Navigation Styles */
+.calendar-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.cal-nav-btn {
+    background: transparent;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.4rem;
+    padding: 0.4rem 0.6rem;
+    cursor: pointer;
+    color: var(--text-medium);
+    transition: all 0.2s;
+    font-size: 1.2rem;
+}
+
+.cal-nav-btn:hover {
+    background: var(--bg-light);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.current-month {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    min-width: 120px;
+    text-align: center;
+}
+
+.simple-calendar .cal-week-row span {
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.simple-calendar .cal-week-row span:not(.header span):hover {
+    background: var(--bg-light);
+    transform: scale(1.1);
+}
+
+.simple-calendar .cal-week-row span.has-activity {
+    position: relative;
+}
+
+.simple-calendar .cal-week-row span.has-activity::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    background: var(--primary-color);
+    border-radius: 50%;
+}
 </style>

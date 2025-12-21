@@ -82,3 +82,5 @@ tmp/
 Front/node_modules/
 Front/dist/
 Front/.vscode/
+# Snyk Security Extension - AI Rules (auto-generated)
+.github/instructions/snyk_rules.instructions.md
