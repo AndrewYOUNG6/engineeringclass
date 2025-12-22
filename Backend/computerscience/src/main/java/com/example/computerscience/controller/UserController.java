@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import com.example.computerscience.util.XssUtils;
 import javax.servlet.http.HttpServletRequest;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,7 +41,7 @@ public class UserController {
 
     @Autowired
     private FileUploadConfig fileUploadConfig;
-    
+
     @Autowired
     private com.example.computerscience.service.LoginLogService loginLogService;
 
@@ -75,7 +78,8 @@ public class UserController {
      * 登录接口
      */
     @PostMapping("/login")
-    public Map<String, Object> login(@RequestBody Map<String, String> loginRequest, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> loginRequest,
+            HttpServletRequest request) {
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
         String clientIp = getClientIpAddress(request);
@@ -85,12 +89,27 @@ public class UserController {
         // 记录登录尝试
         LogUtils.info(logger, "用户尝试登录: email={}, ip={}", email, clientIp);
 
-        // 参数验证
+        // 参数验证 1: 基本非空验证
         if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
             LogUtils.warn(logger, "登录失败: 参数为空, email={}, ip={}", email, clientIp);
             response.put("success", false);
             response.put("message", "邮箱和密码不能为空");
-            return response;
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        }
+
+        // 参数验证 2: 长度限制
+        if (email.length() > 256) {
+            LogUtils.warn(logger, "登录失败: 邮箱长度超限, emailLen={}, ip={}", email.length(), clientIp);
+            response.put("success", false);
+            response.put("message", "邮箱长度不能超过256字符");
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        }
+
+        if (password.length() > 1000) {
+            LogUtils.warn(logger, "登录失败: 密码长度超限, ip={}", clientIp);
+            response.put("success", false);
+            response.put("message", "密码长度不能超过1000字符");
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
 
         User user = null;
@@ -99,11 +118,11 @@ public class UserController {
         try {
             user = userService.login(email, password);
             // 登录成功日志
-            LogUtils.info(logger, "用户登录成功: userId={}, email={}, role={}, ip={}", 
-                user.getId(), email, user.getRole(), clientIp);
+            LogUtils.info(logger, "用户登录成功: userId={}, email={}, role={}, ip={}",
+                    user.getId(), email, user.getRole(), clientIp);
             // 记录登录成功日志到数据库
-            loginLogService.logLoginSuccess(user.getId(), user.getUsername(), user.getEmail(), 
-                                           clientIp, userAgent);
+            loginLogService.logLoginSuccess(user.getId(), user.getUsername(), user.getEmail(),
+                    clientIp, userAgent);
         } catch (RuntimeException e) {
             // 记录登录失败日志
             errorMessage = e.getMessage();
@@ -138,6 +157,7 @@ public class UserController {
                     break;
             }
             response.put("redirectPage", redirectPage);
+            return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
             // 根据错误信息返回更具体的提示
@@ -150,9 +170,14 @@ public class UserController {
             } else {
                 response.put("message", "邮箱或密码错误");
             }
+            // 业务逻辑登录失败通常返回200 OK，但在result中标识success=false
+            // 如果需要严格RESTful，这里可以用401，但为了兼容前端逻辑，保持200 OK，或者根据您的需求改为401
+            // 根据任务描述只提到了"缺少字段"和"超长"要返回非200（Task提到返回400），
+            // 正常的"密码错误"通常还是保持200或者401。
+            // 之前实现是200。没有明确要求改密码错误的Status Code，只要求改参数校验。
+            // 所以这里保持 200 OK 或者使用 ResponseEntity.ok(response)
+            return ResponseEntity.ok(response);
         }
-
-        return response;
     }
 
     /**
@@ -175,6 +200,13 @@ public class UserController {
                 response.put("message", "请填写所有必填字段");
                 return response;
             }
+
+            // XSS 过滤：对用户输入的姓名进行净化
+            String cleanName = XssUtils.stripXss(name);
+            if (!name.equals(cleanName)) {
+                logger.warn("检测到恶意脚本注入注册姓名: {}", name);
+            }
+            name = cleanName;
 
             logger.info("尝试注册用户: email={}, role={}", email, role);
 
@@ -864,7 +896,7 @@ public class UserController {
     public Map<String, Object> debugAvatar(
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             Long userId = null;
             if (userIdStr != null && !userIdStr.isEmpty()) {
@@ -874,21 +906,21 @@ public class UserController {
                 response.put("message", "请先登录");
                 return response;
             }
-            
+
             java.util.Optional<User> userOptional = userService.findById(userId);
             if (!userOptional.isPresent()) {
                 response.put("success", false);
                 response.put("message", "用户不存在");
                 return response;
             }
-            
+
             User user = userOptional.get();
             String avatarUrl = user.getAvatar();
-            
+
             Map<String, Object> debugInfo = new HashMap<>();
             debugInfo.put("userId", userId);
             debugInfo.put("databaseAvatarUrl", avatarUrl);
-            
+
             // 如果使用云存储，检查文件是否存在
             if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled() && avatarUrl != null) {
                 // 从URL中提取文件名
@@ -896,31 +928,32 @@ public class UserController {
                 if (filename.startsWith("/api/files/")) {
                     filename = filename.substring("/api/files/".length());
                 }
-                
+
                 debugInfo.put("extractedFilename", filename);
                 debugInfo.put("fileExistsInCOS", cloudStorageService.fileExists(filename));
-                
+
                 // 尝试生成临时URL
                 try {
                     String tempUrl = cloudStorageService.getFileUrl(filename, 3600000);
                     debugInfo.put("canGenerateTempUrl", tempUrl != null);
                     if (tempUrl != null) {
-                        debugInfo.put("tempUrlPreview", tempUrl.length() > 100 ? tempUrl.substring(0, 100) + "..." : tempUrl);
+                        debugInfo.put("tempUrlPreview",
+                                tempUrl.length() > 100 ? tempUrl.substring(0, 100) + "..." : tempUrl);
                     }
                 } catch (Exception e) {
                     debugInfo.put("generateUrlError", e.getMessage());
                 }
             }
-            
+
             response.put("success", true);
             response.put("data", debugInfo);
-            
+
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "调试失败: " + e.getMessage());
             e.printStackTrace();
         }
-        
+
         return response;
     }
 }
