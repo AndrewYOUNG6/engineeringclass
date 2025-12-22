@@ -13,9 +13,6 @@ RUN mvn clean package -DskipTests
 # 运行阶段：使用 JRE 镜像
 FROM eclipse-temurin:17-jre-alpine
 
-# 安装 curl 用于健康检查
-RUN apk add --no-cache curl
-
 # 创建非 root 用户
 RUN addgroup -S spring && adduser -S spring -G spring
 
@@ -32,10 +29,6 @@ USER spring
 
 # 暴露端口
 EXPOSE 8081
-
-# 健康检查
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD curl -f http://localhost:8081/ || exit 1
 
 # 启动应用
 ENTRYPOINT ["java", "-jar", "app.jar"]
