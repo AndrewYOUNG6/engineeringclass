@@ -30,26 +30,30 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/resources")
 public class ResourceController {
-    
+
     private static final Logger logger = LoggerFactory.getLogger(ResourceController.class);
-    
+
     @Autowired
     private ResourceService resourceService;
-    
+
     @Autowired
     private UploadService uploadService;
-    
+
     @Autowired
     private com.example.computerscience.repository.ResourceRepository resourceRepository;
-    
+
     @Autowired(required = false)
     private com.example.computerscience.service.CacheService cacheService;
-    
+
+    @Autowired
+    private com.example.computerscience.service.RecommendationService recommendationService;
+
     // Attachment 模式已移除
 
     /**
      * 获取所有学习资源
      * 所有用户都可以访问
+     * 
      * @return 包含学习资源列表的响应
      */
     @GetMapping
@@ -70,13 +74,14 @@ public class ResourceController {
     /**
      * 分页获取学习资源
      * 所有用户都可以访问
-     * @param page 页码（从0开始，默认0）
-     * @param size 每页数量（默认20）
+     * 
+     * @param page    页码（从0开始，默认0）
+     * @param size    每页数量（默认20）
      * @param subject 学科领域（可选）
-     * @param type 资源类型（可选）
+     * @param type    资源类型（可选）
      * @param keyword 搜索关键词（可选）
      * @param chapter 章节名称（可选）
-     * @param sortBy 排序字段（可选：createdAt, viewCount, downloadCount，默认createdAt）
+     * @param sortBy  排序字段（可选：createdAt, viewCount, downloadCount，默认createdAt）
      * @param sortDir 排序方向（可选：asc, desc，默认desc）
      * @return 包含分页资源列表的响应
      */
@@ -90,16 +95,16 @@ public class ResourceController {
             @RequestParam(required = false) String chapter,
             @RequestParam(required = false, defaultValue = "createdAt") String sortBy,
             @RequestParam(required = false, defaultValue = "desc") String sortDir) {
-        
+
         Map<String, Object> response = new HashMap<>();
         try {
             // 构建排序
             Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
             Sort sort = Sort.by(direction, sortBy);
             Pageable pageable = PageRequest.of(page, size, sort);
-            
+
             Page<Resource> resourcePage;
-            
+
             // 根据条件查询（优先级：keyword > chapter > type > subject）
             if (keyword != null && !keyword.trim().isEmpty()) {
                 // 搜索关键词（直接搜索已发布的资源）
@@ -107,28 +112,28 @@ public class ResourceController {
             } else if (subject != null && chapter != null && type != null) {
                 // 按学科、类型和章节（优先判断chapter，确保章节过滤生效）
                 resourcePage = resourceRepository.findBySubjectAndTypeAndChapterAndStatus(
-                    subject, type, chapter, "PUBLISHED", pageable);
+                        subject, type, chapter, "PUBLISHED", pageable);
             } else if (subject != null && chapter != null) {
                 // 按学科和章节
                 resourcePage = resourceRepository.findBySubjectAndChapterAndStatus(
-                    subject, chapter, "PUBLISHED", pageable);
+                        subject, chapter, "PUBLISHED", pageable);
             } else if (subject != null && type != null) {
                 // 按学科和类型
                 resourcePage = resourceRepository.findBySubjectAndTypeAndStatus(
-                    subject, type, "PUBLISHED", pageable);
+                        subject, type, "PUBLISHED", pageable);
             } else if (subject != null) {
                 // 按学科
                 resourcePage = resourceRepository.findBySubjectAndStatus(
-                    subject, "PUBLISHED", pageable);
+                        subject, "PUBLISHED", pageable);
             } else if (type != null) {
                 // 按类型
                 resourcePage = resourceRepository.findByTypeAndStatus(
-                    type, "PUBLISHED", pageable);
+                        type, "PUBLISHED", pageable);
             } else {
                 // 全部已发布资源
                 resourcePage = resourceRepository.findByStatus("PUBLISHED", pageable);
             }
-            
+
             // 构建响应
             Map<String, Object> pageData = new HashMap<>();
             pageData.put("content", resourcePage.getContent());
@@ -138,7 +143,7 @@ public class ResourceController {
             pageData.put("size", resourcePage.getSize());
             pageData.put("first", resourcePage.isFirst());
             pageData.put("last", resourcePage.isLast());
-            
+
             response.put("success", true);
             response.put("message", "获取学习资源成功");
             response.put("data", pageData);
@@ -153,6 +158,7 @@ public class ResourceController {
     /**
      * 根据学科领域获取学习资源
      * 所有用户都可以访问
+     * 
      * @param subject 学科领域
      * @return 包含学习资源列表的响应
      */
@@ -174,6 +180,7 @@ public class ResourceController {
     /**
      * 根据资源类型获取学习资源
      * 所有用户都可以访问
+     * 
      * @param type 资源类型
      * @return 包含学习资源列表的响应
      */
@@ -195,13 +202,14 @@ public class ResourceController {
     /**
      * 根据学科领域和资源类型获取学习资源
      * 所有用户都可以访问
+     * 
      * @param subject 学科领域
-     * @param type 资源类型
+     * @param type    资源类型
      * @return 包含学习资源列表的响应
      */
     @GetMapping("/subject/{subject}/type/{type}")
     public Map<String, Object> getResourcesBySubjectAndType(
-            @PathVariable String subject, 
+            @PathVariable String subject,
             @PathVariable String type) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -219,6 +227,7 @@ public class ResourceController {
     /**
      * 搜索学习资源
      * 所有用户都可以访问
+     * 
      * @param keyword 搜索关键词
      * @return 包含匹配学习资源列表的响应
      */
@@ -240,6 +249,7 @@ public class ResourceController {
     /**
      * 检查数据库中的资源统计信息（用于调试）
      * 注意：此接口必须在 /{id} 之前，避免路由冲突
+     * 
      * @return 包含统计信息的响应
      */
     @GetMapping("/debug/stats")
@@ -248,18 +258,18 @@ public class ResourceController {
         try {
             // 获取所有资源（包括所有状态）
             List<Resource> allResources = resourceRepository.findAll();
-            
+
             // 统计信息
             Map<String, Object> stats = new HashMap<>();
             stats.put("totalCount", allResources.size());
-            
+
             // 按状态统计
             Map<String, Long> statusCount = new HashMap<>();
             statusCount.put("PUBLISHED", allResources.stream().filter(r -> "PUBLISHED".equals(r.getStatus())).count());
             statusCount.put("DRAFT", allResources.stream().filter(r -> "DRAFT".equals(r.getStatus())).count());
             statusCount.put("NULL", allResources.stream().filter(r -> r.getStatus() == null).count());
             stats.put("statusCount", statusCount);
-            
+
             // 按学科统计
             Map<String, Long> subjectCount = new HashMap<>();
             allResources.forEach(r -> {
@@ -267,7 +277,7 @@ public class ResourceController {
                 subjectCount.put(subj, subjectCount.getOrDefault(subj, 0L) + 1);
             });
             stats.put("subjectCount", subjectCount);
-            
+
             // 按类型统计
             Map<String, Long> typeCount = new HashMap<>();
             allResources.forEach(r -> {
@@ -275,27 +285,28 @@ public class ResourceController {
                 typeCount.put(type, typeCount.getOrDefault(type, 0L) + 1);
             });
             stats.put("typeCount", typeCount);
-            
+
             // 最近10条资源的简要信息
             List<Map<String, Object>> recentResources = allResources.stream()
-                .sorted((a, b) -> {
-                    if (a.getCreatedAt() == null || b.getCreatedAt() == null) return 0;
-                    return b.getCreatedAt().compareTo(a.getCreatedAt());
-                })
-                .limit(10)
-                .map(r -> {
-                    Map<String, Object> info = new HashMap<>();
-                    info.put("id", r.getId());
-                    info.put("title", r.getTitle());
-                    info.put("subject", r.getSubject());
-                    info.put("status", r.getStatus());
-                    info.put("type", r.getType());
-                    info.put("createdAt", r.getCreatedAt());
-                    return info;
-                })
-                .collect(java.util.stream.Collectors.toList());
+                    .sorted((a, b) -> {
+                        if (a.getCreatedAt() == null || b.getCreatedAt() == null)
+                            return 0;
+                        return b.getCreatedAt().compareTo(a.getCreatedAt());
+                    })
+                    .limit(10)
+                    .map(r -> {
+                        Map<String, Object> info = new HashMap<>();
+                        info.put("id", r.getId());
+                        info.put("title", r.getTitle());
+                        info.put("subject", r.getSubject());
+                        info.put("status", r.getStatus());
+                        info.put("type", r.getType());
+                        info.put("createdAt", r.getCreatedAt());
+                        return info;
+                    })
+                    .collect(java.util.stream.Collectors.toList());
             stats.put("recentResources", recentResources);
-            
+
             response.put("success", true);
             response.put("message", "统计信息获取成功");
             response.put("data", stats);
@@ -312,6 +323,7 @@ public class ResourceController {
      * 获取推荐资源（按浏览量排序，前5名）
      * 所有用户都可以访问
      * 注意：此接口必须在 /{id} 之前，避免路由冲突
+     * 
      * @return 包含推荐资源列表的响应
      */
     @GetMapping("/recommended")
@@ -331,13 +343,62 @@ public class ResourceController {
     }
 
     /**
+     * 获取个性化推荐资源（基于用户操作日志分析）
+     * 所有用户都可以访问
+     * 注意：此接口必须在 /{id} 之前，避免路由冲突
+     * 
+     * @param userIdStr 用户ID（从请求头获取）
+     * @return 包含个性化推荐资源列表的响应
+     */
+    @GetMapping("/personalized")
+    public Map<String, Object> getPersonalizedRecommendations(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 解析用户ID
+            Long userId = null;
+            if (userIdStr != null && !userIdStr.isEmpty()) {
+                try {
+                    userId = Long.parseLong(userIdStr);
+                } catch (NumberFormatException e) {
+                    logger.warn("无效的用户ID: {}", userIdStr);
+                }
+            }
+
+            // 如果没有用户ID，返回热门资源
+            if (userId == null) {
+                logger.info("未提供用户ID，返回热门资源");
+                List<Resource> resources = resourceService.getPopularResources(10);
+                response.put("success", true);
+                response.put("message", "获取推荐资源成功（热门资源）");
+                response.put("data", resources);
+                return response;
+            }
+
+            // 获取个性化推荐
+            List<Resource> resources = recommendationService.getPersonalizedRecommendations(userId);
+            response.put("success", true);
+            response.put("message", "获取个性化推荐成功");
+            response.put("data", resources);
+
+            logger.info("为用户 {} 返回了 {} 个个性化推荐", userId, resources.size());
+        } catch (Exception e) {
+            logger.error("获取个性化推荐失败", e);
+            response.put("success", false);
+            response.put("message", "获取个性化推荐失败: " + e.getMessage());
+        }
+        return response;
+    }
+
+    /**
      * 根据ID获取学习资源
      * 所有用户都可以访问
+     * 
      * @param id 资源ID（必须是数字）
      * @return 包含学习资源的响应
      */
     @GetMapping("/{id:\\d+}")
-    @Transactional  // 确保事务提交
+    @Transactional // 确保事务提交
     public Map<String, Object> getResourceById(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
@@ -345,9 +406,9 @@ public class ResourceController {
         Map<String, Object> response = new HashMap<>();
         try {
             // 记录请求日志（使用ERROR级别确保输出）
-            logger.error("========== 收到获取资源请求 ========== resourceId={}, userId={}, userAgent={}, URI={}", 
+            logger.error("========== 收到获取资源请求 ========== resourceId={}, userId={}, userAgent={}, URI={}",
                     id, userIdStr, request.getHeader("User-Agent"), request.getRequestURI());
-            
+
             // 解析用户ID
             Long userId = null;
             if (userIdStr != null && !userIdStr.isEmpty()) {
@@ -357,22 +418,22 @@ public class ResourceController {
                     // 忽略无效的用户ID
                 }
             }
-            
+
             // 获取用户IP
             String userIp = getClientIpAddress(request);
             logger.info("解析后的用户信息: userId={}, userIp={}", userId, userIp);
-            
+
             // 先获取资源（不统计点击量）
             Resource resource = resourceService.getResourceByIdForView(id);
             logger.info("资源获取结果: resourceId={}, resourceExists={}", id, resource != null);
-            
+
             if (resource != null) {
                 // 直接更新浏览量（在Controller层直接调用，确保事务提交）
                 try {
                     logger.error("========== 开始更新资源 {} 的浏览量 ==========", id);
                     int updated = resourceRepository.incrementViewCount(id);
                     logger.error("========== 资源 {} 浏览量更新结果: 影响行数={} ==========", id, updated);
-                    
+
                     if (updated > 0) {
                         // 清除相关缓存，确保数据一致性
                         if (cacheService != null) {
@@ -390,7 +451,7 @@ public class ResourceController {
                     e.printStackTrace(); // 打印完整堆栈
                     // 即使更新失败，也返回资源信息
                 }
-                
+
                 response.put("success", true);
                 response.put("message", "获取学习资源成功");
                 response.put("data", resource);
@@ -404,15 +465,16 @@ public class ResourceController {
         }
         return response;
     }
-    
+
     /**
      * 下载资源（统计下载量）
      * 所有用户都可以访问
+     * 
      * @param id 资源ID
      * @return 包含下载统计结果的响应
      */
     @PostMapping("/{id}/download")
-    @Transactional  // 确保事务提交
+    @Transactional // 确保事务提交
     public Map<String, Object> downloadResource(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
@@ -420,9 +482,9 @@ public class ResourceController {
         Map<String, Object> response = new HashMap<>();
         try {
             // 记录请求日志（使用ERROR级别确保输出）
-            logger.error("========== 收到下载资源请求 ========== resourceId={}, userId={}, URI={}", 
+            logger.error("========== 收到下载资源请求 ========== resourceId={}, userId={}, URI={}",
                     id, userIdStr, request.getRequestURI());
-            
+
             // 解析用户ID
             Long userId = null;
             if (userIdStr != null && !userIdStr.isEmpty()) {
@@ -432,11 +494,11 @@ public class ResourceController {
                     // 忽略无效的用户ID
                 }
             }
-            
+
             // 获取用户IP
             String userIp = getClientIpAddress(request);
             logger.info("下载请求 - 解析后的用户信息: userId={}, userIp={}", userId, userIp);
-            
+
             // 检查资源是否存在
             Resource resource = resourceService.getResourceByIdForView(id);
             if (resource == null) {
@@ -445,13 +507,13 @@ public class ResourceController {
                 response.put("message", "资源不存在");
                 return response;
             }
-            
+
             // 直接更新下载量（在Controller层直接调用，确保事务提交）
             try {
                 logger.error("========== 开始更新资源 {} 的下载量 ==========", id);
                 int updated = resourceRepository.incrementDownloadCount(id);
                 logger.error("========== 资源 {} 下载量更新结果: 影响行数={} ==========", id, updated);
-                
+
                 if (updated > 0) {
                     // 清除相关缓存，确保数据一致性
                     if (cacheService != null) {
@@ -469,7 +531,7 @@ public class ResourceController {
                 e.printStackTrace(); // 打印完整堆栈
                 // 即使更新失败，也返回资源信息
             }
-            
+
             response.put("success", true);
             response.put("message", "下载统计成功");
             response.put("data", resource);
@@ -567,7 +629,7 @@ public class ResourceController {
                 response.put("message", "缺少用户ID");
                 return response;
             }
-            
+
             // 检查权限（需要先获取资源以检查创建者）
             Resource existingResource = resourceService.getResourceByIdForUpdate(id);
             if (existingResource == null) {
@@ -575,13 +637,13 @@ public class ResourceController {
                 response.put("message", "未找到指定的学习资源");
                 return response;
             }
-            
+
             if (!resourceService.canManageResource(existingResource, userId, userRole)) {
                 response.put("success", false);
                 response.put("message", "您没有权限修改此资源");
                 return response;
             }
-            
+
             Resource updatedResource = resourceService.updateResource(id, resource);
             if (updatedResource != null) {
                 response.put("success", true);
@@ -602,9 +664,10 @@ public class ResourceController {
     /**
      * 删除学习资源
      * 权限：教师只能删除自己发布的资源，管理员可以删除所有资源
-     * @param id 资源ID
+     * 
+     * @param id        资源ID
      * @param userIdStr 用户ID（从请求头获取，用于权限检查）
-     * @param userRole 用户角色（从请求头获取，用于权限检查）
+     * @param userRole  用户角色（从请求头获取，用于权限检查）
      * @return 包含删除结果的响应
      */
     @DeleteMapping("/{id}")
@@ -631,7 +694,7 @@ public class ResourceController {
                 response.put("message", "缺少用户ID");
                 return response;
             }
-            
+
             // 检查权限（需要先获取资源以检查创建者）
             Resource existingResource = resourceService.getResourceByIdForUpdate(id);
             if (existingResource == null) {
@@ -639,13 +702,13 @@ public class ResourceController {
                 response.put("message", "未找到指定的学习资源");
                 return response;
             }
-            
+
             if (!resourceService.canManageResource(existingResource, userId, userRole)) {
                 response.put("success", false);
                 response.put("message", "您没有权限删除此资源");
                 return response;
             }
-            
+
             boolean deleted = resourceService.deleteResource(id);
             if (deleted) {
                 response.put("success", true);
@@ -664,14 +727,15 @@ public class ResourceController {
     /**
      * 上传文件并创建学习资源
      * 该接口将文件上传和资源创建合并为一个操作
-     * @param file 上传的文件
-     * @param title 资源标题
+     * 
+     * @param file        上传的文件
+     * @param title       资源标题
      * @param description 资源描述
-     * @param subject 学科领域
-     * @param type 资源类型（video/document/exercise等）
-     * @param difficulty 难度等级
-     * @param duration 时长（分钟，可选）
-     * @param tags 标签（逗号分隔，可选）
+     * @param subject     学科领域
+     * @param type        资源类型（video/document/exercise等）
+     * @param difficulty  难度等级
+     * @param duration    时长（分钟，可选）
+     * @param tags        标签（逗号分隔，可选）
      * @return 包含创建结果的响应
      */
     @PostMapping("/upload")
@@ -693,10 +757,10 @@ public class ResourceController {
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestHeader(value = "X-User-Role", required = false) String userRole) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 1) 可选上传文件：如果选择了文件，则用现有分片上传逻辑（单分片简化版）上传到COS
-            //    如果没选文件，则视为“纯文本资源”（只保存content）
+            // 如果没选文件，则视为“纯文本资源”（只保存content）
             FileUploadResponse uploadResponse = null;
             String fileName = null;
             if (file != null && !file.isEmpty()) {
@@ -750,14 +814,14 @@ public class ResourceController {
                     response.put("message", "未找到指定的学习资源");
                     return response;
                 }
-                
+
                 // 检查权限
                 if (!resourceService.canManageResource(existingResource, userId, userRole)) {
                     response.put("success", false);
                     response.put("message", "您没有权限修改此资源");
                     return response;
                 }
-                
+
                 // 更新资源信息
                 resource = existingResource;
                 resource.setTitle(title);
@@ -782,13 +846,13 @@ public class ResourceController {
                 }
                 resource.setDuration(duration != null ? duration : 0L);
                 resource.setContent(content != null ? content : resource.getContent());
-                
+
                 // 处理标签
                 if (tags != null && !tags.trim().isEmpty()) {
                     List<String> tagList = Arrays.asList(tags.split(","));
                     resource.setTags(tagList);
                 }
-                
+
                 // 更新资源（不更新附件关联）
                 Resource updatedResource = resourceService.updateResource(resourceId, resource);
                 response.put("success", true);
@@ -819,7 +883,7 @@ public class ResourceController {
                 resource.setDuration(duration != null ? duration : 0L);
                 resource.setDownloadCount(0);
                 resource.setViewCount(0);
-                
+
                 // 处理标签
                 if (tags != null && !tags.trim().isEmpty()) {
                     List<String> tagList = Arrays.asList(tags.split(","));
@@ -834,18 +898,19 @@ public class ResourceController {
                 response.put("message", uploadResponse != null ? "文件上传并创建资源成功" : "创建资源成功");
                 response.put("data", createdResource);
             }
-            
+
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "上传资源失败: " + e.getMessage());
         }
-        
+
         return response;
     }
-    
+
     /**
      * 创建纯文本资源
-     * @param resource 资源对象（包含content字段）
+     * 
+     * @param resource  资源对象（包含content字段）
      * @param userIdStr 用户ID（从请求头获取）
      * @return 包含创建结果的响应
      */
@@ -865,7 +930,7 @@ public class ResourceController {
                     // 忽略格式错误
                 }
             }
-            
+
             Resource createdResource = resourceService.createTextResource(resource, userId);
             response.put("success", true);
             response.put("message", "创建纯文本资源成功");
@@ -876,10 +941,11 @@ public class ResourceController {
         }
         return response;
     }
-    
+
     /**
      * 根据学科和章节获取学习资源
      * 所有用户都可以访问（仅已发布的）
+     * 
      * @param subject 学科领域
      * @param chapter 章节名称
      * @return 包含学习资源列表的响应
@@ -900,9 +966,10 @@ public class ResourceController {
         }
         return response;
     }
-    
+
     /**
      * 获取我的资源（教师查看自己发布的资源，包括草稿）
+     * 
      * @param userIdStr 用户ID（从请求头获取）
      * @return 包含学习资源列表的响应
      */
@@ -926,7 +993,7 @@ public class ResourceController {
                 response.put("message", "缺少用户ID");
                 return response;
             }
-            
+
             List<Resource> resources = resourceService.getMyResources(userId);
             response.put("success", true);
             response.put("message", "获取我的资源成功");
@@ -937,14 +1004,15 @@ public class ResourceController {
         }
         return response;
     }
-    
+
     /**
      * 更新资源状态（发布/草稿）
      * 权限：教师只能更新自己发布的资源状态，管理员可以更新所有资源状态
-     * @param id 资源ID
-     * @param status 新状态（PUBLISHED/DRAFT）
+     * 
+     * @param id        资源ID
+     * @param status    新状态（PUBLISHED/DRAFT）
      * @param userIdStr 用户ID（从请求头获取，用于权限检查）
-     * @param userRole 用户角色（从请求头获取，用于权限检查）
+     * @param userRole  用户角色（从请求头获取，用于权限检查）
      * @return 包含更新结果的响应
      */
     @PutMapping("/{id}/status")
@@ -971,14 +1039,14 @@ public class ResourceController {
                 response.put("message", "缺少用户ID");
                 return response;
             }
-            
+
             // 验证状态值
             if (!"PUBLISHED".equals(status) && !"DRAFT".equals(status)) {
                 response.put("success", false);
                 response.put("message", "无效的状态值，必须是PUBLISHED或DRAFT");
                 return response;
             }
-            
+
             // 检查权限（需要先获取资源以检查创建者）
             Resource existingResource = resourceService.getResourceByIdForUpdate(id);
             if (existingResource == null) {
@@ -986,13 +1054,13 @@ public class ResourceController {
                 response.put("message", "未找到指定的学习资源");
                 return response;
             }
-            
+
             if (!resourceService.canManageResource(existingResource, userId, userRole)) {
                 response.put("success", false);
                 response.put("message", "您没有权限修改此资源");
                 return response;
             }
-            
+
             boolean updated = resourceService.updateResourceStatus(id, status);
             if (updated) {
                 response.put("success", true);
@@ -1011,6 +1079,7 @@ public class ResourceController {
     /**
      * 获取指定学科的所有章节列表
      * 所有用户都可以访问
+     * 
      * @param subject 学科领域
      * @return 包含章节列表的响应
      */
@@ -1026,12 +1095,12 @@ public class ResourceController {
             subjectChapters.put("计算机组成原理", Arrays.asList("数据表示", "运算器", "存储器", "指令系统", "CPU"));
             subjectChapters.put("算法设计与分析", Arrays.asList("排序算法", "查找算法", "图算法", "动态规划", "贪心算法"));
             subjectChapters.put("算法", Arrays.asList("排序算法", "查找算法", "图算法", "动态规划", "贪心算法"));
-            
+
             List<String> chapters = subjectChapters.get(subject);
             if (chapters == null) {
                 chapters = new ArrayList<>();
             }
-            
+
             response.put("success", true);
             response.put("message", "获取章节列表成功");
             response.put("data", chapters);
