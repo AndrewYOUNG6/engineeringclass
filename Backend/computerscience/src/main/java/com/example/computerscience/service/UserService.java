@@ -48,12 +48,14 @@ public class UserService {
     public User registerUser(User user) {
         // 检查邮箱是否已存在
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {
-            throw new RuntimeException("邮箱已被使用");
+            throw new com.example.computerscience.exception.ResourceConflictException(
+                "该邮箱已被注册", "email", user.getEmail());
         }
         
         // 检查用户名是否已存在
         if (userRepository.findByUsername(user.getUsername()).isPresent()) {
-            throw new RuntimeException("用户名已被使用");
+            throw new com.example.computerscience.exception.ResourceConflictException(
+                "该用户名已被使用", "username", user.getUsername());
         }
         
         // 设置默认状态

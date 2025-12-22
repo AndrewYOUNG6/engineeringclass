@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.ExamSession;
 import com.example.computerscience.entity.Question;
 import com.example.computerscience.entity.User;
@@ -62,6 +63,7 @@ public class ExamController {
      * Start a new exam session
      */
     @PostMapping("/sessions")
+    @LogOperation(operationType = "CREATE", module = "EXAM", description = "开始考试")
     public Map<String, Object> createExamSession(
             @RequestHeader("X-User-Id") String userIdStr,
             @RequestBody Map<String, Long> request) {
@@ -217,6 +219,7 @@ public class ExamController {
      * Finish exam and return complete result
      */
     @PostMapping("/sessions/{id}/submit")
+    @LogOperation(operationType = "UPDATE", module = "EXAM", description = "提交试卷")
     public Map<String, Object> finishExam(
             @RequestHeader("X-User-Id") String userIdStr,
             @PathVariable Long id) {

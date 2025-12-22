@@ -27,6 +27,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/api/upload/**") // 排除文件上传接口
                 .excludePathPatterns("/api/files/**") // 排除文件访问接口
                 .excludePathPatterns("/api/resources/**") // 排除所有资源查询接口（包括章节接口）
-                .excludePathPatterns("/api/resources/chapters/**"); // 明确排除章节接口
+                .excludePathPatterns("/api/resources/chapters/**") // 明确排除章节接口
+                .excludePathPatterns("/actuator/**"); // 排除Actuator端点
     }
 }

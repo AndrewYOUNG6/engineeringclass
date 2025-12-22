@@ -8,6 +8,8 @@ import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import javax.servlet.http.HttpServletRequest;
@@ -61,17 +63,45 @@ public class QuestionController {
     }
 
     @GetMapping
-    public Map<String, Object> listQuestions(
-            @RequestHeader("X-User-Id") String userIdStr,
+    public ResponseEntity<Map<String, Object>> listQuestions(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword) {
 
         Map<String, Object> response = new HashMap<>();
+        
         try {
+            // 验证分页参数
+            if (page < 0) {
+                response.put("success", false);
+                response.put("message", "页码不能为负数，页码必须大于等于0");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (size <= 0) {
+                response.put("success", false);
+                response.put("message", "每页大小必须大于0");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (size > 100) {
+                response.put("success", false);
+                response.put("message", "每页大小不能超过100");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 验证用户认证和权限
+            if (userIdStr == null || userIdStr.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请先登录");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+            
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
+            // 执行查询
             Page<Question> questionPage;
             if (keyword != null && !keyword.trim().isEmpty()) {
                 questionPage = questionService.searchQuestions(keyword.trim(), PageRequest.of(page, size));
@@ -83,11 +113,30 @@ public class QuestionController {
             response.put("content", questionPage.getContent());
             response.put("totalPages", questionPage.getTotalPages());
             response.put("totalElements", questionPage.getTotalElements());
-        } catch (Exception e) {
+            response.put("currentPage", page);
+            response.put("pageSize", size);
+            
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            // 处理业务异常（用户未登录、权限不足等）
+            logger.error("获取题目列表失败", e);
             response.put("success", false);
             response.put("message", e.getMessage());
+            
+            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.badRequest().body(response);
+            }
+        } catch (Exception e) {
+            // 处理系统异常
+            logger.error("获取题目列表异常", e);
+            response.put("success", false);
+            response.put("message", "获取题目列表失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 
     @GetMapping("/{id}")

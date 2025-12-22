@@ -1,7 +1,9 @@
 package com.example.computerscience.aspect;
 
 import com.example.computerscience.annotation.LogOperation;
+import com.example.computerscience.entity.User;
 import com.example.computerscience.service.OperationLogService;
+import com.example.computerscience.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -19,6 +21,7 @@ import javax.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 操作日志切面
@@ -32,6 +35,9 @@ public class OperationLogAspect {
     
     @Autowired
     private OperationLogService operationLogService;
+    
+    @Autowired
+    private UserService userService;
     
     private final ObjectMapper objectMapper = new ObjectMapper();
     
@@ -115,6 +121,9 @@ public class OperationLogAspect {
                 description = method.getName();
             }
             
+            // 增强操作描述，添加上下文信息（如问题ID、资源ID等）
+            description = enhanceDescription(description, request, joinPoint);
+            
             // 记录日志
             operationLogService.logOperation(
                 userId,
@@ -155,7 +164,28 @@ public class OperationLogAspect {
      * 从请求中获取用户名
      */
     private String getUsernameFromRequest(HttpServletRequest request) {
-        return request.getHeader("X-Username");
+        // 首先尝试从请求头获取
+        String username = request.getHeader("X-Username");
+        if (username != null && !username.isEmpty()) {
+            return username;
+        }
+        
+        // 如果请求头中没有，尝试从用户ID查询
+        Long userId = getUserIdFromRequest(request);
+        if (userId != null) {
+            try {
+                Optional<User> userOpt = userService.findById(userId);
+                if (userOpt.isPresent()) {
+                    User user = userOpt.get();
+                    return user.getName() != null ? user.getName() : 
+                           (user.getUsername() != null ? user.getUsername() : null);
+                }
+            } catch (Exception e) {
+                logger.debug("从用户ID查询用户名失败", e);
+            }
+        }
+        
+        return null;
     }
     
     /**
@@ -209,6 +239,94 @@ public class OperationLogAspect {
             return className.substring(0, className.length() - 10).toUpperCase();
         }
         return className.toUpperCase();
+    }
+    
+    /**
+     * 增强操作描述，添加上下文信息（如问题ID、资源ID等）
+     */
+    private String enhanceDescription(String description, HttpServletRequest request, ProceedingJoinPoint joinPoint) {
+        try {
+            String uri = request.getRequestURI();
+            String enhancedDesc = description;
+            
+            // 从URL路径中提取ID
+            if (uri.contains("/questions/")) {
+                // 提取问题ID
+                String[] parts = uri.split("/questions/");
+                if (parts.length > 1) {
+                    String idPart = parts[1].split("/")[0];
+                    if (idPart.matches("\\d+")) {
+                        enhancedDesc = description + " (问题ID: " + idPart + ")";
+                    }
+                }
+            } else if (uri.contains("/resources/") && !uri.contains("/recommended")) {
+                // 提取资源ID
+                String[] parts = uri.split("/resources/");
+                if (parts.length > 1) {
+                    String idPart = parts[1].split("/")[0];
+                    if (idPart.matches("\\d+")) {
+                        enhancedDesc = description + " (资源ID: " + idPart + ")";
+                    }
+                }
+            } else if (uri.contains("/sessions/")) {
+                // 提取会话ID（考试会话）
+                String[] parts = uri.split("/sessions/");
+                if (parts.length > 1) {
+                    String idPart = parts[1].split("/")[0];
+                    if (idPart.matches("\\d+")) {
+                        if (uri.contains("/submit")) {
+                            enhancedDesc = description + " (会话ID: " + idPart + ")";
+                        }
+                    }
+                }
+            } else if (uri.contains("/answers") && request.getMethod().equals("POST")) {
+                // 从请求参数中提取问题ID（回答问题时）
+                try {
+                    Object[] args = joinPoint.getArgs();
+                    for (Object arg : args) {
+                        if (arg != null && arg.getClass().getSimpleName().contains("Request")) {
+                            // 尝试通过反射获取questionId字段
+                            try {
+                                java.lang.reflect.Field field = arg.getClass().getDeclaredField("questionId");
+                                field.setAccessible(true);
+                                Object questionId = field.get(arg);
+                                if (questionId != null) {
+                                    enhancedDesc = description + " (问题ID: " + questionId + ")";
+                                    break;
+                                }
+                            } catch (Exception e) {
+                                // 忽略反射异常
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    // 忽略异常
+                }
+            } else if (uri.contains("/sessions") && request.getMethod().equals("POST") && !uri.contains("/sessions/")) {
+                // 从请求参数中提取试卷ID（开始考试时）
+                try {
+                    Object[] args = joinPoint.getArgs();
+                    for (Object arg : args) {
+                        if (arg instanceof Map) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> map = (Map<String, Object>) arg;
+                            Object paperId = map.get("paperId");
+                            if (paperId != null) {
+                                enhancedDesc = description + " (试卷ID: " + paperId + ")";
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    // 忽略异常
+                }
+            }
+            
+            return enhancedDesc;
+        } catch (Exception e) {
+            logger.debug("增强操作描述失败", e);
+            return description;
+        }
     }
     
     /**

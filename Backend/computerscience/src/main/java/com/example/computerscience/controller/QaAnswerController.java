@@ -1,5 +1,6 @@
 package com.example.computerscience.controller;
 
+import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.QaAnswer;
 import com.example.computerscience.service.QaAnswerService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,6 +109,7 @@ public class QaAnswerController {
      * @return 创建结果
      */
     @PostMapping
+    @LogOperation(operationType = "CREATE", module = "QA", description = "回答问题/留言")
     public ResponseEntity<Map<String, Object>> createAnswer(
             @RequestBody CreateAnswerRequest request) {
         

@@ -215,6 +215,7 @@ public class QaQuestionController {
      */
     @GetMapping("/questions/{id:\\d+}")
     @Transactional  // 确保事务提交
+    @LogOperation(operationType = "QUERY", module = "QA", description = "查看问题详情")
     public ResponseEntity<Map<String, Object>> getQuestionById(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,

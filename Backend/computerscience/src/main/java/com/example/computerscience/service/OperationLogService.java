@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -131,6 +132,38 @@ public class OperationLogService {
                                                                     int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "operationTime"));
         return operationLogRepository.findByModuleAndOperationTimeBetween(module, startTime, endTime, pageable);
+    }
+    
+    /**
+     * 获取所有操作日志（用于导出，支持筛选条件）
+     */
+    public List<OperationLog> getAllOperationLogsForExport(Long userId, String operationType, 
+                                                            String module, String status,
+                                                            LocalDateTime startTime, LocalDateTime endTime) {
+        if (userId != null && startTime != null && endTime != null) {
+            return operationLogRepository.findByUserIdAndOperationTimeBetween(userId, startTime, endTime, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (module != null && startTime != null && endTime != null) {
+            return operationLogRepository.findByModuleAndOperationTimeBetween(module, startTime, endTime, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (userId != null) {
+            return operationLogRepository.findByUserId(userId, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (operationType != null) {
+            return operationLogRepository.findByOperationType(operationType, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (module != null) {
+            return operationLogRepository.findByModule(module, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (status != null) {
+            return operationLogRepository.findByStatus(status, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else if (startTime != null && endTime != null) {
+            return operationLogRepository.findByOperationTimeBetween(startTime, endTime, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "operationTime"))).getContent();
+        } else {
+            return operationLogRepository.findAll(Sort.by(Sort.Direction.DESC, "operationTime"));
+        }
     }
 }
 

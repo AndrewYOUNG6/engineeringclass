@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -115,6 +116,28 @@ public class LoginLogService {
         stats.put("successLogins", loginLogRepository.countSuccessByLoginTimeBetween(startTime, endTime));
         stats.put("failedLogins", loginLogRepository.countFailedByLoginTimeBetween(startTime, endTime));
         return stats;
+    }
+    
+    /**
+     * 获取所有登录日志（用于导出，支持筛选条件）
+     */
+    public List<LoginLog> getAllLoginLogsForExport(Long userId, String status, 
+                                                    LocalDateTime startTime, LocalDateTime endTime) {
+        if (userId != null && startTime != null && endTime != null) {
+            return loginLogRepository.findByUserIdAndLoginTimeBetween(userId, startTime, endTime, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "loginTime"))).getContent();
+        } else if (userId != null) {
+            return loginLogRepository.findByUserId(userId, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "loginTime"))).getContent();
+        } else if (status != null) {
+            return loginLogRepository.findByLoginStatus(status, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "loginTime"))).getContent();
+        } else if (startTime != null && endTime != null) {
+            return loginLogRepository.findByLoginTimeBetween(startTime, endTime, 
+                    PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "loginTime"))).getContent();
+        } else {
+            return loginLogRepository.findAll(Sort.by(Sort.Direction.DESC, "loginTime"));
+        }
     }
 }
 

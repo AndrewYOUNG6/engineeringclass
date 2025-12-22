@@ -37,9 +37,14 @@ public class AdminExamController {
 
     // Exam Paper CRUD
     @GetMapping("/exams")
-    public Map<String, Object> listExams(@RequestHeader("X-User-Id") String userId) {
+    public Map<String, Object> listExams(@RequestHeader(value = "X-User-Id", required = false) String userId) {
         Map<String, Object> response = new HashMap<>();
         try {
+            if (userId == null || userId.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "用户未登录，请先登录");
+                return response;
+            }
             getAdminUser(userId);
             // Return all papers
             Page<ExamPaper> page = examPaperService.getAllExamPapers(Pageable.ofSize(100)); // Simple/Safe default

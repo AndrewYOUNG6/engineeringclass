@@ -45,15 +45,6 @@
           </select>
         </div>
         <div class="filter-group">
-          <label>IP地址:</label>
-          <input 
-            type="text" 
-            v-model="loginFilters.ipAddress" 
-            placeholder="输入IP地址"
-            class="filter-input"
-          />
-        </div>
-        <div class="filter-group">
           <label>开始时间:</label>
           <input 
             type="datetime-local" 
@@ -74,6 +65,9 @@
         </button>
         <button class="btn btn-outline" @click="resetLoginFilters">
           <i class="fas fa-redo"></i> 重置
+        </button>
+        <button class="btn btn-success" @click="exportLoginLogs" :disabled="loginLogsLoading">
+          <i class="fas fa-file-excel"></i> 导出Excel
         </button>
       </div>
 
@@ -100,13 +94,6 @@
             <p>失败登录</p>
           </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon users"></div>
-          <div class="stat-info">
-            <h3>{{ loginStatistics.uniqueUsers || 0 }}</h3>
-            <p>独立用户数</p>
-          </div>
-        </div>
       </div>
 
       <!-- 登录日志表格 -->
@@ -118,7 +105,6 @@
               <th>用户ID</th>
               <th>用户名</th>
               <th>邮箱</th>
-              <th>IP地址</th>
               <th>状态</th>
               <th>失败原因</th>
               <th>登录时间</th>
@@ -126,12 +112,12 @@
           </thead>
           <tbody>
             <tr v-if="loginLogsLoading">
-              <td colspan="8" class="loading-cell">
+              <td colspan="7" class="loading-cell">
                 <i class="fas fa-spinner fa-spin"></i> 加载中...
               </td>
             </tr>
             <tr v-else-if="loginLogs.length === 0">
-              <td colspan="8" class="empty-cell">
+              <td colspan="7" class="empty-cell">
                 暂无登录日志
               </td>
             </tr>
@@ -140,7 +126,6 @@
               <td>{{ log.userId || '-' }}</td>
               <td>{{ log.username || '-' }}</td>
               <td>{{ log.email || '-' }}</td>
-              <td>{{ log.ipAddress || '-' }}</td>
               <td>
                 <span class="status-badge" :class="log.loginStatus === 'SUCCESS' ? 'success' : 'failed'">
                   {{ log.loginStatus === 'SUCCESS' ? '成功' : '失败' }}
@@ -237,6 +222,9 @@
         <button class="btn btn-outline" @click="resetOperationFilters">
           <i class="fas fa-redo"></i> 重置
         </button>
+        <button class="btn btn-success" @click="exportOperationLogs" :disabled="operationLogsLoading">
+          <i class="fas fa-file-excel"></i> 导出Excel
+        </button>
       </div>
 
       <!-- 操作日志表格 -->
@@ -252,7 +240,6 @@
               <th>操作描述</th>
               <th>请求方法</th>
               <th>请求URL</th>
-              <th>IP地址</th>
               <th>状态</th>
               <th>执行时间(ms)</th>
               <th>操作时间</th>
@@ -261,12 +248,12 @@
           </thead>
           <tbody>
             <tr v-if="operationLogsLoading">
-              <td colspan="13" class="loading-cell">
+              <td colspan="12" class="loading-cell">
                 <i class="fas fa-spinner fa-spin"></i> 加载中...
               </td>
             </tr>
             <tr v-else-if="operationLogs.length === 0">
-              <td colspan="13" class="empty-cell">
+              <td colspan="12" class="empty-cell">
                 暂无操作日志
               </td>
             </tr>
@@ -283,7 +270,6 @@
               <td>{{ log.operationDesc || '-' }}</td>
               <td>{{ log.requestMethod || '-' }}</td>
               <td class="url-cell">{{ truncateUrl(log.requestUrl) }}</td>
-              <td>{{ log.ipAddress || '-' }}</td>
               <td>
                 <span class="status-badge" :class="log.status === 'SUCCESS' ? 'success' : 'failed'">
                   {{ log.status === 'SUCCESS' ? '成功' : '失败' }}
@@ -368,10 +354,6 @@
             <pre class="params-text">{{ formatJson(selectedLog.requestParams) }}</pre>
           </div>
           <div class="detail-item">
-            <label>IP地址:</label>
-            <span>{{ selectedLog.ipAddress || '-' }}</span>
-          </div>
-          <div class="detail-item">
             <label>User-Agent:</label>
             <span class="user-agent-text">{{ selectedLog.userAgent || '-' }}</span>
           </div>
@@ -422,7 +404,6 @@ export default {
       loginFilters: {
         userId: '',
         status: '',
-        ipAddress: '',
         startTime: '',
         endTime: ''
       },
@@ -467,9 +448,6 @@ export default {
         }
         if (this.loginFilters.status) {
           params.status = this.loginFilters.status
-        }
-        if (this.loginFilters.ipAddress) {
-          params.ipAddress = this.loginFilters.ipAddress
         }
         if (this.loginFilters.startTime) {
           params.startTime = this.formatDateTimeForApi(this.loginFilters.startTime)
@@ -581,7 +559,6 @@ export default {
       this.loginFilters = {
         userId: '',
         status: '',
-        ipAddress: '',
         startTime: '',
         endTime: ''
       }
@@ -682,6 +659,114 @@ export default {
         return JSON.stringify(obj, null, 2)
       } catch (e) {
         return jsonStr
+      }
+    },
+    
+    // 导出登录日志为Excel
+    async exportLoginLogs() {
+      try {
+        const params = {}
+        
+        if (this.loginFilters.userId) {
+          params.userId = this.loginFilters.userId
+        }
+        if (this.loginFilters.status) {
+          params.status = this.loginFilters.status
+        }
+        if (this.loginFilters.startTime) {
+          params.startTime = this.formatDateTimeForApi(this.loginFilters.startTime)
+        }
+        if (this.loginFilters.endTime) {
+          params.endTime = this.formatDateTimeForApi(this.loginFilters.endTime)
+        }
+        
+        const response = await apiClient.get('/api/admin/logs/login/export', {
+          params,
+          responseType: 'blob'
+        })
+        
+        // 创建下载链接
+        const url = window.URL.createObjectURL(new Blob([response.data]))
+        const link = document.createElement('a')
+        link.href = url
+        
+        // 从响应头获取文件名，如果没有则使用默认名称
+        const contentDisposition = response.headers['content-disposition']
+        let fileName = '登录日志.xlsx'
+        if (contentDisposition) {
+          const fileNameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+          if (fileNameMatch && fileNameMatch[1]) {
+            fileName = decodeURIComponent(fileNameMatch[1].replace(/['"]/g, ''))
+          }
+        }
+        
+        link.setAttribute('download', fileName)
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+        
+        alert('导出成功')
+      } catch (error) {
+        console.error('导出登录日志失败:', error)
+        alert('导出失败: ' + (error.response?.data?.message || error.message))
+      }
+    },
+    
+    // 导出操作日志为Excel
+    async exportOperationLogs() {
+      try {
+        const params = {}
+        
+        if (this.operationFilters.userId) {
+          params.userId = this.operationFilters.userId
+        }
+        if (this.operationFilters.operationType) {
+          params.operationType = this.operationFilters.operationType
+        }
+        if (this.operationFilters.module) {
+          params.module = this.operationFilters.module
+        }
+        if (this.operationFilters.status) {
+          params.status = this.operationFilters.status
+        }
+        if (this.operationFilters.startTime) {
+          params.startTime = this.formatDateTimeForApi(this.operationFilters.startTime)
+        }
+        if (this.operationFilters.endTime) {
+          params.endTime = this.formatDateTimeForApi(this.operationFilters.endTime)
+        }
+        
+        const response = await apiClient.get('/api/admin/logs/operation/export', {
+          params,
+          responseType: 'blob'
+        })
+        
+        // 创建下载链接
+        const url = window.URL.createObjectURL(new Blob([response.data]))
+        const link = document.createElement('a')
+        link.href = url
+        
+        // 从响应头获取文件名，如果没有则使用默认名称
+        const contentDisposition = response.headers['content-disposition']
+        let fileName = '操作日志.xlsx'
+        if (contentDisposition) {
+          const fileNameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+          if (fileNameMatch && fileNameMatch[1]) {
+            fileName = decodeURIComponent(fileNameMatch[1].replace(/['"]/g, ''))
+          }
+        }
+        
+        link.setAttribute('download', fileName)
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+        
+        alert('导出成功')
+      } catch (error) {
+        console.error('导出操作日志失败:', error)
+        alert('导出失败: ' + (error.response?.data?.message || error.message))
       }
     }
   }
@@ -820,6 +905,21 @@ export default {
 
 .btn-outline:hover {
   background: #f0f7ff;
+}
+
+.btn-success {
+  background: #28a745;
+  color: white;
+}
+
+.btn-success:hover {
+  background: #218838;
+}
+
+.btn-success:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 /* 统计卡片 */

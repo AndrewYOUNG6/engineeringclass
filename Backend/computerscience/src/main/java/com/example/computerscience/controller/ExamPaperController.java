@@ -7,6 +7,7 @@ import com.example.computerscience.service.ExamPaperService;
 import com.example.computerscience.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,7 +36,7 @@ public class ExamPaperController {
     private void checkPermission(User user) {
         if (user.getRole() != com.example.computerscience.entity.UserRole.ADMIN &&
                 user.getRole() != com.example.computerscience.entity.UserRole.TEACHER) {
-            throw new RuntimeException("Unauthorized: Requires ADMIN or TEACHER role");
+            throw new AccessDeniedException("Unauthorized: Requires ADMIN or TEACHER role");
         }
     }
 
