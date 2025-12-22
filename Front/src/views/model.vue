@@ -134,89 +134,223 @@
             <!-- Left Column: Primary Actions & Content -->
             <div class="dashboard-left">
               
-              <!-- Quick Actions Grid -->
+              <!-- Quick Actions - Clean Design -->
               <section class="dashboard-section">
                 <div class="section-header">
                   <h3>🚀 快速开始</h3>
                 </div>
-                <div class="quick-actions-grid">
-                  <div class="action-card primary" @click="switchPage('exam-simulation')">
-                    <div class="icon-box"><i class="fas fa-pencil-alt"></i></div>
-                    <div class="action-info">
-                      <h4>智能刷题</h4>
-                      <p>随机/专项练习</p>
+                <div class="clean-actions-grid">
+                  <div class="clean-card" @click="currentPage = 'exam-simulation'">
+                    <div class="clean-icon purple-bg">
+                      <i class="fas fa-pencil-alt"></i>
+                    </div>
+                    <h4>智能练习</h4>
+                    <p>开始刷题</p>
+                  </div>
+                  <div class="clean-card" @click="currentPage = 'wrong-questions'">
+                    <div class="clean-icon orange-bg">
+                      <i class="fas fa-exclamation-circle"></i>
+                    </div>
+                    <h4>错题复习</h4>
+                    <p>巩固薄弱点</p>
+                  </div>
+                  <div class="clean-card" @click="currentPage = 'learning-resources'">
+                    <div class="clean-icon green-bg">
+                      <i class="fas fa-book"></i>
+                    </div>
+                    <h4>知识库</h4>
+                    <p>浏览资源</p>
+                  </div>
+                  <div class="clean-card" @click="currentPage = 'qa'">
+                    <div class="clean-icon blue-bg">
+                      <i class="fas fa-comments"></i>
+                    </div>
+                    <h4>问题讨论</h4>
+                    <p>社区互助</p>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Recommendation Cards Grid - 3 Independent Cards -->
+              <section class="dashboard-section">
+                <div class="section-header">
+                  <h3>📌 个性化推荐</h3>
+                </div>
+                
+                <div class="recommendation-cards-grid">
+                  <!-- Card 1: Daily Question -->
+                  <div class="recommendation-card daily-question-card">
+                    <div class="card-header">
+                      <h4>📝 每日一题</h4>
+                    </div>
+                    <div class="card-body">
+                      <div v-if="dailyQuestion" class="question-preview">
+                        <p class="question-text">{{ dailyQuestion.content?.substring(0, 60) }}...</p>
+                        <div class="question-meta">
+                          <span class="difficulty-badge" :class="'difficulty-' + (dailyQuestion.difficulty || 'medium')">
+                            {{ dailyQuestion.difficulty || '中等' }}
+                          </span>
+                          <span class="knowledge-tag">{{ dailyQuestion.knowledgePoint || '数据结构' }}</span>
+                        </div>
+                      </div>
+                      <div v-else class="empty-placeholder">
+                        <i class="fas fa-book-reader"></i>
+                        <p>暂无每日一题</p>
+                      </div>
+                      <button v-if="dailyQuestion" class="card-action-btn" @click="startDailyQuestion">
+                        <i class="fas fa-play-circle"></i> 开始答题
+                      </button>
                     </div>
                   </div>
-                  <div class="action-card success" @click="switchPage('wrong-questions')">
-                    <div class="icon-box"><i class="fas fa-book-open"></i></div>
-                    <div class="action-info">
-                      <h4>错题回顾</h4>
-                      <p>消灭薄弱点</p>
+
+                  <!-- Card 2: Featured Resources -->
+                  <div class="recommendation-card featured-resources-card">
+                    <div class="card-header">
+                      <h4>⭐ 精选资源</h4>
+                    </div>
+                    <div class="card-body">
+                      <div v-if="featuredResources && featuredResources.length > 0" class="resource-mini-list">
+                        <div 
+                          v-for="res in featuredResources.slice(0, 3)" 
+                          :key="res.id" 
+                          class="resource-mini-item"
+                          @click="previewResource(res)"
+                        >
+                          <div class="resource-mini-icon" :class="getIconColorClass(res.subject)">
+                            <i :class="getResourceTypeIcon(res)"></i>
+                          </div>
+                          <div class="resource-mini-info">
+                            <h5>{{ res.title }}</h5>
+                            <span class="view-count"><i class="fas fa-eye"></i> {{ res.viewCount || 0 }}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="empty-placeholder">
+                        <i class="fas fa-star"></i>
+                        <p>暂无精选资源</p>
+                      </div>
                     </div>
                   </div>
-                  <div class="action-card info" @click="switchPage('learning-resources')">
-                    <div class="icon-box"><i class="fas fa-layer-group"></i></div>
-                    <div class="action-info">
-                      <h4>知识宝库</h4>
-                      <p>全科资料查阅</p>
+
+                  <!-- Card 3: Hot Discussions -->
+                  <div class="recommendation-card hot-discussions-card">
+                    <div class="card-header">
+                      <h4>🔥 热门讨论</h4>
                     </div>
-                  </div>
-                  <div class="action-card warning" @click="switchPage('qa')">
-                    <div class="icon-box"><i class="fas fa-comments"></i></div>
-                    <div class="action-info">
-                      <h4>疑难解答</h4>
-                      <p>社区互助讨论</p>
+                    <div class="card-body">
+                      <div v-if="hotDiscussions && hotDiscussions.length > 0" class="discussion-mini-list">
+                        <div 
+                          v-for="discussion in hotDiscussions.slice(0, 3)" 
+                          :key="discussion.id" 
+                          class="discussion-mini-item"
+                          @click="viewDiscussion(discussion)"
+                        >
+                          <div class="discussion-mini-info">
+                            <h5>{{ discussion.title || discussion.content?.substring(0, 30) }}</h5>
+                            <div class="discussion-stats">
+                              <span><i class="fas fa-comment"></i> {{ discussion.answerCount || 0 }}</span>
+                              <span><i class="fas fa-clock"></i> {{ formatTime(discussion.createdAt) }}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="empty-placeholder">
+                        <i class="fas fa-comments"></i>
+                        <p>暂无热门讨论</p>
+                      </div>
                     </div>
                   </div>
                 </div>
               </section>
 
-              <!-- Recent/Recommended Tabs -->
-              <section class="dashboard-section">
-                <div class="section-header tabs-header">
-                  <div class="tab-btn" :class="{ active: recommendationTab === 'popular' }" @click="recommendationTab = 'popular'">🔥 热门推荐</div>
-                   <div class="tab-btn" :class="{ active: recommendationTab === 'review' }" @click="recommendationTab = 'review'" v-if="userInfo">📋 智能复习</div>
+              <!-- Recently Used Section -->
+              <section class="dashboard-section" v-if="userInfo">
+                <div class="section-header">
+                  <h3>🕒 最近使用</h3>
                 </div>
                 
-                <div class="resource-list-v2" v-if="resourcesLoading">
-                   <div class="loading-placeholder">
-                      <i class="fas fa-spinner fa-spin"></i> 加载推荐中...
-                   </div>
-                </div>
-
-                <!-- Popular Resources List -->
-                <div class="resource-list-v2" v-else-if="recommendationTab === 'popular'">
-                  <div class="resource-item-v2" v-for="res in recommendedResources" :key="res.id">
-                    <div class="res-icon" :class="getResourceTypeClass(res.type)">
-                       <i :class="getResourceTypeIcon(res)"></i>
+                <div class="recent-activities-grid">
+                  <!-- Recent Resources -->
+                  <div class="recent-activity-card">
+                    <div class="activity-card-header">
+                      <h4><i class="fas fa-book"></i> 最近查看资源</h4>
                     </div>
-                    <div class="res-content">
-                      <h4 @click="previewResource(res)">{{ res.title }}</h4>
-                      <div class="res-meta">
-                        <span><i class="fas fa-eye"></i> {{ res.viewCount || 0 }}</span>
-                        <span class="tag">{{ res.subject }}</span>
+                    <div class="activity-card-body">
+                      <div v-if="recentActivities.resources && recentActivities.resources.length > 0" class="activity-list">
+                        <div 
+                          v-for="res in recentActivities.resources.slice(0, 3)" 
+                          :key="res.id" 
+                          class="activity-item"
+                          @click="previewResource(res)"
+                        >
+                          <i :class="getResourceTypeIcon(res)" class="activity-icon"></i>
+                          <div class="activity-info">
+                            <span class="activity-title">{{ res.title }}</span>
+                            <span class="activity-time">{{ formatTime(res.viewedAt) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="empty-hint">
+                        <i class="fas fa-inbox"></i>
+                        <span>暂无记录</span>
                       </div>
                     </div>
-                    <button class="btn-sm" @click="previewResource(res)">查看</button>
                   </div>
-                  <div v-if="recommendedResources.length === 0" class="empty-text">暂无热门推荐</div>
-                </div>
 
-                <!-- Review Recommendation List -->
-                 <div class="resource-list-v2" v-else-if="recommendationTab === 'review'">
-                    <div class="resource-item-v2" v-for="mistake in recommendedReviews" :key="mistake.id">
-                       <div class="res-icon exam"><i class="fas fa-times-circle" style="color:#e53e3e"></i></div>
-                       <div class="res-content">
-                          <h4>{{ mistake.question?.content ? (mistake.question.content.substring(0, 30) + '...') : '未知题目' }}</h4>
-                          <div class="res-meta">
-                             <span style="color:#e53e3e">掌握度: {{ mistake.masteryLevel || 0 }}%</span>
-                             <span class="tag">{{ mistake.question?.knowledgePoint || '未分类' }}</span>
-                          </div>
-                       </div>
-                       <button class="btn-sm" @click="startReview(mistake)">复习</button>
+                  <!-- Recent Exams -->
+                  <div class="recent-activity-card">
+                    <div class="activity-card-header">
+                      <h4><i class="fas fa-file-alt"></i> 最近做的试卷</h4>
                     </div>
-                    <div v-if="recommendedReviews.length === 0" class="empty-text">太棒了！暂无待复习的错题。</div>
-                 </div>
+                    <div class="activity-card-body">
+                      <div v-if="recentActivities.exams && recentActivities.exams.length > 0" class="activity-list">
+                        <div 
+                          v-for="exam in recentActivities.exams.slice(0, 3)" 
+                          :key="exam.id" 
+                          class="activity-item"
+                          @click="viewExamHistory(exam)"
+                        >
+                          <i class="fas fa-clipboard-check activity-icon"></i>
+                          <div class="activity-info">
+                            <span class="activity-title">{{ exam.paperTitle || '试卷' }}</span>
+                            <span class="activity-time">得分: {{ exam.score || 0 }}分</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="empty-hint">
+                        <i class="fas fa-inbox"></i>
+                        <span>暂无记录</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Recent Discussions -->
+                  <div class="recent-activity-card">
+                    <div class="activity-card-header">
+                      <h4><i class="fas fa-comments"></i> 最近参与讨论</h4>
+                    </div>
+                    <div class="activity-card-body">
+                      <div v-if="recentActivities.discussions && recentActivities.discussions.length > 0" class="activity-list">
+                        <div 
+                          v-for="discussion in recentActivities.discussions.slice(0, 3)" 
+                          :key="discussion.id" 
+                          class="activity-item"
+                          @click="viewDiscussion(discussion)"
+                        >
+                          <i class="fas fa-comment-dots activity-icon"></i>
+                          <div class="activity-info">
+                            <span class="activity-title">{{ discussion.title || discussion.content?.substring(0, 25) }}</span>
+                            <span class="activity-time">{{ formatTime(discussion.participatedAt) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="empty-hint">
+                        <i class="fas fa-inbox"></i>
+                        <span>暂无记录</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </section>
 
             </div>
@@ -224,27 +358,62 @@
             <!-- Right Column: Stats & Calendar -->
             <div class="dashboard-right">
               
-              <!-- User Stats Card -->
-              <div class="widget-card stats-widget">
-                <div class="widget-header">
-                  <h3>📊 学习数据</h3>
+              <!-- User Stats Card - Redesigned with Visualization -->
+              <div class="modern-stats-card">
+                <div class="stats-header">
+                  <h3><i class="fas fa-chart-line"></i> 学习统计</h3>
+                  <button class="refresh-btn" @click="fetchUserStats" title="刷新数据">
+                    <i class="fas fa-sync-alt"></i>
+                  </button>
                 </div>
-                <div class="stats-grid-v2">
-                  <div class="stat-item">
-                    <span class="stat-val">{{ userStats?.totalExams || 0 }}</span>
-                    <span class="stat-label">试卷</span>
+                
+                <!-- Progress Chart Row -->
+                <div class="progress-row">
+                  <div class="circular-progress">
+                    <svg viewBox="0 0 120 120" class="progress-ring">
+                      <circle cx="60" cy="60" r="52" class="progress-ring-bg"></circle>
+                      <circle cx="60" cy="60" r="52" class="progress-ring-fill"
+                        :style="{ strokeDashoffset: getProgressOffset(userStats?.averageScore) }"
+                      ></circle>
+                    </svg>
+                    <div class="progress-text">
+                      <div class="progress-value">{{ userStats?.averageScore || 0 }}</div>
+                      <div class="progress-label">平均分</div>
+                    </div>
                   </div>
-                  <div class="stat-item">
-                    <span class="stat-val">{{ userStats?.mistakeCount || 0 }}</span>
-                    <span class="stat-label">错题</span>
-                  </div>
-                  <div class="stat-item">
-                    <span class="stat-val">{{ userStats?.averageScore || 0 }}</span>
-                    <span class="stat-label">平均分</span>
+                  <div class="stats-mini-grid">
+                    <div class="mini-stat">
+                      <div class="mini-icon purple">
+                        <i class="fas fa-clipboard-check"></i>
+                      </div>
+                      <div class="mini-info">
+                        <div class="mini-value">{{ userStats?.totalExams || 0 }}</div>
+                        <div class="mini-label">完成试卷</div>
+                      </div>
+                    </div>
+                    <div class="mini-stat">
+                      <div class="mini-icon orange">
+                        <i class="fas fa-times-circle"></i>
+                      </div>
+                      <div class="mini-info">
+                        <div class="mini-value">{{ userStats?.mistakeCount || 0 }}</div>
+                        <div class="mini-label">错题总数</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                 <!-- Score Trend Chart -->
-                 <div class="score-trend-chart" ref="scoreTrendChart" style="height: 120px; margin-top: 1rem;"></div>
+                
+                <!-- Mini Trend Chart -->
+                <div v-if="userStats?.totalExams > 0" class="mini-trend">
+                  <div class="trend-label">
+                    <i class="fas fa-chart-area"></i> 成绩趋势
+                  </div>
+                  <div class="score-mini-chart" ref="scoreTrendChart"></div>
+                </div>
+                <div v-else class="no-data-hint">
+                  <i class="fas fa-info-circle"></i>
+                  开始你的第一场考试吧！
+                </div>
               </div>
 
                <!-- Calendar Widget -->
@@ -255,7 +424,7 @@
                     <button @click="prevMonth" class="cal-nav-btn">
                       <i class="fas fa-chevron-left"></i>
                     </button>
-                    <span class="current-month">{{ currentCalendarMonth }}</span>
+                    <span class="current-month">{{ calendarMonthDisplay }}</span>
                     <button @click="nextMonth" class="cal-nav-btn">
                       <i class="fas fa-chevron-right"></i>
                     </button>
@@ -273,14 +442,37 @@
                           :class="{ 
                             'dim': !day.isCurrentMonth, 
                             'today': day.isToday,
-                            'has-activity': day.hasActivity
+                            'has-activity': day.hasActivity,
+                            'special-date': day.specialDate,
+                            'exam-date': day.specialDate && day.specialDate.type === 'exam',
+                            'holiday-date': day.specialDate && day.specialDate.type === 'holiday',
+                            'important-date': day.specialDate && day.specialDate.type === 'important'
                           }"
+                          :title="day.specialDate ? day.specialDate.title : ''"
                           @click="selectDate(day)"
                         >
                           {{ day.date }}
+                          <i v-if="day.specialDate" :class="'fas ' + day.specialDate.icon + ' date-icon'"></i>
                         </span>
                     </div>
                 </div>
+                
+                <!-- Calendar Legend -->
+                <div class="calendar-legend">
+                  <div class="legend-item">
+                    <span class="legend-dot exam-dot"></span>
+                    <span class="legend-text">考试</span>
+                  </div>
+                  <div class="legend-item">
+                    <span class="legend-dot holiday-dot"></span>
+                    <span class="legend-text">节日</span>
+                  </div>
+                  <div class="legend-item">
+                    <span class="legend-dot important-dot"></span>
+                    <span class="legend-text">重要</span>
+                  </div>
+                </div>
+                
                 <div class="countdown-mini">
                     <span>距离初试还有 <strong>{{ daysUntilExam }}</strong> 天</span>
                 </div>
@@ -1766,7 +1958,9 @@ export default {
     // Home V2 Data
     const recommendedResources = ref([]) // Top popular resources
     const recommendedReviews = ref([]) // Mistake review plan
-    const recommendationTab = ref('popular') // 'popular' or 'review'
+    const personalizedResources = ref([]) // AI个性化推荐资源
+    const personalizedLoading = ref(false) // 个性化推荐加载状态
+    const recommendationTab = ref('popular') // 'popular', 'personalized' or 'review'
     const currentSlide = ref(0)
     const carouselInterval = ref(null)
     const userStats = ref({ totalExams: 0, mistakeCount: 0, averageScore: 0 }) // User statistics for dashboard
@@ -1793,6 +1987,16 @@ export default {
     const currentCalendarMonth = ref(new Date().getMonth()) // 0-11
     const calendarWeeks = ref([])
     const daysUntilExam = ref(0)
+    
+    // Recommendation cards data
+    const dailyQuestion = ref(null)
+    const featuredResources = ref([])
+    const hotDiscussions = ref([])
+    const recentActivities = ref({
+      resources: [],
+      exams: [],
+      discussions: []
+    })
     
     // wangEditor相关状态
     const editorRef = ref()
@@ -1889,12 +2093,43 @@ export default {
       return role === 'admin'
     })
     
-    // Calendar computed properties
-    const currentCalendarMonthDisplay = computed(() => {
-      const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', 
-                         '七月', '八月', '九月', '十月', '十一月', '十二月']
-      return `${currentCalendarYear.value}年 ${monthNames[currentCalendarMonth.value]}`
+    // Calendar computed property for display
+    const calendarMonthDisplay = computed(() => {
+      return `${currentCalendarYear.value}年${currentCalendarMonth.value + 1}月`
     })
+
+    
+    // Special dates configuration (can be loaded from API)
+    const specialDates = ref({
+      '2025-12-13': { type: 'exam', title: '模拟考试', icon: 'fa-file-alt' },
+      '2025-12-14': { type: 'exam', title: '模拟考试', icon: 'fa-file-alt' },
+      '2025-12-25': { type: 'holiday', title: '圣诞节', icon: 'fa-gift' },
+      '2025-12-26': { type: 'important', title: '考研冲刺', icon: 'fa-star' },
+      '2026-01-01': { type: 'holiday', title: '元旦', icon: 'fa-calendar-day' },
+    })
+    
+    // Helper: Get full date string in YYYY-MM-DD format
+    const getFullDate = (year, month, day) => {
+      let normalizedMonth = month
+      let normalizedYear = year
+      
+      if (month < 0) {
+        normalizedMonth = 11
+        normalizedYear = year - 1
+      } else if (month > 11) {
+        normalizedMonth = 0
+        normalizedYear = year + 1
+      }
+      
+      const monthStr = String(normalizedMonth + 1).padStart(2, '0')
+      const dayStr = String(day).padStart(2, '0')
+      return `${normalizedYear}-${monthStr}-${dayStr}`
+    }
+    
+    // Check if date has special event
+    const hasSpecialDate = (fullDate) => {
+      return !!specialDates.value[fullDate]
+    }
     
     // Generate calendar weeks
     const generateCalendar = () => {
@@ -1913,16 +2148,22 @@ export default {
       // Previous month's last date
       const prevMonthLastDate = new Date(year, month, 0).getDate()
       
+      console.log('Generating calendar for:', year, month + 1, 'First day:', firstDayOfWeek, 'Last date:', lastDate)
+      
       const weeks = []
       let currentWeek = []
       
       // Fill in previous month's dates
       for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+        const date = prevMonthLastDate - i
+        const fullDate = getFullDate(year, month - 1, date)
         currentWeek.push({
-          date: prevMonthLastDate - i,
+          date,
           isCurrentMonth: false,
           isToday: false,
-          hasActivity: false
+          hasActivity: hasSpecialDate(fullDate),
+          fullDate,
+          specialDate: specialDates.value[fullDate] || null
         })
       }
       
@@ -1932,11 +2173,15 @@ export default {
                        today.getMonth() === month && 
                        today.getDate() === date
         
+        const fullDate = getFullDate(year, month, date)
+        
         currentWeek.push({
           date,
           isCurrentMonth: true,
           isToday,
-          hasActivity: false // TODO: Check if user has activity on this date
+          hasActivity: hasSpecialDate(fullDate),
+          fullDate,
+          specialDate: specialDates.value[fullDate] || null
         })
         
         if (currentWeek.length === 7) {
@@ -1949,24 +2194,35 @@ export default {
       if (currentWeek.length > 0) {
         let nextDate = 1
         while (currentWeek.length < 7) {
+          const fullDate = getFullDate(year, month + 1, nextDate)
           currentWeek.push({
             date: nextDate++,
             isCurrentMonth: false,
             isToday: false,
-            hasActivity: false
+            hasActivity: hasSpecialDate(fullDate),
+            fullDate,
+            specialDate: specialDates.value[fullDate] || null
           })
         }
         weeks.push(currentWeek)
       }
       
       calendarWeeks.value = weeks
+      console.log('Calendar generated:', weeks.length, 'weeks', weeks)
     }
     
-    // Calendar navigation
+    // Calendar navigation with 5-year range limit
+    const minYear = 2020  // Allow going back 5 years from 2025
+    const maxYear = new Date().getFullYear()  // Current year
+    
     const prevMonth = () => {
+      console.log('prevMonth clicked, current:', currentCalendarYear.value, currentCalendarMonth.value)
       if (currentCalendarMonth.value === 0) {
-        currentCalendarMonth.value = 11
-        currentCalendarYear.value--
+        // Prevent going before minYear
+        if (currentCalendarYear.value > minYear) {
+          currentCalendarMonth.value = 11
+          currentCalendarYear.value--
+        }
       } else {
         currentCalendarMonth.value--
       }
@@ -1974,9 +2230,13 @@ export default {
     }
     
     const nextMonth = () => {
+      console.log('nextMonth clicked, current:', currentCalendarYear.value, currentCalendarMonth.value)
       if (currentCalendarMonth.value === 11) {
-        currentCalendarMonth.value = 0
-        currentCalendarYear.value++
+        // Prevent going beyond maxYear
+        if (currentCalendarYear.value < maxYear) {
+          currentCalendarMonth.value = 0
+          currentCalendarYear.value++
+        }
       } else {
         currentCalendarMonth.value++
       }
@@ -1984,7 +2244,9 @@ export default {
     }
     
     const selectDate = (day) => {
-      if (day.isCurrentMonth) {
+      if (day.specialDate) {
+        alert(`${day.specialDate.title} - ${day.fullDate}`)
+      } else if (day.isCurrentMonth) {
         console.log('Selected date:', day.date)
         // TODO: Show activities for this date
       }
@@ -2006,6 +2268,37 @@ export default {
       const diffTime = examDate - today
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
       daysUntilExam.value = diffDays
+    }
+    
+    // 获取个性化推荐资源（基于用户操作日志的AI推荐）
+    const fetchPersonalizedRecommendations = async () => {
+      if (!userInfo.value || !userInfo.value.id) {
+        console.log('用户未登录，跳过个性化推荐')
+        personalizedResources.value = []
+        return
+      }
+      
+      personalizedLoading.value = true
+      try {
+        const response = await apiClient.get('/api/resources/personalized', {
+          headers: {
+            'X-User-Id': userInfo.value.id.toString()
+          }
+        })
+        
+        if (response.data.success) {
+          personalizedResources.value = response.data.data || []
+          console.log('个性化推荐加载成功:', personalizedResources.value.length, '个资源')
+        } else {
+          console.error('获取个性化推荐失败:', response.data.message)
+          personalizedResources.value = []
+        }
+      } catch (error) {
+        console.error('获取个性化推荐异常:', error)
+        personalizedResources.value = []
+      } finally {
+        personalizedLoading.value = false
+      }
     }
 
     // 在组件挂载时获取用户信息并验证页面状态
@@ -2068,6 +2361,7 @@ export default {
       if (currentPage.value === 'home') {
           startCarousel();
           fetchRecommendedResources();
+          fetchPersonalizedRecommendations(); // 加载个性化推荐
           if (userInfo.value) {
              fetchReviewPlan();
              // Initialize score trend chart
@@ -2076,6 +2370,25 @@ export default {
           // Initialize calendar
           generateCalendar();
           calculateDaysUntilExam();
+          
+          // Initialize recommendation cards with mock data
+          dailyQuestion.value = {
+            content: '请简述快速排序的基本思想和时间复杂度分析',
+            difficulty: '中等',
+            knowledgePoint: '排序算法'
+          }
+          
+          featuredResources.value = [
+            { id: 1, title: '数据结构精讲', subject: '数据结构', type: 'video', viewCount: 1234 },
+            { id: 2, title: 'OS核心概念', subject: '操作系统', type: 'document', viewCount: 856 },
+            { id: 3, title: '网络协议解析', subject: '计算机网络', type: 'exercise', viewCount: 621 }
+          ]
+          
+          hotDiscussions.value = [
+            { id: 1, title: '如何高效复习数据结构?', answerCount: 12, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+            { id: 2, title: '操作系统的重点章节', answerCount: 8, createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000) },
+            { id: 3, title: '算法题解题技巧分享', answerCount: 15, createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000) }
+          ]
       }
       
       // 使用nextTick确保DOM完全渲染后再初始化图表
@@ -3152,6 +3465,69 @@ export default {
       return userId === createdById
     }
     
+    // 导航到指定页面
+    const navigateTo = (page) => {
+      currentPage.value = page
+      // 滚动到顶部
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    
+    // 根据科目返回图标颜色类
+    const getIconColorClass = (subject) => {
+      const colorMap = {
+        '数据结构': 'purple-bg',
+        '操作系统': 'orange-bg',
+        '计算机网络': 'green-bg',
+        '计算机组成原理': 'blue-bg',
+        '算法设计与分析': 'purple-bg'
+      }
+      return colorMap[subject] || 'purple-bg'
+    }
+    
+    // 获取用户统计数据
+    const fetchUserStats = async () => {
+      if (!userInfo.value) return
+      
+      try {
+        // 获取考试统计
+        const examStatsResponse = await apiClient.get('/api/exam/stats', {
+          headers: {
+            'X-User-Id': userInfo.value.id
+          }
+        })
+        
+        // 获取错题统计
+        const mistakeStatsResponse = await apiClient.get('/api/mistakes/stats', {
+          headers: {
+            'X-User-Id': userInfo.value.id
+          }
+        })
+        
+        if (examStatsResponse.data.success && mistakeStatsResponse.data.success) {
+          const examStats = examStatsResponse.data.data
+          const mistakeStats = mistakeStatsResponse.data.data
+          
+          userStats.value = {
+            totalExams: examStats.totalExams || 0,
+            averageScore: examStats.averageScore ? Math.round(examStats.averageScore) : 0,
+            mistakeCount: mistakeStats.totalMistakes || 0
+          }
+        }
+      } catch (error) {
+        console.error('获取统计数据失败:', error)
+        // 保持默认值
+        userStats.value = { totalExams: 0, mistakeCount: 0, averageScore: 0 }
+      }
+    }
+    
+    // 计算环形进度条偏移（满分100）
+    const getProgressOffset = (score) => {
+      const radius = 52
+      const circumference = 2 * Math.PI * radius
+      const progress = (score || 0) / 100
+      return circumference * (1 - progress)
+    }
+    
     // 编辑资源
     const editResource = (resource) => {
       // 保存正在编辑的资源ID
@@ -4110,6 +4486,14 @@ export default {
 
     // Initialize score trend chart
     const initScoreTrendChart = async () => {
+      // 首先获取统计数据
+      await fetchUserStats()
+      
+      // 如果没有考试记录，不初始化图表
+      if (!userStats.value || userStats.value.totalExams === 0) {
+        return
+      }
+      
       try {
         // Fetch exam history
         const response = await apiClient.get('/api/exam/history', {
@@ -4142,34 +4526,31 @@ export default {
                   formatter: '{b}: {c}分'
                 },
                 grid: {
-                  left: '10%',
-                  right: '10%',
-                  top: '15%',
-                  bottom: '15%'
+                  left: '8%',
+                  right: '8%',
+                  top: '10%',
+                  bottom: '10%'
                 },
                 xAxis: {
                   type: 'category',
                   data: dates,
-                  axisLabel: {
-                    fontSize: 10
-                  }
+                  show: false
                 },
                 yAxis: {
                   type: 'value',
-                  axisLabel: {
-                    fontSize: 10
-                  }
+                  show: false
                 },
                 series: [{
                   data: scores,
                   type: 'line',
                   smooth: true,
                   lineStyle: {
-                    color: '#0a84ff',
+                    color: '#667eea',
                     width: 2
                   },
                   itemStyle: {
-                    color: '#0a84ff'
+                    color: '#667eea',
+                    width: 3
                   },
                   areaStyle: {
                     color: {
@@ -4178,13 +4559,10 @@ export default {
                       y: 0,
                       x2: 0,
                       y2: 1,
-                      colorStops: [{
-                        offset: 0,
-                        color: 'rgba(10, 132, 255, 0.3)'
-                      }, {
-                        offset: 1,
-                        color: 'rgba(10, 132, 255, 0.05)'
-                      }]
+                      colorStops: [
+                        { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                        { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                      ]
                     }
                   }
                 }]
@@ -4193,7 +4571,7 @@ export default {
           })
         }
       } catch (error) {
-        console.error('Failed to load score trend:', error)
+        console.error('Failed to initialize score trend chart:', error)
       }
     }
 
@@ -4337,6 +4715,11 @@ export default {
       handleAnswerAccepted,
       handleAnswerDeleted,
       handleAnswerUpdated,
+      // 新增方法
+      navigateTo,
+      getIconColorClass,
+      fetchUserStats,
+      getProgressOffset,
       // 轮播图相关
       carouselImages,
       currentCarouselIndex,
@@ -4361,27 +4744,37 @@ export default {
       scoreTrendChart,
       initScoreTrendChart,
       // Calendar
-      currentCalendarMonth: currentCalendarMonthDisplay,
+      calendarMonthDisplay,
       calendarWeeks,
       daysUntilExam,
       prevMonth,
       nextMonth,
-      selectDate
+      selectDate,
+      // Recommendation cards
+      dailyQuestion,
+      featuredResources,
+      hotDiscussions,
+      recentActivities
     }
   }
 }
 </script>
 
 <style>
+/* 导入Google字体 */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+/* 全局样式和变量 */
 :root {
   font-size: 62.5%; /* 1rem = 10px */
   --primary-color: #0a84ff;
-  --secondary-color: #0b61a4;
-  --accent-color: #096dd9;
-  --text-dark: #1a1a1a;
-  --text-medium: #4d4d4d;
-  --text-light: #666;
-  --bg-soft: #f0f2f5;
+  --secondary-color: #5ac8fa;
+  --accent-purple: #667eea;
+  --accent-purple-dark: #764ba2;
+  --text-dark: #1d1d1f;
+  --text-medium: #6e6e73;
+  --text-light: #86868b;
+  --bg-soft: #f5f5f7;
   --bg-light: #f7f9fa;
   --border-color: #eaecef;
   --success-green: #52c41a;
@@ -4389,7 +4782,8 @@ export default {
   --danger-red: #f5222d;
   --white: #ffffff;
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  --transition: all 0.3s ease;
+  --card-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 * {
@@ -4401,10 +4795,13 @@ export default {
 body {
   background-color: var(--bg-soft);
   color: var(--text-dark);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   line-height: 1.6;
   padding: 2rem;
   padding-top: 9rem; /* 为固定导航栏留出空间 */
   scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .container {
@@ -4962,6 +5359,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 1.8rem;
   color: var(--text-dark);
   transition: var(--transition);
 }
@@ -4995,39 +5393,66 @@ body {
   color: var(--text-dark);
 }
 
-.feature-cards {
+/* Quick Actions - Enhanced */
+.quick-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr));
-  gap: 3rem;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 2.4rem;
+  margin-bottom: 4rem;
 }
 
-.card {
-  background: var(--white);
+.action-card {
+  background: white;
   border-radius: 1.6rem;
-  overflow: hidden;
-  box-shadow: var(--card-shadow);
-  transition: var(--transition);
-}
-
-.card:hover {
-  transform: translateY(-0.5rem);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-}
-
-.card-img {
-  height: 20rem;
+  padding: 2.8rem 2.4rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid transparent;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  position: relative;
   overflow: hidden;
 }
 
-.card-img img {
+.action-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  transition: left 0.6s;
+}
+
+.action-card:hover::before {
+  left: 100%;
+}
+
+.action-card:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+  border-color: var(--primary-color);
+}
+
+.action-card .icon-box {
+  width: 6.4rem;
+  height: 6.4rem;
+  margin: 0 auto 2rem;
+  border-radius: 1.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3rem;
+  background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+  color: var(--primary-color);
   transition: var(--transition);
 }
 
-.card:hover .card-img img {
-  transform: scale(1.1);
+.action-card:hover .icon-box {
+  transform: scale(1.1) rotate(5deg);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
 }
 
 .card-body {
@@ -5312,6 +5737,99 @@ body {
   transform: translateY(-2px);
 }
 
+/* Resource Items - Enhanced */
+.resource-item-v2 {
+  display: flex;
+  align-items: center;
+  padding: 2rem;
+  background: white;
+  border-radius: 1.4rem;
+  margin-bottom: 1.6rem;
+  cursor: pointer;
+  transition: var(--transition);
+  border: 2px solid var(--border-color);
+  gap: 1.8rem;
+}
+
+.resource-item-v2:hover {
+  border-color: var(--primary-color);
+  box-shadow: 0 8px 24px rgba(10, 132, 255, 0.12);
+  transform: translateX(8px);
+}
+
+.resource-item-v2 .res-icon {
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4rem;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+  color: var(--primary-color);
+  transition: var(--transition);
+}
+
+.resource-item-v2:hover .res-icon {
+  transform: scale(1.1) rotate(-5deg);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.resource-item-v2 .res-content {
+  flex: 1;
+}
+
+.resource-item-v2 h4 {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 1rem;
+  line-height: 1.4;
+  letter-spacing: -0.2px;
+  transition: var(--transition);
+}
+
+.resource-item-v2:hover h4 {
+  color: var(--primary-color);
+}
+
+.resource-item-v2 .res-meta {
+  display: flex;
+  gap: 1.6rem;
+  align-items: center;
+  font-size: 1.3rem;
+  color: var(--text-medium);
+}
+
+.resource-item-v2 .res-meta .tag {
+  padding: 0.4rem 1.2rem;
+  background: var(--bg-light);
+  border-radius: 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  transition: var(--transition);
+}
+
+.resource-item-v2:hover .res-meta .tag {
+  background: #e6f7ff;
+  color: var(--primary-color);
+}
+
+/* AI标签特殊样式 */
+.resource-item-v2 .res-meta .ai-tag {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+
 /* 资源类型图标 */
 .resource-icon {
   width: 5rem;
@@ -5542,6 +6060,40 @@ body {
   background: #218838;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+/* Tabs - Enhanced with Clean Design */
+.tabs-header {
+  display: flex;
+  gap: 0.8rem;
+  margin-bottom: 2.4rem;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.tab-btn {
+  padding: 1rem 2rem;
+  background: #f7fafc;
+  border: none;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #718096;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  background: #edf2f7;
+  color: #4a5568;
+  transform: translateY(-2px);
+}
+
+.tab-btn.active {
+  background: white;
+  color: #2d3748;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 /* 分页 */
@@ -5922,6 +6474,471 @@ body {
   gap: 0.3rem;
 }
 
+/* 简洁的快速操作卡片 - 参考图片风格 */
+.clean-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+.clean-card {
+  background: white;
+  border-radius: 1.2rem;
+  padding: 2.4rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 2px solid #f0f0f5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.clean-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  border-color: #e0e0eb;
+}
+
+.clean-icon {
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: 1.2rem;
+  margin: 0 auto 1.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4rem;
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.clean-card:hover .clean-icon {
+  transform: scale(1.1);
+}
+
+/* 柔和的图标背景色 */
+.purple-bg {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.orange-bg {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.green-bg {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.blue-bg {
+  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+}
+
+.clean-card h4 {
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: #2d3748;
+  margin-bottom: 0.6rem;
+}
+
+.clean-card p {
+  font-size: 1.3rem;
+  color: #718096;
+  margin: 0;
+}
+
+@media (max-width: 1024px) {
+  .clean-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .clean-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 简洁的推荐卡片列表 */
+.clean-recommend-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.6rem;
+  margin-top: 2rem;
+}
+
+.clean-recommend-card {
+  background: white;
+  border-radius: 1.2rem;
+  padding: 2rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 2px solid #f0f0f5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  position: relative;
+}
+
+.clean-recommend-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  border-color: #e0e0eb;
+}
+
+/* AI卡片特殊样式 */
+.clean-recommend-card.ai-card {
+  border-color: #e6e6ff;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f8ff 100%);
+}
+
+.clean-recommend-card.ai-card:hover {
+  border-color: #667eea;
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.15);
+}
+
+/* AI徽章 */
+.ai-badge {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.2rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.recommend-icon {
+  width: 4.8rem;
+  height: 4.8rem;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  color: white;
+  margin-bottom: 1.2rem;
+  transition: all 0.3s ease;
+}
+
+.clean-recommend-card:hover .recommend-icon {
+  transform: scale(1.1);
+}
+
+.recommend-info h5 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #2d3748;
+  margin-bottom: 0.8rem;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.recommend-meta {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  font-size: 1.2rem;
+}
+
+.view-count {
+  color: #718096;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.subject-tag {
+  padding: 0.3rem 0.8rem;
+  background: #f7fafc;
+  border-radius: 0.4rem;
+  color: #4a5568;
+  font-weight: 500;
+}
+
+/* 加载状态 */
+.loading-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #718096;
+}
+
+.loading-state i {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  color: #667eea;
+}
+
+.loading-state p {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+/* 空状态 */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #a0aec0;
+}
+
+.empty-state i {
+  font-size: 4rem;
+  margin-bottom: 1.2rem;
+  color: #cbd5e0;
+}
+
+.empty-state p {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #718096;
+  margin: 0 0 0.6rem 0;
+}
+
+.empty-state span {
+  font-size: 1.3rem;
+  color: #a0aec0;
+}
+
+.empty-state.special i {
+  color: #ffc107;
+}
+
+@media (max-width: 768px) {
+  .clean-recommend-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 现代化的学习统计卡片 */
+.modern-stats-card {
+  background: white;
+  border-radius: 1.6rem;
+  padding: 2.4rem;
+  margin-bottom: 2.4rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.stats-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2.4rem;
+}
+
+.stats-header h3 {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #2d3748;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.stats-header h3 i {
+  color: #667eea;
+}
+
+.refresh-btn {
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 0.8rem;
+  border: none;
+  background: #f7fafc;
+  color: #718096;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-btn:hover {
+  background: #e6f7ff;
+  color: #667eea;
+  transform: rotate(180deg);
+}
+
+/* Progress Row with Chart and Mini Stats */
+.progress-row {
+  display: flex;
+  gap: 1.6rem;
+  margin-bottom: 1.6rem;
+}
+
+/* Circular Progress Chart */
+.circular-progress {
+  position: relative;
+  width: 12rem;
+  height: 12rem;
+  flex-shrink: 0;
+}
+
+.progress-ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.progress-ring-bg {
+  fill: none;
+  stroke: #f0f0f5;
+  stroke-width: 8;
+}
+
+.progress-ring-fill {
+  fill: none;
+  stroke: url(#progress-gradient);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 326.73; /* 2 * PI * 52 */
+  transition: stroke-dashoffset 1s ease;
+}
+
+.progress-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.progress-value {
+  font-size: 3.2rem;
+  font-weight: 700;
+  color: #667eea;
+  line-height: 1;
+  margin-bottom: 0.4rem;
+}
+
+.progress-label {
+  font-size: 1.2rem;
+  color: #718096;
+  font-weight: 500;
+}
+
+/* Mini Stats Grid */
+.stats-mini-grid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.mini-stat {
+  background: #f7fafc;
+  border-radius: 1rem;
+  padding: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  transition: all 0.3s ease;
+}
+
+.mini-stat:hover {
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.mini-icon {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  color: white;
+  flex-shrink: 0;
+}
+
+.mini-icon.purple {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.mini-icon.orange {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.mini-info {
+  flex: 1;
+}
+
+.mini-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #2d3748;
+  line-height: 1;
+  margin-bottom: 0.2rem;
+}
+
+.mini-label {
+  font-size: 1.1rem;
+  color: #718096;
+  font-weight: 500;
+}
+
+/* Mini Trend Chart Section */
+.mini-trend {
+  margin-top: 1.6rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid #f0f0f5;
+}
+
+.trend-label {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #4a5568;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.trend-label i {
+  color: #667eea;
+}
+
+.score-mini-chart {
+  height: 80px;
+  width: 100%;
+}
+
+/* No Data Hint */
+.no-data-hint {
+  text-align: center;
+  padding: 1.6rem;
+  margin-top: 1.6rem;
+  background: #f7fafc;
+  border-radius: 0.8rem;
+  color: #a0aec0;
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.no-data-hint i {
+  font-size: 1.6rem;
+  color: #cbd5e0;
+}
+
+/* Remove old stat item styles */
+.stats-grid-modern,
+.modern-stat-item,
+.stat-icon,
+.stat-info,
+.stat-value,
+.stat-label {
+  display: none !important;
+}
+
 /* 响应式设计 */
 @media (max-width: 1200px) {
   .three-column-layout {
@@ -6138,6 +7155,37 @@ body {
   }
 }
 
+.hero-greeting {
+  font-size: 3.6rem;
+  font-weight: 800;
+  margin-bottom: 1.5rem;
+  letter-spacing: -0.8px;
+  position: relative;
+  z-index: 1;
+  animation: fadeInUp 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-greeting .wave {
+  display: inline-block;
+  animation: wave 2s ease-in-out infinite;
+}
+
+@keyframes wave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(20deg); }
+  75% { transform: rotate(-10deg); }
+}
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -7042,9 +8090,6 @@ body {
   .stats-boxes { grid-template-columns: 1fr; }
 }
 
-</style>
-
-<style scoped>
 /* Reset & Variables for Home V2 */
 .home-v2 {
   --primary-color: #667eea;
@@ -7057,7 +8102,29 @@ body {
   color: var(--text-dark);
 }
 
-/* Hero Section V2 */
+/* Hero Section (Home V2) - Enhanced */
+.hero-section {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 5rem 3rem;
+  text-align: center;
+  border-radius: 2.4rem;
+  margin-bottom: 3rem;
+  box-shadow: 0 12px 32px rgba(102, 126, 234, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle at top right, rgba(255,255,255,0.1) 0%, transparent 60%);
+  pointer-events: none;
+}
 .hero-v2 {
   position: relative;
   background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); /* Fresh gradient */
@@ -7199,33 +8266,34 @@ body {
   }
 }
 
+/* Dashboard Section */
 .dashboard-section {
-  background: #fff;
-  border-radius: 1rem;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
+  background: white;
+  border-radius: 1.6rem;
+  padding: 2.4rem;
+  margin-bottom: 2.4rem;
   box-shadow: var(--card-shadow);
-  border: 1px solid rgba(0,0,0,0.02);
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1.5rem;
+  margin-bottom: 2rem;
 }
 
 .section-header h3 {
-  font-size: 1.2rem;
+  font-size: 2rem;
   font-weight: 700;
-  color: #2d3748;
-  margin: 0;
+  color: var(--text-dark);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.8rem;
 }
 
-/* Quick Actions Grid */
+/* 现代卡片样式 - 全面升级 */
+
+/* 快速操作网格 */
 .quick-actions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -7465,6 +8533,485 @@ body {
   font-size: 0.9rem;
   font-weight: 500;
 }
+
+/* Recommendation Cards Grid - New Design */
+.recommendation-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+@media (max-width: 960px) {
+  .recommendation-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recommendation-card {
+  background: #fff;
+  border-radius: 1.2rem;
+  padding: 1.8rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  transition: all 0.3s ease;
+  border: 1px solid #e2e8f0;
+}
+
+.recommendation-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+}
+
+.recommendation-card .card-header {
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.recommendation-card .card-header h4 {
+  margin: 0;
+  font-size: 1.25rem;  /* Increased from default */
+  font-weight: 700;
+  color: #2d3748;
+}
+
+.recommendation-card .card-body {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Daily Question Card */
+.daily-question-card {
+  border-top: 4px solid #667eea;
+}
+
+.question-preview {
+  flex: 1;
+}
+
+.question-text {
+  font-size: 1.05rem;  /* Increased font size */
+  line-height: 1.6;
+  color: #4a5568;
+  margin-bottom: 1rem;
+}
+
+.question-meta {
+  display: flex;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.difficulty-badge {
+  padding: 0.4rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 0.9rem;  /* Increased font size */
+  font-weight: 600;
+}
+
+.difficulty-easy { background: #c6f6d5; color: #22543d; }
+.difficulty-medium { background: #feebc8; color: #7c2d12; }
+.difficulty-hard { background: #fed7d7; color: #742a2a; }
+.difficulty-初级 { background: #c6f6d5; color: #22543d; }
+.difficulty-中等 { background: #feebc8; color: #7c2d12; }
+.difficulty-困难 { background: #fed7d7; color: #742a2a; }
+
+.knowledge-tag {
+  padding: 0.4rem 0.8rem;
+  background: #e6fffa;
+  color: #234e52;
+  border-radius: 1rem;
+  font-size: 0.9rem;  /* Increased font size */
+}
+
+.card-action-btn {
+  width: 100%;
+  padding: 0.8rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 0.8rem;
+  font-size: 1.05rem;  /* Increased font size */
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.card-action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+/* Featured Resources Card */
+.featured-resources-card {
+  border-top: 4px solid #f6ad55;
+}
+
+.resource-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.resource-mini-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  background: #f8f9fa;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.resource-mini-item:hover {
+  background: #e9ecef;
+  transform: translateX(4px);
+}
+
+.resource-mini-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.resource-mini-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.resource-mini-info h5 {
+  margin: 0 0 0.3rem 0;
+  font-size: 1rem;  /* Increased font size */
+  font-weight: 600;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-mini-info .view-count {
+  font-size: 0.85rem;  /* Increased font size */
+  color: #718096;
+}
+
+.resource-mini-info .view-count i {
+  margin-right: 0.3rem;
+}
+
+/* Hot Discussions Card */
+.hot-discussions-card {
+  border-top: 4px solid #fc8181;
+}
+
+.discussion-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.discussion-mini-item {
+  padding: 0.8rem;
+  background: #f8f9fa;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.discussion-mini-item:hover {
+  background: #e9ecef;
+  transform: translateX(4px);
+}
+
+.discussion-mini-info h5 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1rem;  /* Increased font size */
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.discussion-stats {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.85rem;  /* Increased font size */
+  color: #718096;
+}
+
+.discussion-stats span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.discussion-stats i {
+  font-size: 0.9rem;
+}
+
+/* Empty Placeholder */
+.empty-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: #a0aec0;
+  min-height: 160px;
+}
+
+.empty-placeholder i {
+  font-size: 2.5rem;
+  margin-bottom: 0.8rem;
+  opacity: 0.5;
+}
+
+.empty-placeholder p {
+  margin: 0;
+  font-size: 1rem;  /* Increased font size */
+}
+
+/* Recent Activities Section */
+.recent-activities-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+@media (max-width: 960px) {
+  .recent-activities-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recent-activity-card {
+  background: #fff;
+  border-radius: 1.2rem;
+  padding: 1.5rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  border: 1px solid #e2e8f0;
+}
+
+.activity-card-header {
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.activity-card-header h4 {
+  margin: 0;
+  font-size: 1.1rem;  /* Increased font size */
+  font-weight: 700;
+  color: #2d3748;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.activity-card-header h4 i {
+  font-size: 1rem;
+}
+
+.activity-card-body {
+  min-height: 180px;
+}
+
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.activity-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  background: #f8f9fa;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.activity-item:hover {
+  background: #e9ecef;
+  transform: translateX(3px);
+}
+
+.activity-icon {
+  font-size: 1.2rem;
+  color: #667eea;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.activity-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.activity-title {
+  font-size: 0.95rem;  /* Increased font size */
+  font-weight: 600;
+  color: #2d3748;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-time {
+  font-size: 0.8rem;  /* Increased font size */
+  color: #a0aec0;
+}
+
+.empty-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #cbd5e0;
+  min-height: 140px;
+}
+
+.empty-hint i {
+  font-size: 2rem;
+  margin-bottom: 0.6rem;
+  opacity: 0.5;
+}
+
+.empty-hint span {
+  font-size: 0.95rem;  /* Increased font size */
+}
+
+/* Calendar enlargement - Updated sizes */
+.calendar-widget {
+  padding: 2rem 1.8rem;  /* Increased padding */
+  min-height: 350px;  /* Increased min-height */
+}
+
+.simple-calendar .cal-week-row.header span {
+  font-size: 1rem;  /* Increased from 0.8rem */
+  padding: 0.6rem 0;
+}
+
+.simple-calendar .cal-week-row span {
+  font-size: 1.1rem;  /* Increased from 0.9rem */
+  padding: 0.5rem 0;
+}
+
+.simple-calendar .cal-week-row .today {
+  width: 32px;   /* Increased from 24px */
+  height: 32px;  /* Increased from 24px */
+  line-height: 32px;  /* Increased from 24px */
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.current-month {
+  font-size: 1.5rem;  /* Increased from 1.3rem */
+  font-weight: 700;
+}
+
+.countdown-mini {
+  font-size: 1.05rem;  /* Increased from 0.9rem */
+  padding: 1rem;  /* Increased padding */
+}
+
+.countdown-mini strong {
+  font-size: 1.3rem;  /* Make the number larger */
+  font-weight: 800;
+}
+
+/* Calendar Special Dates */
+.simple-calendar .special-date {
+  position: relative;
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.simple-calendar .special-date.exam-date {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0369a1;
+}
+
+.simple-calendar .special-date.holiday-date {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #92400e;
+}
+
+.simple-calendar .special-date.important-date {
+  background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
+  color: #9f1239;
+}
+
+.simple-calendar .special-date .date-icon {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: 0.6rem;
+  opacity: 0.8;
+}
+
+.simple-calendar .special-date:hover {
+  transform: scale(1.15);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+/* Calendar Legend */
+.calendar-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1.2rem;
+  margin: 1rem 0 0.5rem 0;
+  padding: 0.8rem;
+  background: #f8f9fa;
+  border-radius: 0.6rem;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-dot.exam-dot {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+}
+
+.legend-dot.holiday-dot {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+}
+
+.legend-dot.important-dot {
+  background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+}
+
+.legend-text {
+  font-size: 0.85rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
 </style>
 
 <style scoped>

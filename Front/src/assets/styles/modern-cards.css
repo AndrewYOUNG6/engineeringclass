@@ -1,0 +1,176 @@
+/* 现代卡片样式 - 全面升级 */
+
+/* 快速操作网格 */
+.quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+    gap: 2.4rem;
+    margin-bottom: 4rem;
+}
+
+/* 现代卡片基础样式 */
+.modern-action-card {
+    position: relative;
+    background: white;
+    border-radius: 2rem;
+    padding: 3.2rem 2.4rem;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 2px solid #f0f0f5;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+}
+
+/* 卡片光晕效果 */
+.card-glow {
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(102, 126, 234, 0.1) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+}
+
+.modern-action-card:hover .card-glow {
+    opacity: 1;
+}
+
+/* 卡片悬停效果 */
+.modern-action-card:hover {
+    transform: translateY(-12px) scale(1.02);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    border-color: #667eea;
+}
+
+/* 图标包装器 */
+.icon-wrapper {
+    width: 7.2rem;
+    height: 7.2rem;
+    border-radius: 1.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.2rem;
+    margin-bottom: 2rem;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+
+.modern-action-card:hover .icon-wrapper {
+    transform: scale(1.15) rotate(-8deg);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+/* 渐变图标背景 */
+.gradient-purple {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.gradient-red {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+}
+
+.gradient-blue {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    color: white;
+}
+
+.gradient-green {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    color: white;
+}
+
+/* 卡片内容 */
+.modern-action-card .card-content {
+    position: relative;
+    z-index: 1;
+}
+
+.modern-action-card .card-content h3 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1d1d1f;
+    margin-bottom: 0.8rem;
+    letter-spacing: -0.3px;
+}
+
+.modern-action-card .card-content p {
+    font-size: 1.4rem;
+    color: #6e6e73;
+    line-height: 1.5;
+    margin-bottom: 1.6rem;
+}
+
+/* 箭头指示器 */
+.card-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.6rem;
+    height: 3.6rem;
+    border-radius: 50%;
+    background: #f5f5f7;
+    color: #667eea;
+    font-size: 1.4rem;
+    transition: all 0.3s;
+}
+
+.modern-action-card:hover .card-arrow {
+    background: #667eea;
+    color: white;
+    transform: translateX(6px);
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+    .quick-actions-grid {
+        grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+        gap: 2rem;
+    }
+
+    .modern-action-card {
+        padding: 2.4rem 2rem;
+    }
+
+    .icon-wrapper {
+        width: 6rem;
+        height: 6rem;
+        font-size: 2.8rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .quick-actions-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.6rem;
+    }
+
+    .modern-action-card {
+        padding: 2rem 1.6rem;
+    }
+
+    .icon-wrapper {
+        width: 5.6rem;
+        height: 5.6rem;
+        font-size: 2.4rem;
+    }
+
+    .modern-action-card .card-content h3 {
+        font-size: 1.7rem;
+    }
+
+    .modern-action-card .card-content p {
+        font-size: 1.3rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .quick-actions-grid {
+        grid-template-columns: 1fr;
+    }
+}
