@@ -46,6 +46,21 @@ spring:
         dialect: org.hibernate.dialect.MySQL8Dialect
         format_sql: true
 
+# Spring Boot Actuator配置
+management:
+  endpoints:
+    web:
+      exposure:
+        # 暴露health端点供健康检查使用
+        include: health,info
+      base-path: /actuator
+  endpoint:
+    health:
+      # 启用健康检查端点
+      enabled: true
+      # 显示详细信息（可选，生产环境建议关闭）
+      show-details: when-authorized
+
 # 应用配置
 server:
   port: 8081
@@ -56,6 +71,13 @@ server:
       enabled: true
       max-file-size: 100MB  # 单个文件最大100MB
       max-request-size: 100MB  # 请求最大100MB
+  # Tomcat请求体大小限制（防止缓冲区溢出）
+  # 注意：JSON格式的请求体会有额外开销（字段名、引号等），
+  # 100000字符的JSON请求体大约需要150-200KB
+  # 设置为100KB可以确保超大请求在框架层面被拒绝并返回413
+  tomcat:
+    max-http-post-size: 100KB  # 限制HTTP POST请求体最大为100KB
+    max-swallow-size: 100KB  # 限制swallow的请求体大小为100KB
 
 # 日志配置
 logging:

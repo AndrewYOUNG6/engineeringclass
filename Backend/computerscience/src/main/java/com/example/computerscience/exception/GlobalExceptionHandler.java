@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -58,6 +60,75 @@ public class GlobalExceptionHandler {
         response.setSuccess(false);
         response.setMessage("文件大小超过限制");
         return new ResponseEntity<>(response, HttpStatus.PAYLOAD_TOO_LARGE);
+    }
+
+    /**
+     * 处理输入长度超限异常
+     */
+    @ExceptionHandler(InputLengthExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleInputLengthExceeded(InputLengthExceededException e) {
+        logger.warn("输入长度超过限制: {}", e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.PAYLOAD_TOO_LARGE);
+    }
+
+    /**
+     * 处理资源冲突异常（重复邮箱、用户名等）
+     */
+    @ExceptionHandler(ResourceConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleResourceConflict(ResourceConflictException e) {
+        logger.warn("资源冲突: {}", e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        response.put("message", e.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * 处理数据库完整性约束违反异常（唯一性约束等）
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        logger.warn("数据库完整性约束违反: {}", e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", false);
+        
+        String message = e.getMessage();
+        // 检查是否是唯一性约束违反
+        if (message != null) {
+            if (message.contains("email") || message.contains("邮箱") || message.contains("Duplicate entry")) {
+                response.put("message", "该邮箱已被注册");
+            } else if (message.contains("username") || message.contains("用户名")) {
+                response.put("message", "该用户名已被使用");
+            } else {
+                response.put("message", "数据冲突，请检查输入信息");
+            }
+        } else {
+            response.put("message", "数据冲突，请检查输入信息");
+        }
+        
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * 处理请求体过大异常（Spring框架级别）
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadable(HttpMessageNotReadableException e) {
+        String message = e.getMessage();
+        // 检查是否是请求体过大导致的异常
+        if (message != null && (message.contains("exceeded") || message.contains("too large") || 
+            message.contains("Payload Too Large") || message.contains("413"))) {
+            logger.warn("请求体过大: {}", message);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "请求体过大，超过允许的最大长度");
+            return new ResponseEntity<>(response, HttpStatus.PAYLOAD_TOO_LARGE);
+        }
+        // 其他情况继续抛出，由其他异常处理器处理
+        throw e;
     }
 
     /**

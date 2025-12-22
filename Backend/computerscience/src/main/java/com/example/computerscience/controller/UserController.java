@@ -8,8 +8,13 @@ import com.example.computerscience.service.UserService;
 import com.example.computerscience.service.CloudStorageService;
 import com.example.computerscience.config.FileUploadConfig;
 import com.example.computerscience.log.LogUtils;
+import com.example.computerscience.util.XssSanitizer;
+import com.example.computerscience.exception.InputLengthExceededException;
+import com.example.computerscience.exception.ResourceConflictException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.apache.commons.io.IOUtils;
@@ -25,6 +30,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 用户控制器
@@ -112,6 +118,17 @@ public class UserController {
             return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
 
+        // 输入长度验证（防止缓冲区溢出）
+        try {
+            XssSanitizer.validateLength(email, XssSanitizer.MAX_EMAIL_LENGTH, "邮箱地址");
+            XssSanitizer.validateLength(password, XssSanitizer.MAX_PASSWORD_LENGTH, "密码");
+        } catch (InputLengthExceededException e) {
+            LogUtils.warn(logger, "登录失败: 输入长度超过限制, email={}, ip={}, 错误={}", email, clientIp, e.getMessage());
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return response;
+        }
+
         User user = null;
         String errorMessage = null;
         String userAgent = request.getHeader("User-Agent");
@@ -184,7 +201,7 @@ public class UserController {
      * 注册接口
      */
     @PostMapping("/register")
-    public Map<String, Object> register(@RequestBody Map<String, String> registerRequest) {
+    public ResponseEntity<Map<String, Object>> register(@RequestBody Map<String, String> registerRequest) {
         String email = registerRequest.get("email");
         String password = registerRequest.get("password");
         String name = registerRequest.get("name");
@@ -193,12 +210,124 @@ public class UserController {
         Map<String, Object> response = new HashMap<>();
 
         try {
-            // 简单验证
-            if (email == null || email.isEmpty() || password == null || password.isEmpty() ||
-                    name == null || name.isEmpty() || role == null || role.isEmpty()) {
+            // 1. 基本字段非空验证（逐个验证，提供明确的错误消息）
+            if (email == null || email.trim().isEmpty()) {
                 response.put("success", false);
-                response.put("message", "请填写所有必填字段");
-                return response;
+                response.put("message", "邮箱地址不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (password == null || password.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "密码不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (name == null || name.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "姓名不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (role == null || role.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "角色不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 去除首尾空格
+            email = email.trim();
+            password = password.trim();
+            name = name.trim();
+            role = role.trim();
+
+            // 2. 输入长度验证（防止缓冲区溢出）
+            try {
+                XssSanitizer.validateLength(email, XssSanitizer.MAX_EMAIL_LENGTH, "邮箱地址");
+                XssSanitizer.validateLength(password, XssSanitizer.MAX_PASSWORD_LENGTH, "密码");
+                XssSanitizer.validateLength(name, XssSanitizer.MAX_NAME_LENGTH, "用户名");
+                XssSanitizer.validateLength(role, 20, "角色");
+            } catch (InputLengthExceededException e) {
+                logger.warn("输入长度超过限制: {}", e.getMessage());
+                response.put("success", false);
+                response.put("message", e.getMessage());
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(response);
+            }
+
+            // 3. XSS攻击检测和防护（严格模式：检测到XSS直接拒绝，不进行清理）
+            // 对于姓名字段，不允许包含任何HTML标签或脚本
+            if (XssSanitizer.containsXss(email)) {
+                logger.warn("检测到XSS攻击尝试: email={}", email);
+                response.put("success", false);
+                response.put("message", "邮箱地址包含非法字符，请检查后重试");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (XssSanitizer.containsXss(name)) {
+                logger.warn("检测到XSS攻击尝试: name={}", name);
+                response.put("success", false);
+                response.put("message", "姓名包含非法字符，不允许包含HTML标签或脚本，请检查后重试");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (XssSanitizer.containsXss(role)) {
+                logger.warn("检测到XSS攻击尝试: role={}", role);
+                response.put("success", false);
+                response.put("message", "角色包含非法字符，请检查后重试");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 额外检查：姓名字段不允许包含任何HTML标签（更严格的检查）
+            if (name.matches(".*<[^>]+>.*")) {
+                logger.warn("检测到姓名包含HTML标签: name={}", name);
+                response.put("success", false);
+                response.put("message", "姓名不允许包含HTML标签");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 4. 清理输入数据（移除恶意脚本和转义特殊字符）
+            // 注意：email、name、role已经在步骤1中trim过了
+            // 即使通过了XSS检测，也要进行清理以确保安全
+            email = XssSanitizer.sanitizeEmail(email);
+            name = XssSanitizer.sanitizeName(name);
+
+            // 5. 邮箱格式严格验证（使用正则表达式）
+            String emailRegex = "^[a-zA-Z0-9_+&*-]+(?:\\.[a-zA-Z0-9_+&*-]+)*@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,7}$";
+            Pattern emailPattern = Pattern.compile(emailRegex);
+            if (!emailPattern.matcher(email).matches()) {
+                response.put("success", false);
+                response.put("message", "邮箱格式不正确，请输入有效的邮箱地址");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 6. 密码强度验证
+            // 6.1 密码长度验证（最小长度）
+            if (password == null || password.length() < XssSanitizer.MIN_PASSWORD_LENGTH) {
+                response.put("success", false);
+                response.put("message", String.format("密码长度不足，至少需要%d个字符", XssSanitizer.MIN_PASSWORD_LENGTH));
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 6.2 密码长度验证（最大长度）
+            if (password.length() > XssSanitizer.MAX_PASSWORD_LENGTH) {
+                response.put("success", false);
+                response.put("message", String.format("密码长度过长，最多允许%d个字符", XssSanitizer.MAX_PASSWORD_LENGTH));
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 6.3 密码格式验证：应包含字母和数字，长度6-20位
+            String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
+            if (!password.matches(passwordRegex)) {
+                response.put("success", false);
+                response.put("message", "密码应包含字母和数字，长度6-20位");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // 7. 用户名长度验证（1-50个字符）
+            if (name.length() < 1) {
+                response.put("success", false);
+                response.put("message", "用户名不能为空");
+                return ResponseEntity.badRequest().body(response);
             }
 
             // XSS 过滤：对用户输入的姓名进行净化
@@ -244,26 +373,26 @@ public class UserController {
 
             response.put("success", true);
             response.put("message", "注册成功");
+            return ResponseEntity.ok(response);
 
+        } catch (ResourceConflictException e) {
+            // 资源冲突异常（重复邮箱、用户名等）- 返回409状态码
+            logger.warn("用户注册失败 (资源冲突): {}, 错误: {}", email, e.getMessage());
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
         } catch (RuntimeException e) {
             String errorMessage = e.getMessage();
             logger.error("用户注册失败 (Runtime): {}, 错误: {}", email, errorMessage, e);
             response.put("success", false);
-            // 根据具体的错误消息返回相应的提示
-            if (errorMessage != null && errorMessage.contains("邮箱")) {
-                response.put("message", "该邮箱已被注册");
-            } else if (errorMessage != null && errorMessage.contains("用户名")) {
-                response.put("message", "该用户名已被使用");
-            } else {
-                response.put("message", "注册失败：" + errorMessage);
-            }
+            response.put("message", "注册失败：" + errorMessage);
+            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
             logger.error("用户注册异常 (System): {}, 错误: {}", email, e.getMessage(), e);
             response.put("success", false);
             response.put("message", "系统错误: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-
-        return response;
     }
 
     /**
@@ -279,6 +408,15 @@ public class UserController {
         if (email == null || email.isEmpty()) {
             response.put("success", false);
             response.put("message", "邮箱不能为空");
+            return response;
+        }
+
+        // 输入长度验证（防止缓冲区溢出）
+        try {
+            XssSanitizer.validateLength(email, XssSanitizer.MAX_EMAIL_LENGTH, "邮箱地址");
+        } catch (InputLengthExceededException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
             return response;
         }
 
@@ -322,6 +460,16 @@ public class UserController {
         if (verificationCode == null || verificationCode.isEmpty()) {
             response.put("success", false);
             response.put("message", "验证码不能为空");
+            return response;
+        }
+
+        // 输入长度验证（防止缓冲区溢出）
+        try {
+            XssSanitizer.validateLength(email, XssSanitizer.MAX_EMAIL_LENGTH, "邮箱地址");
+            XssSanitizer.validateLength(verificationCode, 10, "验证码");
+        } catch (InputLengthExceededException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
             return response;
         }
 
@@ -382,6 +530,17 @@ public class UserController {
             return response;
         }
 
+        // 输入长度验证（防止缓冲区溢出）
+        try {
+            XssSanitizer.validateLength(email, XssSanitizer.MAX_EMAIL_LENGTH, "邮箱地址");
+            XssSanitizer.validateLength(verificationCode, 10, "验证码");
+            XssSanitizer.validateLength(newPassword, XssSanitizer.MAX_PASSWORD_LENGTH, "新密码");
+        } catch (InputLengthExceededException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return response;
+        }
+
         // 验证验证码格式：必须是4位数字
         if (!verificationCode.matches("^\\d{4}$")) {
             response.put("success", false);
@@ -389,7 +548,22 @@ public class UserController {
             return response;
         }
 
-        // 验证密码格式：应包含字母和数字，长度6-20位
+        // 验证密码强度
+        // 密码长度验证（最小长度）
+        if (newPassword == null || newPassword.length() < XssSanitizer.MIN_PASSWORD_LENGTH) {
+            response.put("success", false);
+            response.put("message", String.format("密码长度不足，至少需要%d个字符", XssSanitizer.MIN_PASSWORD_LENGTH));
+            return response;
+        }
+        
+        // 密码长度验证（最大长度）
+        if (newPassword.length() > XssSanitizer.MAX_PASSWORD_LENGTH) {
+            response.put("success", false);
+            response.put("message", String.format("密码长度过长，最多允许%d个字符", XssSanitizer.MAX_PASSWORD_LENGTH));
+            return response;
+        }
+        
+        // 密码格式验证：应包含字母和数字，长度6-20位
         String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
         if (!newPassword.matches(passwordRegex)) {
             response.put("success", false);
@@ -849,6 +1023,17 @@ public class UserController {
                 return response;
             }
 
+            // 输入长度验证（防止缓冲区溢出）
+            try {
+                XssSanitizer.validateLength(oldPassword, XssSanitizer.MAX_PASSWORD_LENGTH, "旧密码");
+                XssSanitizer.validateLength(newPassword, XssSanitizer.MAX_PASSWORD_LENGTH, "新密码");
+                XssSanitizer.validateLength(confirmPassword, XssSanitizer.MAX_PASSWORD_LENGTH, "确认密码");
+            } catch (InputLengthExceededException e) {
+                response.put("success", false);
+                response.put("message", e.getMessage());
+                return response;
+            }
+
             // 验证新密码和确认密码是否一致
             if (!newPassword.equals(confirmPassword)) {
                 response.put("success", false);
@@ -856,7 +1041,22 @@ public class UserController {
                 return response;
             }
 
-            // 验证密码格式：应包含字母和数字，长度6-20位
+            // 验证密码强度
+            // 密码长度验证（最小长度）
+            if (newPassword == null || newPassword.length() < XssSanitizer.MIN_PASSWORD_LENGTH) {
+                response.put("success", false);
+                response.put("message", String.format("密码长度不足，至少需要%d个字符", XssSanitizer.MIN_PASSWORD_LENGTH));
+                return response;
+            }
+            
+            // 密码长度验证（最大长度）
+            if (newPassword.length() > XssSanitizer.MAX_PASSWORD_LENGTH) {
+                response.put("success", false);
+                response.put("message", String.format("密码长度过长，最多允许%d个字符", XssSanitizer.MAX_PASSWORD_LENGTH));
+                return response;
+            }
+            
+            // 密码格式验证：应包含字母和数字，长度6-20位
             String passwordRegex = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,20}$";
             if (!newPassword.matches(passwordRegex)) {
                 response.put("success", false);

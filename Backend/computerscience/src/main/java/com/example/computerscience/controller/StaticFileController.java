@@ -2,6 +2,7 @@ package com.example.computerscience.controller;
 
 import com.example.computerscience.config.FileUploadConfig;
 import com.example.computerscience.service.CloudStorageService;
+import com.example.computerscience.util.XssSanitizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -24,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,30 +57,60 @@ public class StaticFileController {
         Map<String, String> response = new HashMap<>();
         
         try {
+            // 1. 检测路径遍历攻击
+            if (XssSanitizer.containsPathTraversal(filename)) {
+                logger.warn("检测到路径遍历攻击尝试: filename={}", filename);
+                response.put("error", "文件名包含非法字符");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 2. 清理文件名
+            String sanitizedFilename = XssSanitizer.sanitizeFilename(filename, fileUploadConfig.getStorageDir());
+            if (sanitizedFilename == null) {
+                logger.warn("文件名清理失败，可能存在路径遍历攻击: filename={}", filename);
+                response.put("error", "文件名无效");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
             String fileUrl;
             
             // 如果启用了云存储，生成临时URL
             if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
-                // 生成1小时有效的临时URL
-                fileUrl = cloudStorageService.getFileUrl(filename, 3600000);
+                // 生成1小时有效的临时URL（使用清理后的文件名）
+                fileUrl = cloudStorageService.getFileUrl(sanitizedFilename, 3600000);
                 if (fileUrl == null) {
                     return ResponseEntity.notFound().build();
                 }
             } else {
-                // 本地存储，返回本地路径
-                File file = Paths.get(fileUploadConfig.getStorageDir(), filename).toFile();
+                // 本地存储，验证路径安全性
+                Path basePath = Paths.get(fileUploadConfig.getStorageDir()).toAbsolutePath().normalize();
+                Path filePath = basePath.resolve(sanitizedFilename).normalize();
+                
+                if (!XssSanitizer.isPathSafe(filePath, basePath)) {
+                    logger.warn("文件路径不在允许的目录内: filePath={}, basePath={}", filePath, basePath);
+                    response.put("error", "文件路径无效");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
+                File file = filePath.toFile();
                 if (!file.exists()) {
                     return ResponseEntity.notFound().build();
                 }
-                fileUrl = "/api/files/" + filename;
+                fileUrl = "/api/files/" + sanitizedFilename;
             }
             
             response.put("url", fileUrl);
-            response.put("filename", filename);
+            response.put("filename", sanitizedFilename);
             return ResponseEntity.ok(response);
             
+        } catch (IllegalArgumentException e) {
+            logger.warn("文件名参数无效: filename={}, error={}", filename, e.getMessage());
+            response.put("error", "文件名参数无效");
+            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
+            logger.error("获取文件URL失败: filename={}", filename, e);
+            response.put("error", "服务器内部错误");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
 
@@ -95,14 +127,31 @@ public class StaticFileController {
             @PathVariable String filename,
             @RequestHeader(value = "Range", required = false) String rangeHeader) {
         
-        // 兼容旧格式URL：/api/files/url/{filename} -> /api/files/{filename}
-        if (filename.startsWith("url/")) {
-            filename = filename.substring(4); // 移除 "url/" 前缀
-            logger.info("检测到旧格式URL，已修复: {}", filename);
-        }
-        
-        logger.info("文件访问请求: filename={}, rangeHeader={}, cloudStorageEnabled={}", 
-            filename, rangeHeader, cloudStorageService != null && cloudStorageService.isCloudStorageEnabled());
+        try {
+            // 兼容旧格式URL：/api/files/url/{filename} -> /api/files/{filename}
+            if (filename.startsWith("url/")) {
+                filename = filename.substring(4); // 移除 "url/" 前缀
+                logger.info("检测到旧格式URL，已修复: {}", filename);
+            }
+            
+            logger.info("文件访问请求: filename={}, rangeHeader={}, cloudStorageEnabled={}", 
+                filename, rangeHeader, cloudStorageService != null && cloudStorageService.isCloudStorageEnabled());
+            
+            // 1. 检测路径遍历攻击
+            if (XssSanitizer.containsPathTraversal(filename)) {
+                logger.warn("检测到路径遍历攻击尝试: filename={}", filename);
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // 2. 清理文件名
+            String sanitizedFilename = XssSanitizer.sanitizeFilename(filename, fileUploadConfig.getStorageDir());
+            if (sanitizedFilename == null) {
+                logger.warn("文件名清理失败，可能存在路径遍历攻击: filename={}", filename);
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // 使用清理后的文件名继续处理
+            filename = sanitizedFilename;
         
         // 如果使用云存储，代理文件内容（而不是重定向，因为重定向对img/video标签不工作）
         if (cloudStorageService != null && cloudStorageService.isCloudStorageEnabled()) {
@@ -236,10 +285,18 @@ public class StaticFileController {
             }
         }
         
-        // 本地存储模式的原有逻辑
-        try {
+            // 本地存储模式的原有逻辑
             // 构建文件路径，使用配置中的存储目录
-            File file = Paths.get(fileUploadConfig.getStorageDir(), filename).toFile();
+            Path basePath = Paths.get(fileUploadConfig.getStorageDir()).toAbsolutePath().normalize();
+            Path filePath = basePath.resolve(filename).normalize();
+            
+            // 验证路径安全性（双重检查）
+            if (!XssSanitizer.isPathSafe(filePath, basePath)) {
+                logger.warn("文件路径不在允许的目录内: filePath={}, basePath={}", filePath, basePath);
+                return ResponseEntity.badRequest().build();
+            }
+            
+            File file = filePath.toFile();
             
             // 检查文件是否存在
             if (!file.exists()) {
@@ -273,8 +330,13 @@ public class StaticFileController {
                     .headers(headers)
                     .contentLength(file.length())
                     .body(resource);
+                    
+        } catch (IllegalArgumentException e) {
+            logger.warn("文件名参数无效: filename={}, error={}", filename, e.getMessage());
+            return ResponseEntity.badRequest().build();
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
+            logger.error("访问文件失败: filename={}", filename, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
