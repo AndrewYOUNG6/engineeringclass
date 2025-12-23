@@ -38,3 +38,4 @@
 - 如果数据库配置需要修改，请编辑 Backend/computerscience/src/main/resources/application-tidb-prod.yml
 - 修改配置文件后需要重新构建镜像：docker-compose -f docker-compose.prod.yml up -d --build
 
+

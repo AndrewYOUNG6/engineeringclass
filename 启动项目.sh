@@ -74,3 +74,4 @@ echo "查看日志: $COMPOSE_CMD -f docker-compose.prod.yml logs -f"
 echo "停止服务: $COMPOSE_CMD -f docker-compose.prod.yml down"
 echo ""
 
+

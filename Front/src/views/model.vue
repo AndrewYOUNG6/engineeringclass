@@ -1539,13 +1539,6 @@
                         <span><i class="fas fa-eye"></i> {{ question.viewCount }}浏览</span>
                       </div>
                     </div>
-                    
-                    <!-- 回答问题按钮，仅指导者可见 -->
-                    <div class="instructor-actions" v-if="isInstructor">
-                      <button class="btn btn-outline" @click="handleAnswerQuestion(question.id)">
-                        <i class="fas fa-reply"></i> 回答问题
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1554,6 +1547,58 @@
               <div v-else class="empty-state">
                 <i class="fas fa-question-circle"></i>
                 <p>暂无问题，快来发起第一个提问吧！</p>
+              </div>
+              
+              <!-- 分页控件 -->
+              <div v-if="!qaLoading && qaTotal > 0" class="qa-pagination-wrapper">
+                <div class="pagination">
+                  <button 
+                    class="page-btn" 
+                    :disabled="qaCurrentPage === 1"
+                    @click="qaPrevPage"
+                    title="上一页"
+                  >
+                    <i class="fas fa-chevron-left"></i>
+                  </button>
+                  
+                  <!-- 页码按钮 -->
+                  <div class="page-numbers">
+                    <button
+                      v-for="page in getPageNumbers()"
+                      :key="page"
+                      class="page-number-btn"
+                      :class="{ active: page === qaCurrentPage, ellipsis: page === '...' }"
+                      :disabled="page === '...'"
+                      @click="page !== '...' && qaGoToPage(page)"
+                    >
+                      {{ page }}
+                    </button>
+                  </div>
+                  
+                  <button 
+                    class="page-btn" 
+                    :disabled="qaCurrentPage === qaTotalPages"
+                    @click="qaNextPage"
+                    title="下一页"
+                  >
+                    <i class="fas fa-chevron-right"></i>
+                  </button>
+                </div>
+                
+                <div class="pagination-info">
+                  <span class="page-info">
+                    第 {{ qaCurrentPage }} / {{ qaTotalPages }} 页，共 {{ qaTotal }} 条
+                  </span>
+                  <div class="page-size-selector">
+                    <label>每页显示：</label>
+                    <select v-model="qaPageSize" @change="handlePageSizeChange" class="page-size-select">
+                      <option :value="10">10</option>
+                      <option :value="20">20</option>
+                      <option :value="30">30</option>
+                      <option :value="50">50</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1959,6 +2004,11 @@ export default {
     const submittingAnswer = ref(false)
     const qaLoading = ref(false)
     const qaQuestions = ref([])
+    const qaCurrentPage = ref(1) // 当前页码（从1开始）
+    const qaTotalPages = ref(1) // 总页数
+    const qaPageSize = ref(10) // 每页显示数量
+    const qaTotal = ref(0) // 总记录数
+    const qaSearchKeyword = ref('') // 当前搜索关键词
     const questionForm = ref({
       title: '',
       content: '',
@@ -2694,6 +2744,7 @@ export default {
           
         case 'qa':
           // 疑点解答页面：调用后端API搜索问题
+          qaCurrentPage.value = 1 // 搜索时重置到第一页
           await searchQuestions(query)
           break
           
@@ -2726,32 +2777,56 @@ export default {
     
     // 搜索疑点解答问题
     const searchQuestions = async (keyword) => {
-      if (!keyword || !keyword.trim()) {
+      // 保存搜索关键词
+      qaSearchKeyword.value = keyword ? keyword.trim() : ''
+      
+      if (!qaSearchKeyword.value) {
         // 如果关键词为空，重新加载所有问题
+        qaCurrentPage.value = 1 // 重置到第一页
         await loadQuestions()
         return
       }
       
       qaLoading.value = true
       try {
+        // 使用当前页码（后端从0开始，前端从1开始，所以需要减1）
+        const page = qaCurrentPage.value - 1
+        const size = qaPageSize.value
+        
         const response = await apiClient.get('/api/qa/questions/search', {
           params: {
-            keyword: keyword.trim(),
-            page: 0,
-            size: 20
+            keyword: qaSearchKeyword.value,
+            page: page,
+            size: size
           }
         })
         
         if (response.data.success) {
           qaQuestions.value = response.data.data || []
+          // 更新分页信息
+          qaTotalPages.value = response.data.totalPages || 1
+          qaTotal.value = response.data.total || 0
+          qaPageSize.value = response.data.size || 10
+          
+          // 如果当前页码大于总页数，重置到第一页
+          if (qaCurrentPage.value > qaTotalPages.value && qaTotalPages.value > 0) {
+            qaCurrentPage.value = 1
+            // 重新搜索
+            return searchQuestions(qaSearchKeyword.value)
+          }
+          
           console.log('搜索问题成功，找到', qaQuestions.value.length, '条结果')
         } else {
           console.error('搜索问题失败:', response.data.message)
           qaQuestions.value = []
+          qaTotalPages.value = 1
+          qaTotal.value = 0
         }
       } catch (error) {
         console.error('搜索问题错误:', error)
         qaQuestions.value = []
+        qaTotalPages.value = 1
+        qaTotal.value = 0
       } finally {
         qaLoading.value = false
       }
@@ -4184,6 +4259,12 @@ export default {
     const loadQuestions = async () => {
       if (currentPage.value !== 'qa') return
       
+      // 如果有搜索关键词，使用搜索功能
+      if (qaSearchKeyword.value && qaSearchKeyword.value.trim()) {
+        await searchQuestions(qaSearchKeyword.value)
+        return
+      }
+      
       qaLoading.value = true
       
       try {
@@ -4191,21 +4272,118 @@ export default {
                      qaFilter.value === 'hot' ? 'hot' :
                      qaFilter.value === 'unsolved' ? 'unsolved' : 'solved'
         
-        const response = await fetch(`/api/qa/questions?type=${type}&page=0&size=20`)
+        // 使用当前页码（后端从0开始，前端从1开始，所以需要减1）
+        const page = qaCurrentPage.value - 1
+        const size = qaPageSize.value
+        
+        const response = await fetch(`/api/qa/questions?type=${type}&page=${page}&size=${size}`)
         const data = await response.json()
         
         if (data.success) {
           qaQuestions.value = data.data || []
+          // 更新分页信息
+          qaTotalPages.value = data.totalPages || 1
+          qaTotal.value = data.total || 0
+          qaPageSize.value = data.size || 10
+          
+          // 如果当前页码大于总页数，重置到第一页
+          if (qaCurrentPage.value > qaTotalPages.value && qaTotalPages.value > 0) {
+            qaCurrentPage.value = 1
+            // 重新加载
+            return loadQuestions()
+          }
         } else {
           console.error('加载问题列表失败:', data.message)
           qaQuestions.value = []
+          qaTotalPages.value = 1
+          qaTotal.value = 0
         }
       } catch (error) {
         console.error('加载问题列表错误:', error)
         qaQuestions.value = []
+        qaTotalPages.value = 1
+        qaTotal.value = 0
       } finally {
         qaLoading.value = false
       }
+    }
+    
+    // 上一页
+    const qaPrevPage = () => {
+      if (qaCurrentPage.value > 1) {
+        qaCurrentPage.value--
+        loadQuestions()
+        // 滚动到顶部
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    
+    // 下一页
+    const qaNextPage = () => {
+      if (qaCurrentPage.value < qaTotalPages.value) {
+        qaCurrentPage.value++
+        loadQuestions()
+        // 滚动到顶部
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    
+    // 跳转到指定页
+    const qaGoToPage = (page) => {
+      if (page >= 1 && page <= qaTotalPages.value && page !== qaCurrentPage.value) {
+        qaCurrentPage.value = page
+        loadQuestions()
+        // 滚动到顶部
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    
+    // 获取要显示的页码数组（带省略号）
+    const getPageNumbers = () => {
+      const total = qaTotalPages.value
+      const current = qaCurrentPage.value
+      const pages = []
+      
+      if (total <= 7) {
+        // 如果总页数不超过7页，显示所有页码
+        for (let i = 1; i <= total; i++) {
+          pages.push(i)
+        }
+      } else {
+        // 总页数超过7页，显示部分页码和省略号
+        if (current <= 4) {
+          // 当前页在前4页
+          for (let i = 1; i <= 5; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(total)
+        } else if (current >= total - 3) {
+          // 当前页在后4页
+          pages.push(1)
+          pages.push('...')
+          for (let i = total - 4; i <= total; i++) {
+            pages.push(i)
+          }
+        } else {
+          // 当前页在中间
+          pages.push(1)
+          pages.push('...')
+          for (let i = current - 1; i <= current + 1; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(total)
+        }
+      }
+      
+      return pages
+    }
+    
+    // 处理每页显示数量变化
+    const handlePageSizeChange = () => {
+      qaCurrentPage.value = 1 // 重置到第一页
+      loadQuestions()
     }
     
         // 查看问题详情 - 跳转到详情页面
@@ -4308,9 +4486,11 @@ export default {
     
 
     
-    // 监听qaFilter变化，重新加载问题
+    // 监听qaFilter变化，重新加载问题（重置到第一页）
     watch(qaFilter, () => {
       if (currentPage.value === 'qa') {
+        qaCurrentPage.value = 1 // 切换筛选条件时重置到第一页
+        qaSearchKeyword.value = '' // 清除搜索关键词
         loadQuestions()
       }
     })
@@ -4812,6 +4992,10 @@ export default {
       submittingAnswer,
       qaLoading,
       qaQuestions,
+      qaCurrentPage,
+      qaTotalPages,
+      qaPageSize,
+      qaTotal,
       questionForm,
       answerForm,
       tagInput,
@@ -4916,6 +5100,11 @@ export default {
       submitQuestion,
       loadQuestions,
       viewQuestionDetail,
+      qaPrevPage,
+      qaNextPage,
+      qaGoToPage,
+      getPageNumbers,
+      handlePageSizeChange,
       formatTime,
       formatDate,
       fetchStatistics,
@@ -6464,6 +6653,130 @@ body {
   font-size: 1.4rem;
   color: var(--text-medium);
   font-weight: 500;
+}
+
+/* 答疑解惑分页样式 */
+.qa-pagination-wrapper {
+  margin-top: 3rem;
+  padding: 2rem 0;
+}
+
+.qa-pagination-wrapper .pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-number-btn {
+  min-width: 4rem;
+  height: 4rem;
+  padding: 0 1.2rem;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  border-radius: 0.8rem;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-size: 1.4rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+}
+
+.page-number-btn:hover:not(:disabled):not(.active):not(.ellipsis) {
+  background: linear-gradient(135deg, var(--primary-color) 0%, #764ba2 100%);
+  color: #ffffff;
+  border-color: transparent;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+}
+
+.page-number-btn.active {
+  background: linear-gradient(135deg, var(--primary-color) 0%, #764ba2 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+  font-weight: 600;
+}
+
+.page-number-btn.ellipsis {
+  cursor: default;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-light);
+}
+
+.page-number-btn.ellipsis:hover {
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+.page-number-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  padding: 1.5rem 2rem;
+  background: #f8f9fa;
+  border-radius: 0.8rem;
+}
+
+.pagination-info .page-info {
+  font-size: 1.3rem;
+  color: var(--text-medium);
+  font-weight: 500;
+}
+
+.page-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.page-size-selector label {
+  font-size: 1.3rem;
+  color: var(--text-medium);
+  font-weight: 500;
+}
+
+.page-size-select {
+  padding: 0.6rem 1.2rem;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  border-radius: 0.6rem;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-size: 1.3rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  outline: none;
+}
+
+.page-size-select:hover {
+  border-color: var(--primary-color);
+}
+
+.page-size-select:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1);
 }
 
 /* 旧样式保留（兼容） */

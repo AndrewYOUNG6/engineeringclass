@@ -156,3 +156,4 @@ for %%A in ("%package_name%") do echo   %%~zA 字节
 echo.
 pause
 
+

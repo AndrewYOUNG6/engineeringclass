@@ -151,3 +151,4 @@ echo "文件大小:"
 ls -lh "$package_name" | awk '{print "  " $5}'
 echo ""
 
+
