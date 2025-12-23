@@ -1,0 +1,103 @@
+========================================
+  研途 - 计算机专业考研辅助平台
+  一键启动说明（给老师）
+========================================
+
+【重要提示】
+本项目已完全容器化，您只需要安装 Docker 即可一键启动整个项目。
+
+========================================
+  第一步：安装 Docker
+========================================
+
+Windows 系统：
+1. 下载 Docker Desktop: https://www.docker.com/products/docker-desktop
+2. 安装并启动 Docker Desktop
+3. 确保 Docker Desktop 正在运行（系统托盘有 Docker 图标）
+
+Linux 系统：
+1. 安装 Docker Engine（参考官方文档）
+2. 启动 Docker 服务: sudo systemctl start docker
+
+Mac 系统：
+1. 下载 Docker Desktop for Mac
+2. 安装并启动 Docker Desktop
+
+========================================
+  第二步：启动项目
+========================================
+
+Windows 系统：
+1. 双击运行 "启动项目.bat" 文件
+2. 等待启动完成（首次启动需要下载镜像，约 5-10 分钟）
+3. 看到 "启动完成！" 提示后，在浏览器访问 http://localhost
+
+Linux/Mac 系统：
+1. 打开终端，进入项目目录
+2. 运行: chmod +x 启动项目.sh
+3. 运行: ./启动项目.sh
+4. 等待启动完成
+5. 在浏览器访问 http://localhost
+
+========================================
+  访问地址
+========================================
+
+- 前端页面: http://localhost
+- 后端 API: http://localhost/api
+- 后端直接访问: http://localhost:8081
+
+========================================
+  常用命令
+========================================
+
+查看服务状态：
+  docker-compose -f docker-compose.prod.yml ps
+
+查看日志：
+  docker-compose -f docker-compose.prod.yml logs -f
+
+停止服务：
+  docker-compose -f docker-compose.prod.yml down
+
+重启服务：
+  docker-compose -f docker-compose.prod.yml restart
+
+========================================
+  项目说明
+========================================
+
+本项目包含以下服务：
+1. 前端服务（Vue.js）
+2. 后端服务（Spring Boot）
+3. Redis 缓存服务
+4. Nginx 反向代理
+
+数据库使用 TiDB Cloud 云数据库，无需本地安装。
+
+========================================
+  常见问题
+========================================
+
+1. 端口被占用？
+   - 80 端口被占用：修改 docker-compose.prod.yml 中 nginx 的端口映射
+   - 8081 端口被占用：修改 docker-compose.prod.yml 中 backend 的端口映射
+
+2. 启动失败？
+   - 确保 Docker 正在运行
+   - 检查是否有足够的磁盘空间（至少 5GB）
+   - 查看日志: docker-compose -f docker-compose.prod.yml logs
+
+3. 无法访问？
+   - 等待 1-2 分钟让所有服务完全启动
+   - 检查服务状态: docker-compose -f docker-compose.prod.yml ps
+   - 查看日志排查问题
+
+========================================
+  详细文档
+========================================
+
+更多详细信息请查看: README-启动说明.md
+
+========================================
+

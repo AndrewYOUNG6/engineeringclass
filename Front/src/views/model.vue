@@ -6934,8 +6934,7 @@ body {
 .modern-stat-item,
 .stat-icon,
 .stat-info,
-.stat-value,
-.stat-label {
+.stat-value {
   display: none !important;
 }
 

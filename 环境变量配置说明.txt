@@ -1,0 +1,40 @@
+========================================
+  环境变量配置文件说明
+========================================
+
+项目使用 .env 文件来配置环境变量。
+
+首次启动时，启动脚本会自动从 .env.prod 创建 .env 文件。
+
+如果需要自定义配置，请按以下步骤操作：
+
+1. 复制 .env.prod 文件为 .env
+   Windows: copy .env.prod .env
+   Linux/Mac: cp .env.prod .env
+
+2. 编辑 .env 文件，修改以下配置：
+
+   SPRING_PROFILES_ACTIVE=tidb-prod
+   # 使用 tidb-prod 配置文件（连接 TiDB Cloud 数据库）
+
+   CLOUD_STORAGE_TYPE=cos
+   # 存储类型: cos (腾讯云COS) 或 local (本地存储)
+
+   # 如果使用腾讯云 COS，需要配置以下信息：
+   COS_SECRET_ID=your_secret_id_here
+   COS_SECRET_KEY=your_secret_key_here
+   COS_REGION=ap-chengdu
+   COS_BUCKET_NAME=your_bucket_name
+   COS_DOMAIN=
+
+   # Redis 配置（一般不需要修改）
+   SPRING_REDIS_HOST=redis
+   SPRING_REDIS_PORT=6379
+
+3. 保存文件后，重新启动服务即可生效。
+
+注意：
+- 数据库配置在 application-tidb-prod.yml 中，使用的是 TiDB Cloud 云数据库
+- 如果数据库配置需要修改，请编辑 Backend/computerscience/src/main/resources/application-tidb-prod.yml
+- 修改配置文件后需要重新构建镜像：docker-compose -f docker-compose.prod.yml up -d --build
+

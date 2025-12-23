@@ -31,11 +31,11 @@ RUN mkdir -p /app/logs && chown -R spring:spring /app
 USER spring
 
 # 暴露端口
-EXPOSE 8081
+EXPOSE 8080
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD curl -f http://localhost:8081/ || exit 1
+  CMD curl -f http://localhost:8080/ || exit 1
 
 # 启动应用
 ENTRYPOINT ["java", "-jar", "app.jar"]

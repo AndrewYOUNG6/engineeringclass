@@ -232,7 +232,7 @@ export default {
           if (error.message) {
             errorMessage = error.message
           } else if (error instanceof TypeError && error.message.includes('fetch')) {
-            errorMessage = '无法连接到服务器，请确保后端服务已启动（端口8081）'
+            errorMessage = '无法连接到服务器，请确保后端服务已启动（端口8080）'
           }
           alert(errorMessage)
         } finally {

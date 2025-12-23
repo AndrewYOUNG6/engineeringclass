@@ -126,7 +126,7 @@ public class UserController {
             LogUtils.warn(logger, "登录失败: 输入长度超过限制, email={}, ip={}, 错误={}", email, clientIp, e.getMessage());
             response.put("success", false);
             response.put("message", e.getMessage());
-            return response;
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
 
         User user = null;
