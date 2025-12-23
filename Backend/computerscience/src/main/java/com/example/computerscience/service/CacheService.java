@@ -168,18 +168,6 @@ public class CacheService {
         delete("popular_tags");
     }
 
-    public void setLearningPathCache(Long pathId, Object path) {
-        set("learning_path:" + pathId, path, 3600);
-    }
-
-    public Object getLearningPathCache(Long pathId) {
-        return get("learning_path:" + pathId);
-    }
-
-    public void deleteLearningPathCache(Long pathId) {
-        delete("learning_path:" + pathId);
-    }
-
     public void setAuthCache(String token, Object user) {
         set("auth:" + token, user, 86400); // 24小时过期
     }
@@ -190,6 +178,135 @@ public class CacheService {
 
     public void deleteAuthCache(String token) {
         delete("auth:" + token);
+    }
+
+    // 资源详情缓存
+    public void setResourceDetailCache(Long resourceId, Object resource) {
+        set("resource:detail:" + resourceId, resource, 3600); // 1小时过期
+    }
+
+    public Object getResourceDetailCache(Long resourceId) {
+        return get("resource:detail:" + resourceId);
+    }
+
+    public void deleteResourceDetailCache(Long resourceId) {
+        delete("resource:detail:" + resourceId);
+    }
+
+    // 按学科查询资源缓存
+    public void setResourcesBySubjectCache(String subject, Object resources) {
+        set("resources:subject:" + subject, resources, 1800); // 30分钟过期
+    }
+
+    public Object getResourcesBySubjectCache(String subject) {
+        return get("resources:subject:" + subject);
+    }
+
+    public void deleteResourcesBySubjectCache(String subject) {
+        delete("resources:subject:" + subject);
+    }
+
+    // 按学科和章节查询资源缓存
+    public void setResourcesBySubjectAndChapterCache(String subject, String chapter, Object resources) {
+        set("resources:subject:" + subject + ":chapter:" + chapter, resources, 1800); // 30分钟过期
+    }
+
+    public Object getResourcesBySubjectAndChapterCache(String subject, String chapter) {
+        return get("resources:subject:" + subject + ":chapter:" + chapter);
+    }
+
+    public void deleteResourcesBySubjectAndChapterCache(String subject, String chapter) {
+        delete("resources:subject:" + subject + ":chapter:" + chapter);
+    }
+
+    // 轮播图缓存
+    public void setActiveCarouselsCache(Object carousels) {
+        set("carousels:active", carousels, 7200); // 2小时过期
+    }
+
+    public Object getActiveCarouselsCache() {
+        return get("carousels:active");
+    }
+
+    public void deleteActiveCarouselsCache() {
+        delete("carousels:active");
+    }
+
+    // Q&A 热门问题缓存
+    public void setHotQuestionsCache(int page, int size, Object questions) {
+        set("qa:hot:" + page + ":" + size, questions, 900); // 15分钟过期
+    }
+
+    public Object getHotQuestionsCache(int page, int size) {
+        return get("qa:hot:" + page + ":" + size);
+    }
+
+    public void deleteHotQuestionsCache() {
+        // 删除所有热门问题缓存（使用模式匹配）
+        if (isRedisAvailable()) {
+            try {
+                // 注意：Redis 的 KEYS 命令在生产环境可能影响性能
+                // 这里使用简单的删除策略，或者可以记录所有缓存的 key
+                // 为了简化，我们只删除常见的分页缓存
+                for (int page = 0; page < 10; page++) {
+                    for (int size = 10; size <= 50; size += 10) {
+                        delete("qa:hot:" + page + ":" + size);
+                    }
+                }
+            } catch (Exception e) {
+                logger.warn("删除热门问题缓存失败: {}", e.getMessage());
+            }
+        }
+    }
+
+    // Q&A 最新问题缓存
+    public void setLatestQuestionsCache(int page, int size, Object questions) {
+        set("qa:latest:" + page + ":" + size, questions, 600); // 10分钟过期
+    }
+
+    public Object getLatestQuestionsCache(int page, int size) {
+        return get("qa:latest:" + page + ":" + size);
+    }
+
+    public void deleteLatestQuestionsCache() {
+        // 删除所有最新问题缓存
+        if (isRedisAvailable()) {
+            try {
+                for (int page = 0; page < 10; page++) {
+                    for (int size = 10; size <= 50; size += 10) {
+                        delete("qa:latest:" + page + ":" + size);
+                    }
+                }
+            } catch (Exception e) {
+                logger.warn("删除最新问题缓存失败: {}", e.getMessage());
+            }
+        }
+    }
+
+    // Q&A 问题详情缓存
+    public void setQaQuestionDetailCache(Long questionId, Object question) {
+        set("qa:question:" + questionId, question, 3600); // 1小时过期
+    }
+
+    public Object getQaQuestionDetailCache(Long questionId) {
+        return get("qa:question:" + questionId);
+    }
+
+    public void deleteQaQuestionDetailCache(Long questionId) {
+        delete("qa:question:" + questionId);
+    }
+
+    // 题目详情缓存
+    public void setQuestionDetailCache(Long questionId, Object question) {
+        set("question:detail:" + questionId, question, 7200); // 2小时过期
+    }
+
+    public Object getQuestionDetailCache(Long questionId) {
+        return get("question:detail:" + questionId);
+    }
+
+    public void deleteQuestionDetailCache(Long questionId) {
+        delete("question:detail:" + questionId);
     }
 
     public void clearAllCache() {

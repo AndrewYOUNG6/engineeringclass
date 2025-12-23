@@ -31,7 +31,6 @@ public class FeedbackController {
         Feedback savedFeedback = feedbackService.submitFeedback(feedback);
         return new ResponseEntity<>(savedFeedback, HttpStatus.CREATED);
     }
-    
     /**
      * 获取所有反馈（管理员）
      */

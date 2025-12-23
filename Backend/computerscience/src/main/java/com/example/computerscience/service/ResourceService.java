@@ -102,21 +102,57 @@ public class ResourceService {
 
     /**
      * 根据学科领域获取学习资源（仅已发布的）
+     * 使用 Redis 缓存提升性能
      * @param subject 学科领域
      * @return 学习资源列表
      */
+    @SuppressWarnings("unchecked")
     public List<Resource> getResourcesBySubject(String subject) {
-        return resourceRepository.findBySubjectAndStatus(subject, "PUBLISHED");
+        // 1. 先尝试从 Redis 缓存获取
+        List<Resource> cachedResources = (List<Resource>) cacheService.getResourcesBySubjectCache(subject);
+        if (cachedResources != null) {
+            LogUtils.debug(logger, "从Redis缓存获取按学科查询的资源: subject={}, 数量={}", subject, cachedResources.size());
+            return cachedResources;
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询按学科的资源: subject={}", subject);
+        List<Resource> resources = resourceRepository.findBySubjectAndStatus(subject, "PUBLISHED");
+        
+        // 3. 存入 Redis 缓存（30分钟过期）
+        cacheService.setResourcesBySubjectCache(subject, resources);
+        LogUtils.info(logger, "按学科查询的资源已存入Redis缓存: subject={}, 数量={}", subject, resources.size());
+        
+        return resources;
     }
     
     /**
      * 根据学科领域和章节获取学习资源（仅已发布的）
+     * 使用 Redis 缓存提升性能
      * @param subject 学科领域
      * @param chapter 章节名称
      * @return 学习资源列表
      */
+    @SuppressWarnings("unchecked")
     public List<Resource> getResourcesBySubjectAndChapter(String subject, String chapter) {
-        return resourceRepository.findBySubjectAndChapterAndStatus(subject, chapter, "PUBLISHED");
+        // 1. 先尝试从 Redis 缓存获取
+        List<Resource> cachedResources = (List<Resource>) cacheService.getResourcesBySubjectAndChapterCache(subject, chapter);
+        if (cachedResources != null) {
+            LogUtils.debug(logger, "从Redis缓存获取按学科和章节查询的资源: subject={}, chapter={}, 数量={}", 
+                subject, chapter, cachedResources.size());
+            return cachedResources;
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询按学科和章节的资源: subject={}, chapter={}", subject, chapter);
+        List<Resource> resources = resourceRepository.findBySubjectAndChapterAndStatus(subject, chapter, "PUBLISHED");
+        
+        // 3. 存入 Redis 缓存（30分钟过期）
+        cacheService.setResourcesBySubjectAndChapterCache(subject, chapter, resources);
+        LogUtils.info(logger, "按学科和章节查询的资源已存入Redis缓存: subject={}, chapter={}, 数量={}", 
+            subject, chapter, resources.size());
+        
+        return resources;
     }
     
     /**
@@ -140,16 +176,33 @@ public class ResourceService {
 
     /**
      * 根据ID获取学习资源（用于查看，会自动统计点击量）
+     * 使用 Redis 缓存提升性能
      * @param id 资源ID
      * @param userId 用户ID（可为null）
      * @param userIp 用户IP（用于未登录用户去重）
      * @return 学习资源
      */
+    @SuppressWarnings("unchecked")
     public Resource getResourceById(Long id, Long userId, String userIp) {
         LogUtils.debug(logger, "获取资源: resourceId={}, userId={}, userIp={}", id, userId, userIp);
+        
+        // 1. 先尝试从 Redis 缓存获取
+        Resource cachedResource = (Resource) cacheService.getResourceDetailCache(id);
+        if (cachedResource != null) {
+            LogUtils.debug(logger, "从Redis缓存获取资源详情: resourceId={}", id);
+            // 更新浏览量（不影响缓存）
+            viewCountService.incrementResourceViewCount(id, userId, userIp);
+            return cachedResource;
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询资源详情: resourceId={}", id);
         Optional<Resource> optional = resourceRepository.findById(id);
         if (optional.isPresent()) {
             Resource resource = optional.get();
+            // 存入 Redis 缓存（1小时过期）
+            cacheService.setResourceDetailCache(id, resource);
+            LogUtils.info(logger, "资源详情已存入Redis缓存: resourceId={}", id);
             // 使用 ViewCountService 统计点击量（Redis防重复 + 异步更新）
             viewCountService.incrementResourceViewCount(id, userId, userIp);
             LogUtils.info(logger, "获取资源成功: resourceId={}, title={}, userId={}", 
@@ -246,7 +299,13 @@ public class ResourceService {
             // 保存到数据库
             Resource saved = resourceRepository.save(resource);
             
-            // 清除缓存
+            // 清除相关缓存
+            if (saved.getSubject() != null) {
+                cacheService.deleteResourcesBySubjectCache(saved.getSubject());
+                if (saved.getChapter() != null) {
+                    cacheService.deleteResourcesBySubjectAndChapterCache(saved.getSubject(), saved.getChapter());
+                }
+            }
             clearResourceCache();
             
             LogUtils.info(logger, "资源创建成功: resourceId={}, title={}, createdById={}", 
@@ -281,6 +340,8 @@ public class ResourceService {
         }
         
         Resource existing = optional.get();
+        String oldSubject = existing.getSubject();
+        String oldChapter = existing.getChapter();
         
         // 更新字段（只更新非空字段）
         if (updatedResource.getTitle() != null) {
@@ -329,8 +390,9 @@ public class ResourceService {
         // 保存更新
         Resource saved = resourceRepository.save(existing);
         
-        // 清除缓存
-        clearResourceCache();
+        // 清除相关缓存
+        clearResourceCacheForUpdate(id, oldSubject, oldChapter, 
+            saved.getSubject(), saved.getChapter());
         
         return saved;
     }
@@ -347,9 +409,29 @@ public class ResourceService {
         }
         
         if (resourceRepository.existsById(id)) {
+            // 先获取资源信息以便清除相关缓存
+            Optional<Resource> resourceOpt = resourceRepository.findById(id);
+            String subject = null;
+            String chapter = null;
+            if (resourceOpt.isPresent()) {
+                Resource resource = resourceOpt.get();
+                subject = resource.getSubject();
+                chapter = resource.getChapter();
+            }
+            
             resourceRepository.deleteById(id);
-            // 清除缓存
+            
+            // 清除相关缓存
+            if (subject != null) {
+                cacheService.deleteResourceDetailCache(id);
+                cacheService.deleteResourcesBySubjectCache(subject);
+                if (chapter != null) {
+                    cacheService.deleteResourcesBySubjectAndChapterCache(subject, chapter);
+                }
+            }
             clearResourceCache();
+            
+            LogUtils.info(logger, "资源删除成功，已清除相关缓存: resourceId={}", id);
             return true;
         }
         return false;
@@ -450,8 +532,17 @@ public class ResourceService {
         resource.setStatus(status);
         resourceRepository.save(resource);
         
-        // 清除缓存
+        // 清除相关缓存
+        cacheService.deleteResourceDetailCache(id);
+        if (resource.getSubject() != null) {
+            cacheService.deleteResourcesBySubjectCache(resource.getSubject());
+            if (resource.getChapter() != null) {
+                cacheService.deleteResourcesBySubjectAndChapterCache(resource.getSubject(), resource.getChapter());
+            }
+        }
         clearResourceCache();
+        
+        LogUtils.info(logger, "资源状态更新，已清除相关缓存: resourceId={}, status={}", id, status);
         
         return true;
     }
@@ -529,5 +620,42 @@ public class ResourceService {
         cacheService.delete("all_resources");
         cacheService.delete("all_published_resources");
         cacheService.delete("all_resources_including_drafts");
+        cacheService.deletePopularResourcesCache();
+    }
+    
+    /**
+     * 清除资源更新相关的缓存
+     */
+    private void clearResourceCacheForUpdate(Long resourceId, String oldSubject, String oldChapter,
+                                             String newSubject, String newChapter) {
+        // 清除资源详情缓存
+        cacheService.deleteResourceDetailCache(resourceId);
+        
+        // 清除旧的学科和章节缓存
+        if (oldSubject != null) {
+            cacheService.deleteResourcesBySubjectCache(oldSubject);
+            if (oldChapter != null) {
+                cacheService.deleteResourcesBySubjectAndChapterCache(oldSubject, oldChapter);
+            }
+        }
+        
+        // 清除新的学科和章节缓存（如果改变了）
+        if (newSubject != null && !newSubject.equals(oldSubject)) {
+            cacheService.deleteResourcesBySubjectCache(newSubject);
+            if (newChapter != null) {
+                cacheService.deleteResourcesBySubjectAndChapterCache(newSubject, newChapter);
+            }
+        } else if (newChapter != null && oldChapter != null && !newChapter.equals(oldChapter)) {
+            // 学科没变，但章节变了
+            if (newSubject != null) {
+                cacheService.deleteResourcesBySubjectAndChapterCache(newSubject, newChapter);
+            }
+        }
+        
+        // 清除列表缓存
+        clearResourceCache();
+        
+        LogUtils.info(logger, "资源更新，已清除相关缓存: resourceId={}, oldSubject={}, newSubject={}", 
+            resourceId, oldSubject, newSubject);
     }
 }

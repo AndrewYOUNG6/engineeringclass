@@ -41,11 +41,12 @@ spring:
         temp.use_jdbc_metadata_defaults: false
         connection.provider_disables_autocommit: false
 
-  # Redis 配置（Redis Cloud - 团队共享）
+  # Redis 配置（Docker 容器 - 默认使用 Docker Redis）
+  # 可通过环境变量覆盖：SPRING_REDIS_HOST, SPRING_REDIS_PORT, SPRING_REDIS_PASSWORD
   redis:
-    host: redis-10092.c251.east-us-mz.azure.redns.redis-cloud.com
-    port: 10092
-    password: gEE6ZF4XDVEBdEifL3B5P7HjTBmr75oi
+    host: ${SPRING_REDIS_HOST:redis}  # 默认使用 Docker 服务名 'redis'
+    port: ${SPRING_REDIS_PORT:6379}   # 默认端口 6379
+    password: ${SPRING_REDIS_PASSWORD:}  # 默认无密码（Docker Redis 通常不需要密码）
     timeout: 2000ms
     lettuce:
       pool:
@@ -114,7 +115,6 @@ app:
     expiration: 3600
     user-prefix: "user:"
     resource-prefix: "resource:"
-    learning-path-prefix: "learning_path:"
   
   # 数据库配置
   database:

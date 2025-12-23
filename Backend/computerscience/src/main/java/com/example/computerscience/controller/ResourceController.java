@@ -162,6 +162,35 @@ public class ResourceController {
             Sort sort = Sort.by(direction, sortBy);
             Pageable pageable = PageRequest.of(page, size, sort);
 
+            // 生成缓存key（包含所有查询参数）
+            String cacheKey = String.format("resources_page_%d_%d_%s_%s_%s_%s_%s_%s", 
+                page, size, 
+                subject != null ? subject : "null",
+                type != null ? type : "null",
+                keyword != null ? keyword.trim() : "null",
+                chapter != null ? chapter : "null",
+                sortBy, sortDir);
+            
+            // 尝试从缓存获取
+            @SuppressWarnings("unchecked")
+            Page<Resource> cachedPage = cacheService != null ? (Page<Resource>) cacheService.get(cacheKey) : null;
+            if (cachedPage != null) {
+                logger.debug("从Redis缓存获取分页资源: {}", cacheKey);
+                Map<String, Object> pageData = new HashMap<>();
+                pageData.put("content", cachedPage.getContent());
+                pageData.put("totalElements", cachedPage.getTotalElements());
+                pageData.put("totalPages", cachedPage.getTotalPages());
+                pageData.put("number", cachedPage.getNumber());
+                pageData.put("size", cachedPage.getSize());
+                pageData.put("first", cachedPage.isFirst());
+                pageData.put("last", cachedPage.isLast());
+                
+                response.put("success", true);
+                response.put("message", "获取学习资源成功（缓存）");
+                response.put("data", pageData);
+                return ResponseEntity.ok(response);
+            }
+
             Page<Resource> resourcePage;
 
             // 根据条件查询（优先级：keyword > chapter > type > subject）
@@ -202,6 +231,12 @@ public class ResourceController {
             } else {
                 // 全部已发布资源
                 resourcePage = resourceRepository.findByStatus("PUBLISHED", pageable);
+            }
+
+            // 缓存结果（5分钟过期，因为分页数据变化较频繁）
+            if (cacheService != null) {
+                cacheService.set(cacheKey, resourcePage, 300);
+                logger.info("分页资源已存入Redis缓存: {}, 数量={}", cacheKey, resourcePage.getContent().size());
             }
 
             // 构建响应

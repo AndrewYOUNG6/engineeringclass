@@ -1,67 +1,55 @@
 # Maven
 target/
-pom.xml.tag
-pom.xml.releaseBackup
-pom.xml.versionsBackup
-pom.xml.next
-release.properties
-dependency-reduced-pom.xml
-buildNumber.properties
-.mvn/timing.properties
-.mvn/wrapper/maven-wrapper.jar
+!target/*.jar
+.mvn/
+mvnw
+mvnw.cmd
 
 # IDE
 .idea/
+.vscode/
 *.iml
 *.iws
 *.ipr
-.vscode/
-.settings/
 .classpath
 .project
+.settings/
 
-# 日志文件
+# Logs
 logs/
 *.log
-*.log.*
 
-# 临时文件
-*.tmp
-*.temp
-*.swp
-*.bak
-*~
-
-# 数据文件
-data/
-*.db
-*.mv.db
-*.trace.db
-
-# 上传文件（构建时不需要）
-upload/
+# OS
+.DS_Store
+Thumbs.db
 
 # Git
 .git/
 .gitignore
 
-# 文档
-*.md
-*.txt
-!README.md
-
-# 测试文件
-test*.json
-login-request.json
-
-# 编译输出
+# Test files
 *.class
+CheckTiDB*.java
+Test*.java
+CreateTables.java
+CleanUsers.java
+GenerateToken*.java
 
-# 环境配置（敏感信息）
-.env
-.env.local
+# Data files
+data/
+*.db
+*.trace.db
 
-# 其他
-.DS_Store
-Thumbs.db
+# Build logs
+build_*.txt
+compile_log.txt
+debug_log.txt
+full_log.txt
 
+# Temporary files
+temp_*.txt
+*.bak
+
+# Documentation
+*.md
+!README.md

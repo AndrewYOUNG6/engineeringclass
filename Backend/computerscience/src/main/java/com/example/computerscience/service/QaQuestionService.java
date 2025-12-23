@@ -53,6 +53,12 @@ public class QaQuestionService {
             question.setUpdatedAt(LocalDateTime.now());
             QaQuestion saved = qaQuestionRepository.save(question);
             
+            // 清除相关缓存
+            if (cacheService != null) {
+                cacheService.deleteLatestQuestionsCache();
+                cacheService.deleteHotQuestionsCache();
+            }
+            
             LogUtils.info(logger, "问题创建成功: questionId={}, title={}", 
                 saved.getId(), saved.getTitle());
             
@@ -68,9 +74,31 @@ public class QaQuestionService {
     
     /**
      * 根据ID查找问题
+     * 使用 Redis 缓存提升性能
      */
+    @SuppressWarnings("unchecked")
     public Optional<QaQuestion> findById(Long id) {
-        return qaQuestionRepository.findById(id);
+        // 1. 先尝试从 Redis 缓存获取
+        QaQuestion cachedQuestion = null;
+        if (cacheService != null) {
+            cachedQuestion = (QaQuestion) cacheService.getQaQuestionDetailCache(id);
+            if (cachedQuestion != null) {
+                LogUtils.debug(logger, "从Redis缓存获取问题详情: questionId={}", id);
+                return Optional.of(cachedQuestion);
+            }
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询问题详情: questionId={}", id);
+        Optional<QaQuestion> question = qaQuestionRepository.findById(id);
+        
+        // 3. 存入 Redis 缓存（1小时过期）
+        if (question.isPresent() && cacheService != null) {
+            cacheService.setQaQuestionDetailCache(id, question.get());
+            LogUtils.info(logger, "问题详情已存入Redis缓存: questionId={}", id);
+        }
+        
+        return question;
     }
     
     /**
@@ -82,18 +110,64 @@ public class QaQuestionService {
     
     /**
      * 获取最新问题
+     * 使用 Redis 缓存提升性能
      */
+    @SuppressWarnings("unchecked")
     public Page<QaQuestion> findLatestQuestions(int page, int size) {
+        // 1. 先尝试从 Redis 缓存获取
+        Page<QaQuestion> cachedQuestions = null;
+        if (cacheService != null) {
+            cachedQuestions = (Page<QaQuestion>) cacheService.getLatestQuestionsCache(page, size);
+            if (cachedQuestions != null) {
+                LogUtils.debug(logger, "从Redis缓存获取最新问题: page={}, size={}", page, size);
+                return cachedQuestions;
+            }
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询最新问题: page={}, size={}", page, size);
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return qaQuestionRepository.findAllByOrderByCreatedAtDesc(pageable);
+        Page<QaQuestion> questions = qaQuestionRepository.findAllByOrderByCreatedAtDesc(pageable);
+        
+        // 3. 存入 Redis 缓存（10分钟过期，最新问题需要相对实时）
+        if (cacheService != null) {
+            cacheService.setLatestQuestionsCache(page, size, questions);
+            LogUtils.info(logger, "最新问题已存入Redis缓存: page={}, size={}, 数量={}", 
+                page, size, questions.getContent().size());
+        }
+        
+        return questions;
     }
     
     /**
      * 获取热门问题
+     * 使用 Redis 缓存提升性能
      */
+    @SuppressWarnings("unchecked")
     public Page<QaQuestion> findHotQuestions(int page, int size) {
+        // 1. 先尝试从 Redis 缓存获取
+        Page<QaQuestion> cachedQuestions = null;
+        if (cacheService != null) {
+            cachedQuestions = (Page<QaQuestion>) cacheService.getHotQuestionsCache(page, size);
+            if (cachedQuestions != null) {
+                LogUtils.debug(logger, "从Redis缓存获取热门问题: page={}, size={}", page, size);
+                return cachedQuestions;
+            }
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        LogUtils.debug(logger, "缓存未命中，从数据库查询热门问题: page={}, size={}", page, size);
         Pageable pageable = PageRequest.of(page, size);
-        return qaQuestionRepository.findHotQuestions(pageable);
+        Page<QaQuestion> questions = qaQuestionRepository.findHotQuestions(pageable);
+        
+        // 3. 存入 Redis 缓存（15分钟过期，热门问题需要相对实时）
+        if (cacheService != null) {
+            cacheService.setHotQuestionsCache(page, size, questions);
+            LogUtils.info(logger, "热门问题已存入Redis缓存: page={}, size={}, 数量={}", 
+                page, size, questions.getContent().size());
+        }
+        
+        return questions;
     }
     
     /**
@@ -179,7 +253,17 @@ public class QaQuestionService {
     @Transactional
     public QaQuestion updateQuestion(QaQuestion question) {
         question.setUpdatedAt(LocalDateTime.now());
-        return qaQuestionRepository.save(question);
+        QaQuestion saved = qaQuestionRepository.save(question);
+        
+        // 清除相关缓存
+        if (cacheService != null) {
+            cacheService.deleteQaQuestionDetailCache(question.getId());
+            cacheService.deleteLatestQuestionsCache();
+            cacheService.deleteHotQuestionsCache();
+            LogUtils.info(logger, "问题更新，已清除相关缓存: questionId={}", question.getId());
+        }
+        
+        return saved;
     }
     
     /**
@@ -189,6 +273,14 @@ public class QaQuestionService {
     public void deleteQuestion(Long questionId) {
         LogUtils.info(logger, "删除问题: questionId={}", questionId);
         try {
+            // 清除相关缓存
+            if (cacheService != null) {
+                cacheService.deleteQaQuestionDetailCache(questionId);
+                cacheService.deleteLatestQuestionsCache();
+                cacheService.deleteHotQuestionsCache();
+                LogUtils.info(logger, "问题删除，已清除相关缓存: questionId={}", questionId);
+            }
+            
             qaQuestionRepository.deleteById(questionId);
             LogUtils.info(logger, "问题删除成功: questionId={}", questionId);
         } catch (Exception e) {

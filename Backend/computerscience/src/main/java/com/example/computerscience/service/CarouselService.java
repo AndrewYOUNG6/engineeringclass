@@ -2,6 +2,8 @@ package com.example.computerscience.service;
 
 import com.example.computerscience.entity.Carousel;
 import com.example.computerscience.repository.CarouselRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,14 +19,38 @@ import java.util.stream.Collectors;
 @Service
 public class CarouselService {
     
+    private static final Logger logger = LoggerFactory.getLogger(CarouselService.class);
+    
     @Autowired
     private CarouselRepository carouselRepository;
     
+    @Autowired(required = false)
+    private CacheService cacheService;
+    
     /**
      * 获取所有启用的轮播图
+     * 使用 Redis 缓存提升性能
      */
+    @SuppressWarnings("unchecked")
     public List<Carousel> getActiveCarousels() {
-        return carouselRepository.findByIsActiveTrueOrderByOrderIndexAsc();
+        // 1. 先尝试从 Redis 缓存获取
+        List<Carousel> cachedCarousels = (List<Carousel>) cacheService.getActiveCarouselsCache();
+        if (cachedCarousels != null) {
+            logger.debug("从Redis缓存获取启用的轮播图，数量={}", cachedCarousels.size());
+            return cachedCarousels;
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        logger.debug("缓存未命中，从数据库查询启用的轮播图");
+        List<Carousel> carousels = carouselRepository.findByIsActiveTrueOrderByOrderIndexAsc();
+        
+        // 3. 存入 Redis 缓存（2小时过期，轮播图变化不频繁）
+        if (cacheService != null) {
+            cacheService.setActiveCarouselsCache(carousels);
+            logger.info("启用的轮播图已存入Redis缓存，数量={}", carousels.size());
+        }
+        
+        return carousels;
     }
     
     /**
@@ -55,7 +81,15 @@ public class CarouselService {
                     .orElse(0);
             carousel.setOrderIndex(maxOrder + 1);
         }
-        return carouselRepository.save(carousel);
+        Carousel saved = carouselRepository.save(carousel);
+        
+        // 清除轮播图缓存
+        if (cacheService != null && saved.getIsActive() != null && saved.getIsActive()) {
+            cacheService.deleteActiveCarouselsCache();
+            logger.info("轮播图创建，已清除轮播图缓存");
+        }
+        
+        return saved;
     }
     
     /**
@@ -88,7 +122,15 @@ public class CarouselService {
             existingCarousel.setIsActive(carousel.getIsActive());
         }
         
-        return carouselRepository.save(existingCarousel);
+        Carousel saved = carouselRepository.save(existingCarousel);
+        
+        // 清除轮播图缓存（如果状态改变或内容改变）
+        if (cacheService != null) {
+            cacheService.deleteActiveCarouselsCache();
+            logger.info("轮播图更新，已清除轮播图缓存: carouselId={}", id);
+        }
+        
+        return saved;
     }
     
     /**
@@ -96,6 +138,11 @@ public class CarouselService {
      */
     @Transactional
     public void deleteCarousel(Long id) {
+        // 清除轮播图缓存
+        if (cacheService != null) {
+            cacheService.deleteActiveCarouselsCache();
+            logger.info("轮播图删除，已清除轮播图缓存: carouselId={}", id);
+        }
         carouselRepository.deleteById(id);
     }
     
@@ -111,6 +158,12 @@ public class CarouselService {
                 carousel.setOrderIndex(i + 1);
                 carouselRepository.save(carousel);
             }
+        }
+        
+        // 清除轮播图缓存
+        if (cacheService != null) {
+            cacheService.deleteActiveCarouselsCache();
+            logger.info("轮播图排序更新，已清除轮播图缓存");
         }
     }
 }

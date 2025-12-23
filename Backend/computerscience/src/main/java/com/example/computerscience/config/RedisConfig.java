@@ -2,8 +2,11 @@ package com.example.computerscience.config;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -86,6 +89,12 @@ public class RedisConfig {
         Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+        // 注册 JavaTimeModule 以支持 Java 8 时间类型（LocalDateTime 等）
+        objectMapper.registerModule(new JavaTimeModule());
+        // 禁用将日期写为时间戳，使用 ISO-8601 字符串格式
+        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        // 忽略未知属性，避免反序列化时出错
+        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance, ObjectMapper.DefaultTyping.NON_FINAL);
         jackson2JsonRedisSerializer.setObjectMapper(objectMapper);
 
@@ -134,10 +143,19 @@ public class RedisConfig {
         try {
             // 尝试创建Redis缓存管理器
             // 默认缓存配置
+            // 配置缓存值的序列化器，支持 Java 8 时间类型
+            Jackson2JsonRedisSerializer<Object> cacheValueSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+            ObjectMapper cacheObjectMapper = new ObjectMapper();
+            cacheObjectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+            cacheObjectMapper.registerModule(new JavaTimeModule());
+            cacheObjectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            cacheObjectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            cacheValueSerializer.setObjectMapper(cacheObjectMapper);
+            
             RedisCacheConfiguration defaultCacheConfig = RedisCacheConfiguration.defaultCacheConfig()
                     .entryTtl(Duration.ofHours(1))  // 默认1小时过期
                     .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
-                    .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new Jackson2JsonRedisSerializer<>(Object.class)))
+                    .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(cacheValueSerializer))
                     .disableCachingNullValues();  // 不缓存null值
 
             RedisCacheManager redisCacheManager = RedisCacheManager.builder(connectionFactory)
@@ -145,7 +163,6 @@ public class RedisConfig {
                     // 可以在这里为不同的缓存名称设置不同的过期时间
                     .withCacheConfiguration("users", RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofMinutes(30)))
                     .withCacheConfiguration("resources", RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofHours(2)))
-                    .withCacheConfiguration("learningPaths", RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofHours(4)))
                     .build();
             
             logger.info("========== Redis缓存管理器配置完成 ==========");
@@ -167,6 +184,12 @@ public class RedisConfig {
         Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+        // 注册 JavaTimeModule 以支持 Java 8 时间类型（LocalDateTime 等）
+        objectMapper.registerModule(new JavaTimeModule());
+        // 禁用将日期写为时间戳，使用 ISO-8601 字符串格式
+        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        // 忽略未知属性，避免反序列化时出错
+        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance, ObjectMapper.DefaultTyping.NON_FINAL);
         jackson2JsonRedisSerializer.setObjectMapper(objectMapper);
 

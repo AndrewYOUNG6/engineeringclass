@@ -4,7 +4,10 @@ import com.example.computerscience.entity.Question;
 import com.example.computerscience.entity.QuestionType;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.QuestionRepository;
+import com.example.computerscience.service.CacheService;
 import com.example.computerscience.service.QuestionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,13 +24,23 @@ import java.util.Optional;
 @Transactional
 public class QuestionServiceImpl implements QuestionService {
 
+    private static final Logger logger = LoggerFactory.getLogger(QuestionServiceImpl.class);
+
     @Autowired
     private QuestionRepository questionRepository;
+
+    @Autowired(required = false)
+    private CacheService cacheService;
 
     @Override
     public Question createQuestion(Question question, User createdBy) {
         question.setCreatedBy(createdBy);
-        return questionRepository.save(question);
+        Question saved = questionRepository.save(question);
+        // 清除相关缓存（题目列表等）
+        if (cacheService != null) {
+            // 可以清除题目列表缓存，这里暂时不实现
+        }
+        return saved;
     }
 
     @Override
@@ -46,17 +59,51 @@ public class QuestionServiceImpl implements QuestionService {
         existingQuestion.setScore(question.getScore());
         existingQuestion.setIsActive(question.getIsActive());
 
-        return questionRepository.save(existingQuestion);
+        Question saved = questionRepository.save(existingQuestion);
+        
+        // 清除题目详情缓存
+        if (cacheService != null) {
+            cacheService.deleteQuestionDetailCache(questionId);
+            logger.info("题目更新，已清除题目详情缓存: questionId={}", questionId);
+        }
+        
+        return saved;
     }
 
     @Override
     public void deleteQuestion(Long questionId) {
+        // 清除题目详情缓存
+        if (cacheService != null) {
+            cacheService.deleteQuestionDetailCache(questionId);
+            logger.info("题目删除，已清除题目详情缓存: questionId={}", questionId);
+        }
         questionRepository.deleteById(questionId);
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Optional<Question> getQuestionById(Long questionId) {
-        return questionRepository.findById(questionId);
+        // 1. 先尝试从 Redis 缓存获取
+        Question cachedQuestion = null;
+        if (cacheService != null) {
+            cachedQuestion = (Question) cacheService.getQuestionDetailCache(questionId);
+            if (cachedQuestion != null) {
+                logger.debug("从Redis缓存获取题目详情: questionId={}", questionId);
+                return Optional.of(cachedQuestion);
+            }
+        }
+        
+        // 2. 缓存未命中，从数据库查询
+        logger.debug("缓存未命中，从数据库查询题目详情: questionId={}", questionId);
+        Optional<Question> question = questionRepository.findById(questionId);
+        
+        // 3. 存入 Redis 缓存（2小时过期，题目内容变化不频繁）
+        if (question.isPresent() && cacheService != null) {
+            cacheService.setQuestionDetailCache(questionId, question.get());
+            logger.info("题目详情已存入Redis缓存: questionId={}", questionId);
+        }
+        
+        return question;
     }
 
     @Override

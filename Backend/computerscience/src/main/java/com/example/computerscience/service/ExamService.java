@@ -86,4 +86,12 @@ public interface ExamService {
      * 获取用户考试历史记录（已完成的考试）
      */
     List<ExamSession> getExamHistory(User user);
+
+    /**
+     * 获取用户学习时间统计
+     * @param user 用户
+     * @param days 统计天数（默认7天）
+     * @return 学习时间统计信息
+     */
+    Map<String, Object> getStudyTimeStats(User user, Integer days);
 }

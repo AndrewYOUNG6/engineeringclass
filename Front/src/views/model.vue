@@ -818,10 +818,10 @@
                 
                 <!-- 我的发布子筛选 -->
                 <div v-if="currentFilter === 'my' && isInstructor" class="my-resource-sub-filter">
-                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'published' }" @click="myResourceSubFilter = 'published'">
+                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'published' }" @click="handleMyResourceSubFilterChange('published')">
                     <i class="fas fa-check-circle"></i>已发布
                   </div>
-                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'draft' }" @click="myResourceSubFilter = 'draft'">
+                  <div class="filter-btn" :class="{ active: myResourceSubFilter === 'draft' }" @click="handleMyResourceSubFilterChange('draft')">
                     <i class="fas fa-file-alt"></i>草稿箱
                   </div>
                 </div>
@@ -1002,7 +1002,7 @@
 
             <div class="resource-list">
               <!-- 加载状态 -->
-              <div v-if="resourcesLoading" class="loading-state">
+              <div v-if="(currentFilter === 'my' && isInstructor) ? loadingMyResources : resourcesLoading" class="loading-state">
                 <div class="loading-spinner">
                   <i class="fas fa-spinner fa-spin"></i>
                 </div>
@@ -1010,12 +1010,14 @@
               </div>
               
               <!-- 空状态 -->
-              <div v-else-if="resources.length === 0" class="empty-state">
+              <div v-else-if="(currentFilter === 'my' && isInstructor) ? (paginatedResources.length === 0) : (resources.length === 0)" class="empty-state">
                 <div class="empty-icon">
                   <i class="fas fa-folder-open"></i>
                 </div>
                 <h3>暂无学习资源</h3>
                 <p v-if="resourceSearchQuery">没有找到与"{{ resourceSearchQuery }}"相关的资源</p>
+                <p v-else-if="currentFilter === 'my' && isInstructor && myResourceSubFilter === 'published'">暂无已发布的资源</p>
+                <p v-else-if="currentFilter === 'my' && isInstructor && myResourceSubFilter === 'draft'">暂无草稿资源</p>
                 <p v-else-if="selectedSubject || currentFilter !== 'all'">当前筛选条件下没有资源，试试其他筛选条件</p>
                 <p v-else>还没有上传任何学习资源</p>
               </div>
@@ -1172,21 +1174,21 @@
               </div>
               
               <!-- 分页 -->
-              <div class="pagination" v-if="totalResources > 0">
+              <div class="pagination" v-if="computedTotalResources > 0">
                 <button 
                   class="page-btn" 
                   @click="goToPage(currentPageNum - 1)" 
-                  :disabled="currentPageNum === 1 || totalPages <= 1"
-                  v-if="totalPages > 1"
+                  :disabled="currentPageNum === 1 || computedTotalPages <= 1"
+                  v-if="computedTotalPages > 1"
                 >
                   <i class="fas fa-chevron-left"></i> 上一页
                 </button>
-                <span class="page-info">第 {{ currentPageNum }} / {{ totalPages }} 页（共 {{ totalResources }} 条）</span>
+                <span class="page-info">第 {{ currentPageNum }} / {{ computedTotalPages }} 页（共 {{ computedTotalResources }} 条）</span>
                 <button 
                   class="page-btn" 
                   @click="goToPage(currentPageNum + 1)" 
-                  :disabled="currentPageNum === totalPages || totalPages <= 1"
-                  v-if="totalPages > 1"
+                  :disabled="currentPageNum === computedTotalPages || computedTotalPages <= 1"
+                  v-if="computedTotalPages > 1"
                 >
                   下一页 <i class="fas fa-chevron-right"></i>
                 </button>
@@ -2263,7 +2265,10 @@ export default {
     const fetchPersonalizedRecommendations = async () => {
       if (!userInfo.value || !userInfo.value.id) {
         console.log('用户未登录，跳过个性化推荐')
-        personalizedResources.value = []
+        // 只有在没有现有数据时才清空
+        if (personalizedResources.value.length === 0) {
+          personalizedResources.value = []
+        }
         return
       }
       
@@ -2280,11 +2285,13 @@ export default {
           console.log('个性化推荐加载成功:', personalizedResources.value.length, '个资源')
         } else {
           console.error('获取个性化推荐失败:', response.data.message)
-          personalizedResources.value = []
+          // 失败时不清空，保留已有数据
+          // personalizedResources.value = [] // 已删除，保留已有数据
         }
       } catch (error) {
         console.error('获取个性化推荐异常:', error)
-        personalizedResources.value = []
+        // 失败时不清空，保留已有数据
+        // personalizedResources.value = [] // 已删除，保留已有数据
       } finally {
         personalizedLoading.value = false
       }
@@ -2528,7 +2535,7 @@ export default {
       showPublishSection.value = false // 选择章节时关闭发布区域
       currentPageNum.value = 1 // 重置到第一页
       // 使用统一的loadResources函数，它会根据selectedChapter自动筛选
-      await loadResources()
+      await loadResourcesWithCache()
     }
     
     // 根据章节加载资源（已废弃，现在使用loadResources统一处理）
@@ -2550,13 +2557,32 @@ export default {
     }
 
     const setFilter = (filter) => {
+      console.log('[setFilter] 调用，filter:', filter, 'isInstructor:', isInstructor.value, 'userInfo:', userInfo.value)
       currentFilter.value = filter
       showPublishSection.value = false // 切换筛选时关闭发布区域
       if (filter === 'my' && isInstructor.value) {
+        console.log('[setFilter] 进入"我的发布"分支，准备加载资源')
         loadMyResources() // "我的发布"需要加载我的资源
         myResourceSubFilter.value = 'published' // 默认显示已发布
+        console.log('[setFilter] 已设置子筛选为:', myResourceSubFilter.value)
       } else {
-        loadResources()  // 重新加载所有资源
+        console.log('[setFilter] 进入其他筛选分支，filter:', filter)
+        loadResourcesWithCache()  // 重新加载所有资源
+      }
+    }
+    
+    // 处理"我的发布"子筛选变化
+    const handleMyResourceSubFilterChange = (filter) => {
+      console.log('[handleMyResourceSubFilterChange] 子筛选变化:', filter, '当前值:', myResourceSubFilter.value)
+      myResourceSubFilter.value = filter
+      console.log('[handleMyResourceSubFilterChange] 子筛选已更新为:', myResourceSubFilter.value, '当前资源数:', myResources.value.length)
+      // 过滤逻辑在 computed 中自动处理，这里只需要确保数据已加载
+      if (myResources.value.length === 0 && !loadingMyResources.value) {
+        console.log('[handleMyResourceSubFilterChange] 数据为空，开始加载')
+        // 如果还没有加载数据，先加载
+        loadMyResources()
+      } else {
+        console.log('[handleMyResourceSubFilterChange] 已有数据，资源总数:', myResources.value.length, '当前子筛选:', myResourceSubFilter.value)
       }
     }
     
@@ -2566,25 +2592,39 @@ export default {
     
     // 加载我的发布
     const loadMyResources = async () => {
+      console.log('[loadMyResources] 函数被调用')
+      console.log('[loadMyResources] isInstructor:', isInstructor.value, 'userInfo:', userInfo.value)
       if (!isInstructor.value || !userInfo.value) {
+        console.warn('[loadMyResources] 条件不满足，提前返回。isInstructor:', isInstructor.value, 'userInfo存在:', !!userInfo.value)
         return
       }
       
+      console.log('[loadMyResources] 开始加载，userId:', userInfo.value.id)
       loadingMyResources.value = true
       try {
-        // 添加时间戳防止缓存
+        // 我的资源接口（不使用缓存，因为需要实时数据）
+        console.log('[loadMyResources] 发送请求到 /api/resources/my-resources')
         const response = await apiClient.get('/api/resources/my-resources', {
           headers: {
             'X-User-Id': userInfo.value.id
-          },
-          params: {
-            _t: Date.now() // 防止缓存
           }
+          // 移除时间戳参数，但我的资源接口通常不需要缓存
         })
         
+        console.log('[loadMyResources] 收到响应:', response.status, response.data)
         if (response.data.success) {
           const newMyResources = response.data.data || []
-          console.log('加载我的发布成功，共', newMyResources.length, '条资源')
+          console.log('[loadMyResources] 加载我的发布成功，共', newMyResources.length, '条资源')
+          // 添加调试：检查资源状态
+          if (newMyResources.length > 0) {
+            console.log('[loadMyResources] 第一条资源的状态:', newMyResources[0].status, '完整数据:', JSON.stringify(newMyResources[0], null, 2))
+            const statusCount = {
+              PUBLISHED: newMyResources.filter(r => r.status === 'PUBLISHED').length,
+              DRAFT: newMyResources.filter(r => r.status === 'DRAFT').length,
+              other: newMyResources.filter(r => r.status !== 'PUBLISHED' && r.status !== 'DRAFT').length
+            }
+            console.log('[loadMyResources] 资源状态统计:', statusCount)
+          }
           myResources.value = newMyResources
           
           // 资源加载完成后，自动为视频资源生成缩略图
@@ -2599,14 +2639,16 @@ export default {
             })
           })
         } else {
-          console.error('加载我的发布失败:', response.data.message)
+          console.error('[loadMyResources] 加载我的发布失败:', response.data.message)
           myResources.value = []
         }
       } catch (error) {
-        console.error('加载我的发布异常:', error)
+        console.error('[loadMyResources] 加载我的发布异常:', error)
+        console.error('[loadMyResources] 错误详情:', error.response?.data || error.message)
         myResources.value = []
       } finally {
         loadingMyResources.value = false
+        console.log('[loadMyResources] 加载完成，loadingMyResources设置为false')
       }
     }
 
@@ -2800,8 +2842,8 @@ export default {
         // 构建查询参数
         const params = {
           page: currentPageNum.value - 1, // 后端从0开始，前端从1开始
-          size: pageSize.value,
-          _t: Date.now() // 防止缓存
+          size: pageSize.value
+          // 移除时间戳参数，让后端Redis缓存生效
         }
         
         // 根据筛选条件添加参数
@@ -2873,7 +2915,7 @@ export default {
           params.sortDir = 'desc'
         }
         
-        // 调用分页接口
+        // 调用分页接口（已移除时间戳，使用后端Redis缓存）
         const response = await apiClient.get('/api/resources/page', { params })
         
         if (response.data.success) {
@@ -2881,9 +2923,9 @@ export default {
           resources.value = pageData.content || []
           totalResources.value = pageData.totalElements || 0
           totalPages.value = pageData.totalPages || 1
-          console.log('加载资源成功，当前页:', currentPageNum.value, '共', totalResources.value, '条资源，', totalPages.value, '页')
+          console.log('加载资源成功，当前页:', currentPageNum.value, '共', totalResources.value, '条资源，', totalPages.value, '页', response.data.message?.includes('缓存') ? '(缓存)' : '')
           
-          // 资源加载完成后，自动为视频资源生成缩略图
+          // 资源加载完成后，自动为视频资源生成缩略图（异步，不阻塞）
           nextTick(() => {
             resources.value.forEach(resource => {
               if (resource.type === 'video' && resource.url && resource.id && !videoThumbnails.value[resource.id]) {
@@ -2894,19 +2936,34 @@ export default {
               }
             })
           })
+          
+          // 返回数据以便缓存
+          return {
+            data: pageData,
+            success: true
+          }
         } else {
           console.error('加载资源失败:', response.data.message)
+          // 只有在没有现有数据时才清空，避免覆盖已有数据
+          if (resources.value.length === 0) {
+            resources.value = []
+            totalResources.value = 0
+            totalPages.value = 1
+          }
+          return { success: false }
+        }
+        // 加载推荐资源（异步，不阻塞主流程）
+        fetchRecommendedResources().catch(err => {
+          console.warn('加载推荐资源失败:', err)
+        })
+      } catch (error) {
+        console.error('加载资源失败:', error)
+        // 只有在没有现有数据时才清空，避免覆盖已有数据
+        if (resources.value.length === 0) {
           resources.value = []
           totalResources.value = 0
           totalPages.value = 1
         }
-        // 加载推荐资源
-        await fetchRecommendedResources()
-      } catch (error) {
-        console.error('加载资源失败:', error)
-        resources.value = []
-        totalResources.value = 0
-        totalPages.value = 1
       } finally {
         resourcesLoading.value = false
       }
@@ -3332,12 +3389,31 @@ export default {
 
       // "我的发布"模式下的子筛选：已发布或草稿箱
       if (currentFilter.value === 'my' && isInstructor.value) {
+        console.log('[filteredResources] 开始过滤我的发布，子筛选:', myResourceSubFilter.value, '资源总数:', filtered.length)
         if (myResourceSubFilter.value === 'published') {
           // 只显示已发布的资源
-          filtered = filtered.filter(r => r.status === 'PUBLISHED')
+          const beforeCount = filtered.length
+          filtered = filtered.filter(r => {
+            const match = r.status === 'PUBLISHED'
+            if (!match && beforeCount <= 10) {
+              console.log('[filteredResources] 过滤掉资源:', r.id, r.title, '状态:', r.status)
+            }
+            return match
+          })
+          console.log('[filteredResources] 已发布过滤：从', beforeCount, '条过滤到', filtered.length, '条')
         } else if (myResourceSubFilter.value === 'draft') {
           // 只显示草稿资源
-          filtered = filtered.filter(r => r.status === 'DRAFT')
+          const beforeCount = filtered.length
+          filtered = filtered.filter(r => {
+            const match = r.status === 'DRAFT'
+            if (!match && beforeCount <= 10) {
+              console.log('[filteredResources] 过滤掉资源:', r.id, r.title, '状态:', r.status)
+            }
+            return match
+          })
+          console.log('[filteredResources] 草稿过滤：从', beforeCount, '条过滤到', filtered.length, '条')
+        } else {
+          console.warn('[filteredResources] 未知的子筛选值:', myResourceSubFilter.value)
         }
       }
 
@@ -3404,24 +3480,158 @@ export default {
     const totalResources = ref(0) // 总资源数（从后端获取）
     const totalPages = ref(1) // 总页数（从后端获取）
     
-    // 处理资源搜索
-    const handleResourceSearch = () => {
-      currentPageNum.value = 1 // 搜索时重置到第一页
-      loadResources() // 重新加载数据
+    // 防抖函数
+    const debounce = (func, wait) => {
+      let timeout
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout)
+          func(...args)
+        }
+        clearTimeout(timeout)
+        timeout = setTimeout(later, wait)
+      }
     }
     
-    // 分页后的资源列表（直接使用后端返回的数据，不再前端分页）
+    // 请求去重：存储正在进行的请求
+    const pendingLoadRequests = new Map()
+    
+    // 前端内存缓存（5分钟过期）
+    const resourceCache = new Map()
+    const CACHE_TTL = 5 * 60 * 1000 // 5分钟
+    
+    // 带缓存的加载资源函数
+    const loadResourcesWithCache = async () => {
+      // 生成缓存key（包含所有查询参数）
+      const cacheKey = `${currentPageNum.value}-${selectedSubject.value}-${selectedChapter.value}-${currentFilter.value}-${sortBy.value}-${resourceSearchQuery.value}`
+      
+      // 检查内存缓存
+      const cached = resourceCache.get(cacheKey)
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+        // 验证缓存数据有效性
+        if (cached.data && (cached.data.content || cached.data.totalElements !== undefined)) {
+          console.log('从内存缓存加载资源，缓存key:', cacheKey)
+          resources.value = cached.data.content || []
+          totalResources.value = cached.data.totalElements || 0
+          totalPages.value = cached.data.totalPages || 1
+          resourcesLoading.value = false
+          
+          // 即使使用缓存，也要加载推荐资源（异步，不阻塞）
+          fetchRecommendedResources().catch(err => {
+            console.warn('加载推荐资源失败:', err)
+          })
+          
+          return Promise.resolve()
+        } else {
+          // 缓存数据无效，清除缓存并继续加载
+          console.warn('缓存数据无效，清除缓存并重新加载')
+          resourceCache.delete(cacheKey)
+        }
+      }
+      
+      // 如果已有相同请求在进行，返回该请求的Promise
+      if (pendingLoadRequests.has(cacheKey)) {
+        console.log('请求已在进行中，等待结果...')
+        return pendingLoadRequests.get(cacheKey)
+      }
+      
+      // 创建新请求
+      const requestPromise = loadResources().then((result) => {
+        // 请求成功后，缓存结果
+        if (result && result.success && result.data) {
+          resourceCache.set(cacheKey, {
+            data: result.data,
+            timestamp: Date.now()
+          })
+          
+          // 限制缓存大小，避免内存泄漏（最多保留50个缓存项）
+          if (resourceCache.size > 50) {
+            const firstKey = resourceCache.keys().next().value
+            resourceCache.delete(firstKey)
+            console.log('缓存已满，删除最旧的缓存项')
+          }
+        } else if (resources.value.length > 0 || totalResources.value === 0) {
+          // 如果loadResources没有返回数据，使用当前状态缓存
+          resourceCache.set(cacheKey, {
+            data: {
+              content: resources.value,
+              totalElements: totalResources.value,
+              totalPages: totalPages.value
+            },
+            timestamp: Date.now()
+          })
+        }
+        return result
+      }).catch((error) => {
+        console.error('后台更新资源失败:', error)
+        // 失败时不覆盖已有数据，返回失败标记
+        return { success: false }
+      }).finally(() => {
+        pendingLoadRequests.delete(cacheKey)
+      })
+      
+      pendingLoadRequests.set(cacheKey, requestPromise)
+      return requestPromise
+    }
+    
+    // 处理资源搜索（添加防抖）
+    const handleResourceSearch = debounce(() => {
+      currentPageNum.value = 1 // 搜索时重置到第一页
+      loadResourcesWithCache() // 重新加载数据
+    }, 500) // 500ms防抖
+    
+    // 分页后的资源列表
     const paginatedResources = computed(() => {
-      return resources.value // 直接返回resources，因为后端已经分页了
+      // 在"我的发布"模式下，使用过滤后的资源（包括状态过滤），并实现前端分页
+      if (currentFilter.value === 'my' && isInstructor.value) {
+        const filtered = filteredResources.value
+        const start = (currentPageNum.value - 1) * pageSize.value
+        const end = start + pageSize.value
+        return filtered.slice(start, end)
+      }
+      // 其他模式：直接返回resources，因为后端已经分页了
+      return resources.value
+    })
+    
+    // 计算总资源数和总页数（在"我的发布"模式下使用过滤后的数量）
+    const computedTotalResources = computed(() => {
+      if (currentFilter.value === 'my' && isInstructor.value) {
+        // "我的发布"模式：使用过滤后的资源数量
+        return filteredResources.value.length
+      }
+      // 其他模式：使用后端返回的总数
+      return totalResources.value
+    })
+    
+    const computedTotalPages = computed(() => {
+      if (currentFilter.value === 'my' && isInstructor.value) {
+        // "我的发布"模式：根据过滤后的资源数量和每页大小计算
+        const filteredCount = filteredResources.value.length
+        return Math.max(1, Math.ceil(filteredCount / pageSize.value))
+      }
+      // 其他模式：使用后端返回的总页数
+      return totalPages.value
     })
     
     // 跳转到指定页
     const goToPage = (page) => {
-      if (page >= 1 && page <= totalPages.value) {
+      // 在"我的发布"模式下，使用计算后的总页数
+      const maxPage = currentFilter.value === 'my' && isInstructor.value 
+        ? computedTotalPages.value 
+        : totalPages.value
+      
+      if (page >= 1 && page <= maxPage) {
         currentPageNum.value = page
-        loadResources() // 重新加载数据
-        // 滚动到顶部
-        window.scrollTo({ top: 0, behavior: 'smooth' })
+        // 在"我的发布"模式下，不需要重新加载数据（前端过滤）
+        if (currentFilter.value === 'my' && isInstructor.value) {
+          // 前端过滤模式，只需要滚动到顶部
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        } else {
+          // 其他模式：重新加载数据
+          loadResources()
+          // 滚动到顶部
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
       }
     }
     
@@ -3995,15 +4205,17 @@ export default {
       selectedResource.value = null
     }
     
-    // 监听筛选条件变化，重置页码并重新加载
+    // 监听筛选条件变化，重置页码并重新加载（添加防抖）
     // 改为监听 selectedChapter 而不是 selectedSubject，这样点击学科时不会触发加载
-    watch([selectedChapter, currentFilter, sortBy, resourceSearchQuery], () => {
-      currentPageNum.value = 1
-      // 如果不是"我的发布"模式，重新加载资源
-      if (currentFilter.value !== 'my') {
-        loadResources()
-      }
-    })
+    watch([selectedChapter, currentFilter, sortBy, resourceSearchQuery], 
+      debounce(() => {
+        currentPageNum.value = 1
+        // 如果不是"我的发布"模式，重新加载资源
+        if (currentFilter.value !== 'my') {
+          loadResourcesWithCache()
+        }
+      }, 300) // 300ms防抖
+    )
 
     // 处理回答问题按钮点击事件
     const handleAnswerQuestion = (questionId) => {
@@ -4362,21 +4574,100 @@ export default {
         // 如果是学习资源页面，也清空资源搜索关键词
         if (newPage === 'learning-resources') {
           resourceSearchQuery.value = ''
+          
+          // 确保加载推荐资源和热门标签（不阻塞主流程）
+          fetchRecommendedResources().catch(err => {
+            console.warn('加载推荐资源失败:', err)
+          })
+          fetchTagStatistics().catch(err => {
+            console.warn('加载热门标签失败:', err)
+          })
+          
+          // 检查缓存，如果有有效缓存则立即显示，后台更新
+          const cacheKey = `${currentPageNum.value}-${selectedSubject.value}-${selectedChapter.value}-${currentFilter.value}-${sortBy.value}-${resourceSearchQuery.value}`
+          const cached = resourceCache.get(cacheKey)
+          if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+            // 验证缓存数据有效性
+            if (cached.data && (cached.data.content || cached.data.totalElements !== undefined)) {
+              // 立即显示缓存数据，提升页面切换速度
+              resources.value = cached.data.content || []
+              totalResources.value = cached.data.totalElements || 0
+              totalPages.value = cached.data.totalPages || 1
+              resourcesLoading.value = false
+              // 后台静默更新数据
+              loadResourcesWithCache().then((result) => {
+                // 只有在成功时才更新数据，失败时保留缓存数据
+                if (!result || !result.success) {
+                  console.warn('后台更新失败，保留现有缓存数据')
+                }
+              }).catch(err => {
+                console.warn('后台更新资源失败:', err)
+                // 失败时不做任何操作，保留现有数据
+              })
+            } else {
+              // 缓存数据无效，清除缓存并正常加载
+              console.warn('缓存数据无效，清除缓存并重新加载')
+              resourceCache.delete(cacheKey)
+              loadResourcesWithCache()
+            }
+          } else {
+            // 没有缓存，正常加载
+            loadResourcesWithCache()
+          }
         }
       }
       
       if (newPage === 'qa') {
         loadQuestions()
         fetchStatistics()
-      } else if (newPage === 'learning-resources') {
-        loadResources()
+      } else if (newPage === 'home') {
+        // 切换到首页时，加载首页数据
+        startCarousel()
+        fetchRecommendedResources().catch(err => {
+          console.warn('加载推荐资源失败:', err)
+        })
+        fetchPersonalizedRecommendations().catch(err => {
+          console.warn('加载个性化推荐失败:', err)
+        })
+        if (userInfo.value) {
+          fetchReviewPlan().catch(err => {
+            console.warn('加载复习计划失败:', err)
+          })
+          initScoreTrendChart()
+        }
+        generateCalendar()
+        calculateDaysUntilExam()
       }
     })
 
     // 组件挂载时加载资源
     onMounted(() => {
       if (currentPage.value === 'learning-resources') {
-        loadResources()
+        // 先加载推荐资源和热门标签（不阻塞主流程）
+        fetchRecommendedResources().catch(err => {
+          console.warn('加载推荐资源失败:', err)
+        })
+        fetchTagStatistics().catch(err => {
+          console.warn('加载热门标签失败:', err)
+        })
+        
+        // 先检查缓存，如果有则立即显示，提升LCP性能
+        const cacheKey = `${currentPageNum.value}-${selectedSubject.value}-${selectedChapter.value}-${currentFilter.value}-${sortBy.value}-${resourceSearchQuery.value}`
+        const cached = resourceCache.get(cacheKey)
+        if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+          // 立即显示缓存数据，提升首次加载速度
+          resources.value = cached.data.content || []
+          totalResources.value = cached.data.totalElements || 0
+          totalPages.value = cached.data.totalPages || 1
+          resourcesLoading.value = false
+          // 后台静默更新数据
+          loadResourcesWithCache().catch(err => {
+            console.warn('后台更新资源失败:', err)
+          })
+        } else {
+          // 没有缓存，正常加载
+          loadResourcesWithCache()
+        }
       }
       // 加载轮播图
       loadCarouselImages()
@@ -4836,6 +5127,7 @@ export default {
       resourcesLoading,
       filteredResources,
       loadResources,
+      loadResourcesWithCache,
       getResourceFileUrl,
       showUploadDialog,
       selectedFile,
@@ -4864,6 +5156,7 @@ export default {
       loadingMyResources,
       loadMyResources,
       myResourceSubFilter,
+      handleMyResourceSubFilterChange,
       // 新增的资源相关功能
       resourceSearchQuery,
       handleResourceSearch,
@@ -4871,6 +5164,8 @@ export default {
       currentPageNum,
       totalPages,
       totalResources,
+      computedTotalResources,
+      computedTotalPages,
       goToPage,
       getResourceTypeIcon,
       getTextPreview,
@@ -7270,8 +7565,7 @@ body {
 .modern-stat-item,
 .stat-icon,
 .stat-info,
-.stat-value,
-.stat-label {
+.stat-value {
   display: none !important;
 }
 
