@@ -4,6 +4,8 @@ import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.ExamSession;
 import com.example.computerscience.entity.Question;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.entity.ExamPaper;
+import com.example.computerscience.dto.ExamPaperDTO;
 import com.example.computerscience.service.ExamPaperService;
 import com.example.computerscience.service.ExamService;
 import com.example.computerscience.service.UserService;
@@ -48,10 +50,12 @@ public class ExamController {
         Map<String, Object> response = new HashMap<>();
         try {
             User user = getUser(userIdStr);
-            List<com.example.computerscience.entity.ExamPaper> papers = examPaperService.getAccessiblePapers(user);
+            List<ExamPaper> papers = examPaperService.getAccessiblePapers(user);
+            List<ExamPaperDTO> dtos = papers.stream().map(ExamPaperDTO::new)
+                    .collect(java.util.stream.Collectors.toList());
 
             response.put("success", true);
-            response.put("data", papers);
+            response.put("data", dtos);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
@@ -124,8 +128,36 @@ public class ExamController {
                     throw new RuntimeException("Unauthorized access to exam session");
                 }
 
+                // Match the structure of createExamSession to avoid serialization issues
+                Map<String, Object> sessionData = new HashMap<>();
+                sessionData.put("id", session.getId());
+                sessionData.put("startTime", session.getStartTime());
+                sessionData.put("endTime", session.getEndTime());
+                sessionData.put("status", session.getStatus());
+                sessionData.put("totalScore", session.getTotalScore());
+
+                // Handle ExamPaper safely
+                if (session.getPaper() != null) {
+                    Map<String, Object> paperData = new HashMap<>();
+                    paperData.put("id", session.getPaper().getId());
+                    paperData.put("title", session.getPaper().getTitle());
+                    paperData.put("duration", session.getPaper().getDuration());
+                    paperData.put("totalScore", session.getPaper().getTotalScore());
+                    // Add other needed paper fields
+                    sessionData.put("examPaper", paperData);
+                    sessionData.put("paper", paperData); // Redundant but safe for frontend compatibility
+                }
+
+                // Handle User safely (if needed by frontend, though usually not for 'get my
+                // session')
+                Map<String, Object> userData = new HashMap<>();
+                userData.put("id", session.getUser().getId());
+                userData.put("username", session.getUser().getUsername());
+                userData.put("name", session.getUser().getName());
+                sessionData.put("user", userData);
+
                 response.put("success", true);
-                response.put("data", session);
+                response.put("data", sessionData);
             } else {
                 response.put("success", false);
                 response.put("message", "Session not found");

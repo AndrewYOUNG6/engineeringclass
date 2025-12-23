@@ -11,7 +11,8 @@ import java.util.Map;
  */
 @Entity
 @Table(name = "questions")
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler",
+        "$$_hibernate_interceptor" })
 public class Question {
 
     @Id
@@ -25,7 +26,7 @@ public class Question {
     @Column(name = "question_type", nullable = false, length = 20)
     private QuestionType questionType; // 题目类型
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "question_options", joinColumns = @JoinColumn(name = "question_id"))
     @MapKeyColumn(name = "option_key", length = 10)
     @Column(name = "option_value", columnDefinition = "TEXT")

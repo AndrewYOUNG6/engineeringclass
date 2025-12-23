@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "exam_paper_questions")
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler",
+        "$$_hibernate_interceptor" })
 public class ExamPaperQuestion {
 
     @Id

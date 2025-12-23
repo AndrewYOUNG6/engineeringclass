@@ -3,6 +3,8 @@ package com.example.computerscience.controller;
 import com.example.computerscience.entity.ExamPaper;
 import com.example.computerscience.entity.ExamPaperQuestion;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.dto.ExamPaperDTO;
+import com.example.computerscience.dto.PageResponse;
 import com.example.computerscience.service.ExamPaperService;
 import com.example.computerscience.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,37 +52,42 @@ public class ExamPaperController {
             @RequestParam(required = false) String keyword) {
 
         Map<String, Object> response = new HashMap<>();
-        
+
         // 检查认证
         if (userIdStr == null || userIdStr.trim().isEmpty()) {
             response.put("success", false);
             response.put("message", "请先登录");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
-        
+
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
-            Page<ExamPaper> paperPage;
-            if (keyword != null && !keyword.trim().isEmpty()) {
-                paperPage = examPaperService.searchExamPapers(keyword.trim(), PageRequest.of(page, size));
+            PageResponse<ExamPaperDTO> paperPage;
+            if (keyword != null && !keyword.isEmpty()) {
+                paperPage = examPaperService.searchExamPapers(keyword, PageRequest.of(page, size));
             } else {
                 paperPage = examPaperService.getAllExamPapers(PageRequest.of(page, size));
             }
 
             response.put("success", true);
             response.put("content", paperPage.getContent());
-            response.put("totalPages", paperPage.getTotalPages());
             response.put("totalElements", paperPage.getTotalElements());
+            response.put("totalPages", paperPage.getTotalPages());
+            response.put("size", paperPage.getSize());
+            response.put("number", paperPage.getNumber());
+
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
-            
-            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-            } else if (e instanceof AccessDeniedException || (e.getMessage() != null && e.getMessage().contains("Unauthorized"))) {
+            } else if (e instanceof AccessDeniedException
+                    || (e.getMessage() != null && e.getMessage().contains("Unauthorized"))) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
             } else {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);

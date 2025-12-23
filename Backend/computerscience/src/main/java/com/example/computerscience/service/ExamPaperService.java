@@ -3,6 +3,8 @@ package com.example.computerscience.service;
 import com.example.computerscience.entity.ExamPaper;
 import com.example.computerscience.entity.ExamPaperQuestion;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.dto.ExamPaperDTO;
+import com.example.computerscience.dto.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -37,17 +39,17 @@ public interface ExamPaperService {
     /**
      * 查询所有试卷
      */
-    Page<ExamPaper> getAllExamPapers(Pageable pageable);
+    PageResponse<ExamPaperDTO> getAllExamPapers(Pageable pageable);
 
     /**
      * 根据创建者查询试卷
      */
-    List<ExamPaper> getExamPapersByCreatedBy(User user);
+    List<ExamPaperDTO> getExamPapersByCreatedBy(User user);
 
     /**
      * 根据状态查询试卷
      */
-    List<ExamPaper> getExamPapersByStatus(ExamPaper.PaperStatus status);
+    List<ExamPaperDTO> getExamPapersByStatus(ExamPaper.PaperStatus status);
 
     /**
      * 发布试卷
@@ -92,7 +94,7 @@ public interface ExamPaperService {
     /**
      * 搜索试卷
      */
-    Page<ExamPaper> searchExamPapers(String keyword, Pageable pageable);
+    PageResponse<ExamPaperDTO> searchExamPapers(String keyword, Pageable pageable);
 
     /**
      * 获取用户可访问的试卷

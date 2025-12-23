@@ -20,6 +20,11 @@ public interface ExamPaperQuestionRepository extends JpaRepository<ExamPaperQues
     List<ExamPaperQuestion> findByExamPaper(ExamPaper examPaper);
 
     /**
+     * 根据试卷ID查询题目关联
+     */
+    List<ExamPaperQuestion> findByExamPaperId(Long paperId);
+
+    /**
      * 根据题目查询试卷关联
      */
     List<ExamPaperQuestion> findByQuestion(Question question);

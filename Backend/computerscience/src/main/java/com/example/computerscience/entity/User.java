@@ -13,53 +13,53 @@ import java.util.Set;
  */
 @Entity
 @Table(name = "users")
-@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler", "$$_hibernate_interceptor" })
 public class User {
-    
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     @Column(unique = true, nullable = false, length = 50)
     private String username;
-    
+
     @Column(unique = true, nullable = false, length = 100)
     private String email;
-    
+
     @Column(nullable = false)
-    @JsonIgnore  // 防止密码被序列化返回，避免安全问题
+    @JsonIgnore // 防止密码被序列化返回，避免安全问题
     private String password;
-    
+
     @Column(name = "name", length = 50)
     private String name;
-    
+
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
-    
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
-    
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status;
-    
+
     @Column(name = "avatar_url", length = 500)
     private String avatar;
-    
+
     @Column(name = "last_login_time")
     private LocalDateTime lastLoginTime;
-    
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
-    
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
-    
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnore  // 防止懒加载关联导致序列化问题
+    @JsonIgnore // 防止懒加载关联导致序列化问题
     private Set<StudyRecord> studyRecords = new HashSet<>();
-    
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -71,13 +71,14 @@ public class User {
             role = UserRole.STUDENT;
         }
     }
-    
+
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
 
-    public User() {}
+    public User() {
+    }
 
     // Getters and Setters
     public Long getId() {

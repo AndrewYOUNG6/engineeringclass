@@ -11,7 +11,8 @@ import java.util.List;
  */
 @Entity
 @Table(name = "exam_papers")
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({ "hibernateLazyInitializer", "handler",
+        "$$_hibernate_interceptor" })
 public class ExamPaper {
 
     @Id
@@ -67,6 +68,7 @@ public class ExamPaper {
     private LocalDateTime scheduledPublishTime;
 
     @OneToMany(mappedBy = "examPaper", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<ExamPaperQuestion> paperQuestions = new ArrayList<>();
 
     /**
@@ -243,6 +245,7 @@ public class ExamPaper {
         this.scheduledPublishTime = scheduledPublishTime;
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public List<ExamPaperQuestion> getPaperQuestions() {
         return paperQuestions;
     }

@@ -32,7 +32,7 @@ import java.time.Duration;
  * 支持Redis连接失败时优雅降级，不影响应用启动
  */
 @Configuration
-@EnableCaching  // 启用Spring缓存注解
+@EnableCaching // 启用Spring缓存注解
 public class RedisConfig {
 
     @Value("${spring.redis.host:localhost}")
@@ -55,20 +55,21 @@ public class RedisConfig {
         logger.info("========== 开始配置Redis连接 ==========");
         logger.info("Redis Host: {}", redisHost);
         logger.info("Redis Port: {}", redisPort);
-        logger.info("Redis Password: {}", redisPassword != null && !redisPassword.trim().isEmpty() ? "***已设置***" : "未设置");
-        
+        logger.info("Redis Password: {}",
+                redisPassword != null && !redisPassword.trim().isEmpty() ? "***已设置***" : "未设置");
+
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
         config.setHostName(redisHost);
         config.setPort(redisPort);
         if (redisPassword != null && !redisPassword.trim().isEmpty()) {
             config.setPassword(redisPassword);
         }
-        
+
         LettuceConnectionFactory factory = new LettuceConnectionFactory(config);
         // 设置延迟初始化，避免启动时立即连接
         // 这样即使Redis不可用，也不会在启动时抛出异常
         factory.setValidateConnection(false);
-        
+
         logger.info("========== Redis连接工厂配置完成（延迟初始化，连接将在首次使用时建立） ==========");
         return factory;
     }
@@ -81,12 +82,13 @@ public class RedisConfig {
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
         logger.info("========== 开始配置RedisTemplate ==========");
-        
+
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
         // 使用Jackson2JsonRedisSerializer进行序列化
-        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(
+                Object.class);
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
         // 注册 JavaTimeModule 以支持 Java 8 时间类型（LocalDateTime 等）
@@ -105,7 +107,7 @@ public class RedisConfig {
         template.setHashValueSerializer(jackson2JsonRedisSerializer);
 
         template.afterPropertiesSet();
-        
+
         // 异步测试连接，不阻塞启动
         // 如果连接失败，只记录警告，不抛出异常
         try {
@@ -127,7 +129,7 @@ public class RedisConfig {
             logger.warn("========== Redis连接测试初始化失败: {} ==========", e.getMessage());
             logger.warn("========== Redis不可用，缓存功能将降级，但应用可以正常运行 ==========");
         }
-        
+
         logger.info("========== RedisTemplate配置完成 ==========");
         return template;
     }
@@ -150,21 +152,27 @@ public class RedisConfig {
             cacheObjectMapper.registerModule(new JavaTimeModule());
             cacheObjectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
             cacheObjectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            cacheObjectMapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance,
+                    ObjectMapper.DefaultTyping.NON_FINAL);
             cacheValueSerializer.setObjectMapper(cacheObjectMapper);
-            
+
             RedisCacheConfiguration defaultCacheConfig = RedisCacheConfiguration.defaultCacheConfig()
-                    .entryTtl(Duration.ofHours(1))  // 默认1小时过期
-                    .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
-                    .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(cacheValueSerializer))
-                    .disableCachingNullValues();  // 不缓存null值
+                    .entryTtl(Duration.ofHours(1)) // 默认1小时过期
+                    .serializeKeysWith(
+                            RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
+                    .serializeValuesWith(
+                            RedisSerializationContext.SerializationPair.fromSerializer(cacheValueSerializer))
+                    .disableCachingNullValues(); // 不缓存null值
 
             RedisCacheManager redisCacheManager = RedisCacheManager.builder(connectionFactory)
                     .cacheDefaults(defaultCacheConfig)
                     // 可以在这里为不同的缓存名称设置不同的过期时间
-                    .withCacheConfiguration("users", RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofMinutes(30)))
-                    .withCacheConfiguration("resources", RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofHours(2)))
+                    .withCacheConfiguration("users",
+                            RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofMinutes(30)))
+                    .withCacheConfiguration("resources",
+                            RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofHours(2)))
                     .build();
-            
+
             logger.info("========== Redis缓存管理器配置完成 ==========");
             return redisCacheManager;
         } catch (Exception e) {
@@ -181,7 +189,8 @@ public class RedisConfig {
      */
     @Bean
     public RedisCacheConfiguration redisCacheConfiguration() {
-        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer<>(
+                Object.class);
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
         // 注册 JavaTimeModule 以支持 Java 8 时间类型（LocalDateTime 等）
@@ -195,8 +204,10 @@ public class RedisConfig {
 
         return RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofHours(1))
-                .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
-                .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(jackson2JsonRedisSerializer))
+                .serializeKeysWith(
+                        RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
+                .serializeValuesWith(
+                        RedisSerializationContext.SerializationPair.fromSerializer(jackson2JsonRedisSerializer))
                 .disableCachingNullValues();
     }
 }

@@ -8,7 +8,11 @@ import com.example.computerscience.repository.ExamPaperRepository;
 import com.example.computerscience.repository.ExamPaperQuestionRepository;
 import com.example.computerscience.repository.QuestionRepository;
 import com.example.computerscience.service.ExamPaperService;
+import com.example.computerscience.dto.ExamPaperDTO;
+import com.example.computerscience.dto.PageResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -17,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * 试卷服务实现类
@@ -34,7 +39,11 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     @Autowired
     private QuestionRepository questionRepository;
 
+    @Autowired
+    private com.example.computerscience.repository.ExamSessionRepository examSessionRepository;
+
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper createExamPaper(ExamPaper examPaper, User createdBy) {
         // Set required fields
         examPaper.setCreatedBy(createdBy);
@@ -60,6 +69,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper updateExamPaper(ExamPaper examPaper, Long paperId) {
         ExamPaper existingPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -88,31 +98,49 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public void deleteExamPaper(Long paperId) {
+        // First delete all exam sessions associated with this paper to avoid foreign
+        // key constraints
+        List<com.example.computerscience.entity.ExamSession> sessions = examSessionRepository.findByPaperId(paperId);
+        if (!sessions.isEmpty()) {
+            examSessionRepository.deleteAll(sessions);
+        }
         examPaperRepository.deleteById(paperId);
     }
 
     @Override
+    @Cacheable(value = "examPapers", key = "#paperId")
     public Optional<ExamPaper> getExamPaperById(Long paperId) {
         return examPaperRepository.findById(paperId);
     }
 
     @Override
-    public Page<ExamPaper> getAllExamPapers(Pageable pageable) {
-        return examPaperRepository.findAll(pageable);
+    @Cacheable(value = "examPapers", key = "'all_' + #pageable.pageNumber + '_' + #pageable.pageSize")
+    public PageResponse<ExamPaperDTO> getAllExamPapers(Pageable pageable) {
+        Page<ExamPaperDTO> page = examPaperRepository.findAll(pageable).map(ExamPaperDTO::new);
+        return new PageResponse<>(
+                page.getContent(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.getNumber(),
+                page.getSize());
     }
 
     @Override
-    public List<ExamPaper> getExamPapersByCreatedBy(User user) {
-        return examPaperRepository.findByCreatedBy(user);
+    @Cacheable(value = "examPapers", key = "'byUser_' + #user.id")
+    public List<ExamPaperDTO> getExamPapersByCreatedBy(User user) {
+        return examPaperRepository.findByCreatedBy(user).stream().map(ExamPaperDTO::new).collect(Collectors.toList());
     }
 
     @Override
-    public List<ExamPaper> getExamPapersByStatus(ExamPaper.PaperStatus status) {
-        return examPaperRepository.findByStatus(status);
+    @Cacheable(value = "examPapers", key = "'byStatus_' + #status")
+    public List<ExamPaperDTO> getExamPapersByStatus(ExamPaper.PaperStatus status) {
+        return examPaperRepository.findByStatus(status).stream().map(ExamPaperDTO::new).collect(Collectors.toList());
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper publishExamPaper(Long paperId, User publishedBy) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -125,6 +153,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper unpublishExamPaper(Long paperId) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -137,6 +166,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper disableExamPaper(Long paperId) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -147,6 +177,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaper enableExamPaper(Long paperId) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -157,6 +188,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaperQuestion addQuestionToPaper(Long paperId, Long questionId, Integer order, Integer score) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -177,6 +209,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public void removeQuestionFromPaper(Long paperId, Long questionId) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -195,6 +228,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @CacheEvict(value = "examPapers", allEntries = true)
     public ExamPaperQuestion updatePaperQuestion(Long paperId, Long questionId, Integer order, Integer score) {
         ExamPaper examPaper = examPaperRepository.findById(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
@@ -223,20 +257,35 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ExamPaperQuestion> getQuestionsByPaperId(Long paperId) {
-        ExamPaper examPaper = examPaperRepository.findById(paperId)
+        // Use the optimized repository method to fetch paper with questions in one go
+        ExamPaper examPaper = examPaperRepository.findByIdWithQuestions(paperId)
                 .orElseThrow(() -> new RuntimeException("Exam paper not found with id: " + paperId));
-
-        return examPaperQuestionRepository.findByExamPaper(examPaper);
+        return examPaper.getPaperQuestions();
     }
 
     @Override
-    public Page<ExamPaper> searchExamPapers(String keyword, Pageable pageable) {
-        return examPaperRepository.findByTitleContainingIgnoreCase(keyword, pageable);
+    @Cacheable(value = "examPapers", key = "'search_' + #keyword + '_' + #pageable.pageNumber")
+    public PageResponse<ExamPaperDTO> searchExamPapers(String keyword, Pageable pageable) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return getAllExamPapers(pageable);
+        }
+        Page<ExamPaperDTO> page = examPaperRepository.findByTitleContainingIgnoreCase(keyword, pageable)
+                .map(ExamPaperDTO::new);
+        return new PageResponse<>(
+                page.getContent(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.getNumber(),
+                page.getSize());
     }
 
     @Override
+    @Cacheable(value = "examPapers", key = "'accessible_' + #user.id")
     public List<ExamPaper> getAccessiblePapers(User user) {
+        // Keeping entities for this one as it's often used for internal logic/session
+        // creation
         return examPaperRepository.findAccessiblePapers(user);
     }
 }

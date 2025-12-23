@@ -3,10 +3,12 @@ package com.example.computerscience.controller;
 import com.example.computerscience.entity.ExamPaper;
 import com.example.computerscience.entity.Question;
 import com.example.computerscience.entity.User;
+import com.example.computerscience.dto.ExamPaperDTO;
 import com.example.computerscience.service.ExamPaperService;
 import com.example.computerscience.service.QuestionService;
 import com.example.computerscience.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.example.computerscience.dto.PageResponse;
 import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,7 +39,8 @@ public class AdminExamController {
 
     // Exam Paper CRUD
     @GetMapping("/exams")
-    public Map<String, Object> listExams(@RequestHeader(value = "X-User-Id", required = false) String userId) {
+    public Map<String, Object> listExams(@RequestHeader(value = "X-User-Id", required = false) String userId,
+            Pageable pageable) {
         Map<String, Object> response = new HashMap<>();
         try {
             if (userId == null || userId.isEmpty()) {
@@ -47,9 +50,9 @@ public class AdminExamController {
             }
             getAdminUser(userId);
             // Return all papers
-            Page<ExamPaper> page = examPaperService.getAllExamPapers(Pageable.ofSize(100)); // Simple/Safe default
+            PageResponse<ExamPaperDTO> paperPage = examPaperService.getAllExamPapers(pageable);
             response.put("success", true);
-            response.put("data", page.getContent());
+            response.put("data", paperPage);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
