@@ -5,6 +5,7 @@ import com.example.computerscience.entity.User;
 import com.example.computerscience.service.QuestionService;
 import com.example.computerscience.service.UserService;
 import com.example.computerscience.log.LogUtils;
+import com.example.computerscience.util.XssSanitizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -104,7 +105,18 @@ public class QuestionController {
             // 执行查询
             Page<Question> questionPage;
             if (keyword != null && !keyword.trim().isEmpty()) {
-                questionPage = questionService.searchQuestions(keyword.trim(), PageRequest.of(page, size));
+                String trimmedKeyword = keyword.trim();
+                
+                // 验证搜索关键词安全性
+                try {
+                    XssSanitizer.validateSearchKeyword(trimmedKeyword);
+                } catch (IllegalArgumentException e) {
+                    response.put("success", false);
+                    response.put("message", e.getMessage());
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
+                questionPage = questionService.searchQuestions(trimmedKeyword, PageRequest.of(page, size));
             } else {
                 questionPage = questionService.getAllQuestions(PageRequest.of(page, size));
             }

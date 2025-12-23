@@ -7,6 +7,7 @@ import com.example.computerscience.repository.QaQuestionRepository;
 import com.example.computerscience.service.KeywordFilterService;
 import com.example.computerscience.service.QaQuestionService;
 import com.example.computerscience.service.UserService;
+import com.example.computerscience.util.XssSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -328,7 +329,19 @@ public class QaQuestionController {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            Page<QaQuestion> questionPage = qaQuestionService.searchQuestions(keyword, page, size);
+            // 验证搜索关键词安全性
+            String trimmedKeyword = keyword != null ? keyword.trim() : "";
+            if (!trimmedKeyword.isEmpty()) {
+                try {
+                    XssSanitizer.validateSearchKeyword(trimmedKeyword);
+                } catch (IllegalArgumentException e) {
+                    response.put("success", false);
+                    response.put("message", e.getMessage());
+                    return ResponseEntity.badRequest().body(response);
+                }
+            }
+            
+            Page<QaQuestion> questionPage = qaQuestionService.searchQuestions(trimmedKeyword, page, size);
             
             List<Map<String, Object>> questions = questionPage.getContent().stream()
                     .map(this::convertToMap)

@@ -145,7 +145,7 @@ public class ResourceController {
      * @return 包含分页资源列表的响应
      */
     @GetMapping("/page")
-    public Map<String, Object> getResourcesPage(
+    public ResponseEntity<Map<String, Object>> getResourcesPage(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String subject,
@@ -166,8 +166,19 @@ public class ResourceController {
 
             // 根据条件查询（优先级：keyword > chapter > type > subject）
             if (keyword != null && !keyword.trim().isEmpty()) {
+                String trimmedKeyword = keyword.trim();
+                
+                // 验证搜索关键词安全性
+                try {
+                    XssSanitizer.validateSearchKeyword(trimmedKeyword);
+                } catch (IllegalArgumentException e) {
+                    response.put("success", false);
+                    response.put("message", e.getMessage());
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
                 // 搜索关键词（直接搜索已发布的资源）
-                resourcePage = resourceRepository.searchByKeywordAndStatus(keyword, "PUBLISHED", pageable);
+                resourcePage = resourceRepository.searchByKeywordAndStatus(trimmedKeyword, "PUBLISHED", pageable);
             } else if (subject != null && chapter != null && type != null) {
                 // 按学科、类型和章节（优先判断chapter，确保章节过滤生效）
                 resourcePage = resourceRepository.findBySubjectAndTypeAndChapterAndStatus(
@@ -206,12 +217,18 @@ public class ResourceController {
             response.put("success", true);
             response.put("message", "获取学习资源成功");
             response.put("data", pageData);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            // 输入验证错误
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
             logger.error("分页获取学习资源失败", e);
             response.put("success", false);
             response.put("message", "获取学习资源失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 
     /**
