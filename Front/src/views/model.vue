@@ -1113,7 +1113,14 @@
                       @click.stop="previewResource(resource)"
                       style="cursor: pointer;"
                     >
-                      <img :src="getVideoThumbnail(resource.url)" alt="视频缩略图" @error="handleImageError" />
+                      <!-- 显示生成的缩略图或占位图 -->
+                      <img 
+                        :src="getVideoThumbnail(resource)" 
+                        alt="视频缩略图" 
+                        @error="handleImageError"
+                        class="video-thumbnail-img"
+                        @load="onThumbnailLoad(resource)"
+                      />
                       <div class="play-overlay">
                         <i class="fas fa-play"></i>
                       </div>
@@ -1193,25 +1200,6 @@
             <div v-if="!isInstructor">
               <h3 class="side-header">我的学习进度</h3>
               <div class="chart-container" id="learning-progress-chart"></div>
-            </div>
-            
-            <div class="stats-grid">
-              <div class="stat-card">
-                <div class="stat-number">42</div>
-                <div class="stat-label">学习课程</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-number">128</div>
-                <div class="stat-label">完成习题</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-number">39</div>
-                <div class="stat-label">学习小时数</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-number">82%</div>
-                <div class="stat-label">完成率</div>
-              </div>
             </div>
             
             <div style="margin-top: 3rem" v-if="recommendedResources.length > 0">
@@ -1935,6 +1923,7 @@ export default {
     const qaSortBy = ref('comprehensive')
     const resources = ref([]) // 学习资源列表
     const resourcesLoading = ref(false) // 资源加载状态
+    const videoThumbnails = ref({}) // 视频缩略图缓存
     
     // 轮播图相关状态
     const carouselImages = ref([]) // 轮播图列表
@@ -2597,6 +2586,18 @@ export default {
           const newMyResources = response.data.data || []
           console.log('加载我的发布成功，共', newMyResources.length, '条资源')
           myResources.value = newMyResources
+          
+          // 资源加载完成后，自动为视频资源生成缩略图
+          nextTick(() => {
+            myResources.value.forEach(resource => {
+              if (resource.type === 'video' && resource.url && resource.id && !videoThumbnails.value[resource.id]) {
+                // 延迟生成，避免阻塞页面渲染
+                setTimeout(() => {
+                  generateVideoThumbnail(resource)
+                }, 100)
+              }
+            })
+          })
         } else {
           console.error('加载我的发布失败:', response.data.message)
           myResources.value = []
@@ -2881,6 +2882,18 @@ export default {
           totalResources.value = pageData.totalElements || 0
           totalPages.value = pageData.totalPages || 1
           console.log('加载资源成功，当前页:', currentPageNum.value, '共', totalResources.value, '条资源，', totalPages.value, '页')
+          
+          // 资源加载完成后，自动为视频资源生成缩略图
+          nextTick(() => {
+            resources.value.forEach(resource => {
+              if (resource.type === 'video' && resource.url && resource.id && !videoThumbnails.value[resource.id]) {
+                // 延迟生成，避免阻塞页面渲染
+                setTimeout(() => {
+                  generateVideoThumbnail(resource)
+                }, 100)
+              }
+            })
+          })
         } else {
           console.error('加载资源失败:', response.data.message)
           resources.value = []
@@ -3583,16 +3596,210 @@ export default {
       }
     }
     
-    // 获取视频缩略图（占位符）
-    const getVideoThumbnail = (url) => {
-      // 这里可以后续实现视频缩略图生成
-      // 暂时返回一个占位图
-      return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgZmlsbD0iIzMzMzMzMyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5LiK5LygPC90ZXh0Pjwvc3ZnPg=='
+    // 获取视频缩略图（优先使用已生成的缩略图或后端提供的缩略图）
+    const getVideoThumbnail = (resource) => {
+      // 如果传入的是字符串（兼容旧代码），转换为对象
+      if (typeof resource === 'string') {
+        resource = { url: resource, id: null }
+      }
+      
+      if (!resource || !resource.url) {
+        return getDefaultVideoPlaceholder()
+      }
+      
+      // 优先使用已生成的缩略图
+      if (resource.id && videoThumbnails.value[resource.id]) {
+        return videoThumbnails.value[resource.id]
+      }
+      
+      // 如果后端提供了缩略图 URL，使用它
+      if (resource.thumbnailUrl) {
+        return getResourceFileUrl(resource.thumbnailUrl)
+      }
+      
+      // 返回美观的渐变占位图（不再是黑色）
+      return getDefaultVideoPlaceholder()
+    }
+    
+    // 获取默认的视频占位图（美观的渐变设计）
+    const getDefaultVideoPlaceholder = () => {
+      return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjI0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM2NjdlZWEiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiM3NjRiYTIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjI0MCIgZmlsbD0idXJsKCNnKSIvPjxjaXJjbGUgY3g9IjIwMCIgY3k9IjEyMCIgcj0iNDAiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC45KSIvPjxwYXRoIGQ9Ik0xODUgMTIwIEwxOTUgMTEwIEwyMDUgMTIwIEwxOTUgMTMwIFoiIGZpbGw9IiM2NjdlZWEiLz48dGV4dCB4PSIyMDAiIHk9IjE4MCIgZm9udC1zaXplPSIxOCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iNTAwIj7kuIrkvKA8L3RleHQ+PC9zdmc+'
+    }
+    
+    // 生成视频缩略图（动态从视频第一帧提取）
+    const generateVideoThumbnail = (resource) => {
+      // 如果已经生成过或没有资源ID/URL，直接返回
+      if (!resource || !resource.url || !resource.id) {
+        return
+      }
+      
+      if (videoThumbnails.value[resource.id]) {
+        return // 已经生成过
+      }
+      
+      const videoUrl = getResourceFileUrl(resource.url)
+      console.log('尝试生成视频缩略图:', {
+        resourceId: resource.id,
+        originalUrl: resource.url,
+        videoUrl: videoUrl,
+        resourceType: resource.type
+      })
+      
+      // 创建隐藏的 video 元素来生成缩略图
+      const video = document.createElement('video')
+      video.preload = 'metadata'
+      // 先不设置 crossOrigin，如果失败再尝试（腾讯云 COS 如果配置了 CORS 可以支持）
+      video.muted = true // 静音以避免自动播放限制
+      video.playsInline = true
+      
+      let retryCount = 0
+      let hasRetried = false
+      
+      // 视频加载错误处理（添加详细错误信息）
+      const handleVideoError = (e) => {
+        const videoElement = e.target
+        const error = videoElement.error
+        
+        let errorMessage = '未知错误'
+        if (error) {
+          switch (error.code) {
+            case error.MEDIA_ERR_ABORTED:
+              errorMessage = '视频加载被中止'
+              break
+            case error.MEDIA_ERR_NETWORK:
+              errorMessage = '网络错误，无法加载视频'
+              break
+            case error.MEDIA_ERR_DECODE:
+              errorMessage = '视频解码失败，格式可能不支持'
+              break
+            case error.MEDIA_ERR_SRC_NOT_SUPPORTED:
+              errorMessage = '视频格式不支持或源文件不存在'
+              break
+            default:
+              errorMessage = `错误代码: ${error.code}`
+          }
+        }
+        
+        console.warn('视频加载失败:', {
+          resourceId: resource.id,
+          videoUrl: videoUrl,
+          error: errorMessage,
+          errorCode: error?.code,
+          networkState: videoElement.networkState,
+          readyState: videoElement.readyState,
+          retryCount: retryCount,
+          crossOrigin: video.crossOrigin
+        })
+        
+        // 重试策略：先尝试不使用 CORS，如果失败再尝试使用 CORS（腾讯云 COS 需要配置 CORS）
+        if (!hasRetried && video.crossOrigin === null) {
+          console.log('尝试使用 CORS 重新加载视频（腾讯云 COS 需要配置 CORS）')
+          hasRetried = true
+          retryCount++
+          // 移除旧的事件监听器，添加新的
+          video.removeEventListener('error', handleVideoError)
+          video.crossOrigin = 'anonymous'
+          video.src = videoUrl
+          video.addEventListener('error', handleVideoError, { once: true })
+          video.load()
+          return
+        }
+        
+        // 如果还是失败，使用占位图
+        console.warn('视频加载最终失败，使用占位图')
+        videoThumbnails.value[resource.id] = getDefaultVideoPlaceholder()
+        // 清理 video 元素
+        video.removeEventListener('error', handleVideoError)
+        video.removeEventListener('loadedmetadata', handleLoadedMetadata)
+        video.removeEventListener('seeked', handleSeeked)
+        video.src = ''
+        video.load()
+      }
+      
+      // 视频元数据加载完成
+      const handleLoadedMetadata = () => {
+        try {
+          // 跳转到第一帧（0.1秒位置，避免某些视频第一帧是黑屏）
+          const seekTime = Math.min(0.1, video.duration / 10)
+          video.currentTime = seekTime
+        } catch (e) {
+          console.warn('设置视频时间失败:', e)
+          // 如果设置失败，尝试使用 0
+          try {
+            video.currentTime = 0
+          } catch (e2) {
+            console.error('无法设置视频时间:', e2)
+            videoThumbnails.value[resource.id] = getDefaultVideoPlaceholder()
+            return
+          }
+        }
+      }
+      
+      // 视频跳转到指定时间后，捕获帧
+      const handleSeeked = () => {
+        try {
+          const canvas = document.createElement('canvas')
+          // 使用视频的实际尺寸，但限制最大尺寸以提高性能
+          const maxWidth = 400
+          const maxHeight = 240
+          
+          let width = video.videoWidth || maxWidth
+          let height = video.videoHeight || maxHeight
+          
+          // 按比例缩放
+          if (width > maxWidth || height > maxHeight) {
+            const ratio = Math.min(maxWidth / width, maxHeight / height)
+            width = width * ratio
+            height = height * ratio
+          }
+          
+          canvas.width = width
+          canvas.height = height
+          
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(video, 0, 0, width, height)
+          
+          // 将 canvas 转换为 base64 图片
+          const thumbnailUrl = canvas.toDataURL('image/jpeg', 0.85)
+          videoThumbnails.value[resource.id] = thumbnailUrl
+          
+          console.log('视频缩略图生成成功:', resource.id)
+          
+          // 清理 video 元素
+          video.src = ''
+          video.load()
+        } catch (e) {
+          console.error('生成视频缩略图失败:', e)
+          // 生成失败时，使用占位图
+          videoThumbnails.value[resource.id] = getDefaultVideoPlaceholder()
+        }
+      }
+      
+      // 添加事件监听器
+      video.addEventListener('error', handleVideoError, { once: true })
+      video.addEventListener('loadedmetadata', handleLoadedMetadata, { once: true })
+      video.addEventListener('seeked', handleSeeked, { once: true })
+      
+      // 开始加载视频（先尝试不使用 CORS）
+      video.src = videoUrl
+      video.load()
     }
     
     // 处理图片加载错误
     const handleImageError = (event) => {
-      event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEyMCIgZmlsbD0iI2VlZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5Zu+54mH5pyq5Yqg6L29PC90ZXh0Pjwvc3ZnPg=='
+      // 使用美观的错误占位图
+      event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjI0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImUiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmNWY1ZjUiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNlZWVlZWUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjI0MCIgZmlsbD0idXJsKCNlKSIvPjxjaXJjbGUgY3g9IjIwMCIgY3k9IjEyMCIgcj0iNDAiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iI2RkZCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggZD0iTTE4NSAxMTAgTDIxNSAxMTAgTTIwMCA5NSBMMjAwIDEyNSIgc3Ryb2tlPSIjOTk5IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjx0ZXh0IHg9IjIwMCIgeT0iMTgwIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsIHNhbnMtc2VyaWYiPuaXoOazleWKoOi9vTwvdGV4dD48L3N2Zz4='
+    }
+    
+    // 缩略图加载完成时的处理（作为后备方案）
+    const onThumbnailLoad = (resource) => {
+      // 如果占位图加载成功但还没有生成动态缩略图，尝试生成
+      if (resource && resource.id && resource.url && resource.type === 'video' && !videoThumbnails.value[resource.id]) {
+        // 延迟生成，避免阻塞页面渲染
+        setTimeout(() => {
+          generateVideoThumbnail(resource)
+        }, 300)
+      }
     }
     
     // 处理视频加载错误
@@ -4671,6 +4878,9 @@ export default {
       editResource,
       deleteResource,
       getVideoThumbnail,
+      generateVideoThumbnail,
+      videoThumbnails,
+      onThumbnailLoad,
       handleImageError,
       handleVideoError,
       getDifficultyClass,
@@ -5487,16 +5697,23 @@ body {
 }
 
 .sidebar {
-  background: var(--bg-light);
-  border-radius: 1rem;
-  padding: 2rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);
+  border-radius: 1.2rem;
+  padding: 2.4rem;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .sidebar-header {
   font-size: 1.8rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 2rem;
   color: var(--text-dark);
+  padding-bottom: 1rem;
+  border-bottom: 2px solid rgba(10, 132, 255, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
 }
 
 .tree-nav {
@@ -5511,14 +5728,25 @@ body {
   padding: 1rem 1.5rem;
   border-radius: 0.8rem;
   cursor: pointer;
-  transition: var(--transition);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   color: var(--text-medium);
+  border-left: 3px solid transparent;
+  position: relative;
 }
 
-.tree-node:hover,
+.tree-node:hover {
+  border-left-color: var(--primary-color);
+  background: linear-gradient(90deg, rgba(10, 132, 255, 0.05) 0%, transparent 100%);
+  transform: translateX(4px);
+  color: var(--primary-color);
+}
+
 .tree-node.active {
-  background-color: var(--primary-color);
-  color: var(--white);
+  border-left-color: var(--primary-color);
+  background: linear-gradient(90deg, rgba(10, 132, 255, 0.1) 0%, transparent 100%);
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.1);
+  color: var(--primary-color);
+  font-weight: 600;
 }
 
 .tree-node i {
@@ -5542,8 +5770,10 @@ body {
 
 .tree-subnodes {
   margin-left: 2rem;
-  border-left: 2px solid var(--border-color);
+  border-left: 2px solid rgba(10, 132, 255, 0.1);
   padding-left: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .tree-subnodes .tree-node {
@@ -5592,21 +5822,51 @@ body {
 .filter-btn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 1rem 1.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.8rem;
+  gap: 0.6rem;
+  padding: 1rem 1.8rem;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  border-radius: 1rem;
   font-size: 1.4rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: var(--transition);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   color: var(--text-medium);
+  background: #ffffff;
+  position: relative;
+  overflow: hidden;
 }
 
-.filter-btn:hover,
-.filter-btn.active {
-  background-color: var(--primary-color);
-  color: var(--white);
+.filter-btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(10, 132, 255, 0.1);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.filter-btn:hover::before {
+  width: 300px;
+  height: 300px;
+}
+
+.filter-btn:hover {
   border-color: var(--primary-color);
+  color: var(--primary-color);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.15);
+}
+
+.filter-btn.active {
+  background: linear-gradient(135deg, var(--primary-color) 0%, #764ba2 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 16px rgba(10, 132, 255, 0.3);
+  transform: translateY(-2px);
 }
 
 /* 上传资源按钮特殊样式 */
@@ -5660,35 +5920,50 @@ body {
 
 /* 资源搜索框 */
 .resource-search-box {
-  margin-bottom: 2rem;
+  margin-bottom: 2.4rem;
 }
 
 .search-input-wrapper {
   position: relative;
   display: flex;
   align-items: center;
+  background: #ffffff;
+  border-radius: 1.2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
+  border: 2px solid transparent;
+}
+
+.search-input-wrapper:focus-within {
+  box-shadow: 0 4px 16px rgba(10, 132, 255, 0.15);
+  border-color: var(--primary-color);
 }
 
 .search-input-wrapper .search-icon {
   position: absolute;
-  left: 1.5rem;
+  left: 1.8rem;
   color: var(--text-light);
-  font-size: 1.4rem;
+  font-size: 1.6rem;
+  z-index: 1;
+  transition: color 0.3s ease;
+}
+
+.search-input-wrapper:focus-within .search-icon {
+  color: var(--primary-color);
 }
 
 .search-input {
   width: 100%;
-  padding: 1.2rem 1.5rem 1.2rem 4.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.8rem;
+  padding: 1.4rem 1.8rem 1.4rem 5rem;
+  border: none;
+  border-radius: 1.2rem;
   font-size: 1.4rem;
-  transition: var(--transition);
+  transition: all 0.3s ease;
+  background: transparent;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1);
 }
 
 .clear-search-btn {
@@ -5723,18 +5998,36 @@ body {
 .resource-card {
   display: flex;
   align-items: flex-start;
-  padding: 2rem;
-  background: var(--white);
-  border: 1px solid var(--border-color);
-  border-radius: 1rem;
-  transition: var(--transition);
-  gap: 1.5rem;
+  padding: 2.4rem;
+  background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 1.6rem;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.resource-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(180deg, var(--primary-color) 0%, #764ba2 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
 .resource-card:hover {
-  border-color: var(--primary-color);
-  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.1);
-  transform: translateY(-2px);
+  border-color: rgba(10, 132, 255, 0.2);
+  box-shadow: 0 8px 24px rgba(10, 132, 255, 0.12);
+  transform: translateY(-4px);
+}
+
+.resource-card:hover::before {
+  opacity: 1;
 }
 
 /* Resource Items - Enhanced */
@@ -5832,14 +6125,21 @@ body {
 
 /* 资源类型图标 */
 .resource-icon {
-  width: 5rem;
-  height: 5rem;
-  border-radius: 1rem;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 1.4rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2.4rem;
+  font-size: 2.6rem;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.resource-card:hover .resource-icon {
+  transform: scale(1.1) rotate(5deg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
 
 .resource-icon.type-video {
@@ -5942,12 +6242,21 @@ body {
 .tag-item {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 1rem;
-  background: var(--bg-light);
-  border-radius: 1.6rem;
+  gap: 0.5rem;
+  padding: 0.5rem 1.2rem;
+  background: linear-gradient(135deg, rgba(10, 132, 255, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%);
+  border-radius: 2rem;
   font-size: 1.2rem;
   color: var(--text-medium);
+  border: 1px solid rgba(10, 132, 255, 0.1);
+  transition: all 0.3s ease;
+  font-weight: 500;
+}
+
+.tag-item:hover {
+  background: linear-gradient(135deg, rgba(10, 132, 255, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.2);
 }
 
 .tag-item i {
@@ -6019,26 +6328,40 @@ body {
 /* 空状态 */
 .empty-state {
   text-align: center;
-  padding: 6rem 2rem;
+  padding: 8rem 2rem;
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+  border-radius: 1.6rem;
+  border: 2px dashed rgba(0, 0, 0, 0.08);
 }
 
 .empty-icon {
-  font-size: 6rem;
-  color: var(--text-light);
+  font-size: 8rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   margin-bottom: 2rem;
-  opacity: 0.5;
+  opacity: 0.6;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-20px); }
 }
 
 .empty-state h3 {
-  font-size: 2rem;
+  font-size: 2.4rem;
   color: var(--text-dark);
   margin-bottom: 1rem;
+  font-weight: 700;
 }
 
 .empty-state p {
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   color: var(--text-medium);
   margin-bottom: 2rem;
+  line-height: 1.6;
 }
 
 .btn-upload-empty {
@@ -6101,29 +6424,35 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 2rem;
-  margin-top: 3rem;
-  padding: 2rem;
+  gap: 1.5rem;
+  margin-top: 4rem;
+  padding: 2.4rem;
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+  border-radius: 1.2rem;
 }
 
 .page-btn {
-  padding: 1rem 2rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.8rem;
-  background: var(--white);
+  padding: 1.2rem 2.4rem;
+  border: 2px solid rgba(0, 0, 0, 0.08);
+  border-radius: 1rem;
+  background: #ffffff;
   color: var(--text-dark);
   font-size: 1.4rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: var(--transition);
+  transition: all 0.3s ease;
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
 }
 
 .page-btn:hover:not(:disabled) {
-  background: var(--primary-color);
-  color: var(--white);
-  border-color: var(--primary-color);
+  background: linear-gradient(135deg, var(--primary-color) 0%, #764ba2 100%);
+  color: #ffffff;
+  border-color: transparent;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
 }
 
 .page-btn:disabled {
@@ -6134,6 +6463,7 @@ body {
 .page-info {
   font-size: 1.4rem;
   color: var(--text-medium);
+  font-weight: 500;
 }
 
 /* 旧样式保留（兼容） */
@@ -6209,16 +6539,22 @@ body {
 }
 
 .side-panel {
-  background: var(--bg-light);
-  border-radius: 1rem;
-  padding: 2rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);
+  border-radius: 1.2rem;
+  padding: 2.4rem;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  position: sticky;
+  top: 2rem;
 }
 
 .side-header {
   font-size: 1.8rem;
-  font-weight: 600;
-  margin-bottom: 2rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
   color: var(--text-dark);
+  padding-bottom: 1rem;
+  border-bottom: 2px solid rgba(10, 132, 255, 0.1);
 }
 
 

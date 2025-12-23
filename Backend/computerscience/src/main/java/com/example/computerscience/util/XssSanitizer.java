@@ -1,7 +1,6 @@
 package com.example.computerscience.util;
 
 import com.example.computerscience.exception.InputLengthExceededException;
-import java.io.File;
 import java.net.URLDecoder;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -224,6 +223,66 @@ public class XssSanitizer {
         }
         
         return false;
+    }
+    
+    /**
+     * 验证搜索关键词是否安全（白名单策略）
+     * 只允许：中文、英文、数字、空格、常见标点符号
+     * 
+     * @param keyword 搜索关键词
+     * @return 如果关键词安全返回true，否则返回false
+     */
+    public static boolean isValidSearchKeyword(String keyword) {
+        if (keyword == null || keyword.isEmpty()) {
+            return true; // 空关键词视为安全
+        }
+        
+        // 白名单：允许中文、英文、数字、空格、常见标点
+        // 允许的标点：，。、；：？！""''（）【】《》-_
+        Pattern safePattern = Pattern.compile("^[\\u4e00-\\u9fa5a-zA-Z0-9\\s，。、；：？！\"\"''（）【】《》\\-_]+$");
+        
+        if (!safePattern.matcher(keyword).find()) {
+            return false;
+        }
+        
+        // 检查是否包含SQL注入相关的关键字（即使字符在白名单中）
+        String[] sqlKeywords = {
+            "union", "select", "insert", "update", "delete", "drop", 
+            "create", "alter", "exec", "execute", "script", "javascript"
+        };
+        
+        String lowerKeyword = keyword.toLowerCase();
+        for (String sqlKeyword : sqlKeywords) {
+            // 检查是否作为独立单词出现（前后是空格或标点）
+            Pattern keywordPattern = Pattern.compile("\\b" + Pattern.quote(sqlKeyword) + "\\b", Pattern.CASE_INSENSITIVE);
+            if (keywordPattern.matcher(lowerKeyword).find()) {
+                return false;
+            }
+        }
+        
+        // 检查是否包含命令注入相关的危险字符
+        if (containsCommandInjection(keyword)) {
+            return false;
+        }
+        
+        return true;
+    }
+    
+    /**
+     * 验证并清理搜索关键词
+     * 如果关键词不安全，抛出异常
+     * 
+     * @param keyword 搜索关键词
+     * @throws IllegalArgumentException 如果关键词包含不安全字符
+     */
+    public static void validateSearchKeyword(String keyword) {
+        if (keyword == null || keyword.isEmpty()) {
+            return; // 空关键词视为安全
+        }
+        
+        if (!isValidSearchKeyword(keyword)) {
+            throw new IllegalArgumentException("搜索关键词包含不允许的字符，请使用中文、英文、数字进行搜索");
+        }
     }
     
     /**

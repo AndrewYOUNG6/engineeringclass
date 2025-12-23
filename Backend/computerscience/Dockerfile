@@ -13,9 +13,6 @@ RUN mvn clean package -DskipTests
 # 运行阶段：使用 JRE 镜像
 FROM eclipse-temurin:17-jre-alpine
 
-# 安装 curl 用于健康检查
-RUN apk add --no-cache curl
-
 # 创建非 root 用户
 RUN addgroup -S spring && adduser -S spring -G spring
 

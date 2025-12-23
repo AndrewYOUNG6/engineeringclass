@@ -10,7 +10,7 @@ export default defineConfig({
         port: 3000,
         proxy: {
             '/api': {
-                target: 'http://127.0.0.1:8080',  // 后端服务端口
+                target: 'http://127.0.0.1:8081',  // 后端服务端口
                 changeOrigin: true,
                 secure: false,
                 timeout: 60000  // 增加超时时间

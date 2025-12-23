@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -41,13 +43,21 @@ public class ExamPaperController {
     }
 
     @GetMapping
-    public Map<String, Object> listPapers(
-            @RequestHeader("X-User-Id") String userIdStr,
+    public ResponseEntity<Map<String, Object>> listPapers(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword) {
 
         Map<String, Object> response = new HashMap<>();
+        
+        // 检查认证
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
@@ -63,11 +73,23 @@ public class ExamPaperController {
             response.put("content", paperPage.getContent());
             response.put("totalPages", paperPage.getTotalPages());
             response.put("totalElements", paperPage.getTotalElements());
-        } catch (Exception e) {
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
+            
+            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e instanceof AccessDeniedException || (e.getMessage() != null && e.getMessage().contains("Unauthorized"))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取试卷列表失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 
     @PostMapping
