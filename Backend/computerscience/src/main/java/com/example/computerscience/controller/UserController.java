@@ -19,8 +19,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import com.example.computerscience.util.XssUtils;
 import javax.servlet.http.HttpServletRequest;
 import java.nio.file.Files;
@@ -83,7 +81,7 @@ public class UserController {
     /**
      * 登录接口
      */
-    @PostMapping("/login")
+    @PostMapping(value = "/login", consumes = "application/json")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> loginRequest,
             HttpServletRequest request) {
         String email = loginRequest.get("email");
@@ -96,10 +94,31 @@ public class UserController {
         LogUtils.info(logger, "用户尝试登录: email={}, ip={}", email, clientIp);
 
         // 参数验证 1: 基本非空验证
-        if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
+        if (email == null || email.trim().isEmpty() || password == null || password.trim().isEmpty()) {
             LogUtils.warn(logger, "登录失败: 参数为空, email={}, ip={}", email, clientIp);
             response.put("success", false);
             response.put("message", "邮箱和密码不能为空");
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        }
+        
+        // 去除首尾空格
+        email = email.trim();
+        password = password.trim();
+        
+        // 验证密码非空（trim后）
+        if (password.isEmpty()) {
+            LogUtils.warn(logger, "登录失败: 密码为空, email={}, ip={}", email, clientIp);
+            response.put("success", false);
+            response.put("message", "密码不能为空");
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        }
+        
+        // 验证邮箱格式
+        String emailRegex = "^[A-Za-z0-9+_.-]+@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})$";
+        if (!email.matches(emailRegex)) {
+            LogUtils.warn(logger, "登录失败: 邮箱格式无效, email={}, ip={}", email, clientIp);
+            response.put("success", false);
+            response.put("message", "邮箱格式无效");
             return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
 
@@ -126,7 +145,7 @@ public class UserController {
             LogUtils.warn(logger, "登录失败: 输入长度超过限制, email={}, ip={}, 错误={}", email, clientIp, e.getMessage());
             response.put("success", false);
             response.put("message", e.getMessage());
-            return response;
+            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
         }
 
         User user = null;
@@ -177,23 +196,24 @@ public class UserController {
             return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
-            // 根据错误信息返回更具体的提示
+            // 根据错误信息返回更具体的提示和状态码
+            HttpStatus statusCode = HttpStatus.UNAUTHORIZED; // 默认401
+            
             if (errorMessage != null && errorMessage.contains("不存在")) {
                 response.put("message", "用户不存在");
+                statusCode = HttpStatus.UNAUTHORIZED; // 用户不存在返回401
             } else if (errorMessage != null && errorMessage.contains("密码")) {
                 response.put("message", "密码错误");
+                statusCode = HttpStatus.UNAUTHORIZED; // 密码错误返回401
             } else if (errorMessage != null && errorMessage.contains("状态")) {
                 response.put("message", "用户状态异常，无法登录");
+                statusCode = HttpStatus.UNAUTHORIZED; // 状态异常返回401
             } else {
                 response.put("message", "邮箱或密码错误");
+                statusCode = HttpStatus.UNAUTHORIZED; // 默认返回401
             }
-            // 业务逻辑登录失败通常返回200 OK，但在result中标识success=false
-            // 如果需要严格RESTful，这里可以用401，但为了兼容前端逻辑，保持200 OK，或者根据您的需求改为401
-            // 根据任务描述只提到了"缺少字段"和"超长"要返回非200（Task提到返回400），
-            // 正常的"密码错误"通常还是保持200或者401。
-            // 之前实现是200。没有明确要求改密码错误的Status Code，只要求改参数校验。
-            // 所以这里保持 200 OK 或者使用 ResponseEntity.ok(response)
-            return ResponseEntity.ok(response);
+            
+            return new ResponseEntity<>(response, statusCode);
         }
     }
 
@@ -725,25 +745,26 @@ public class UserController {
      * 获取当前用户信息（个人中心）
      */
     @GetMapping("/profile")
-    public Map<String, Object> getCurrentUserProfile(
+    public ResponseEntity<Map<String, Object>> getCurrentUserProfile(
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
 
         try {
-            // 解析用户ID
-            Long userId = null;
-            if (userIdStr != null && !userIdStr.isEmpty()) {
-                try {
-                    userId = Long.parseLong(userIdStr);
-                } catch (NumberFormatException e) {
-                    response.put("success", false);
-                    response.put("message", "无效的用户ID");
-                    return response;
-                }
-            } else {
+            // 检查认证
+            if (userIdStr == null || userIdStr.trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请先登录");
-                return response;
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+            
+            // 解析用户ID
+            Long userId = null;
+            try {
+                userId = Long.parseLong(userIdStr.trim());
+            } catch (NumberFormatException e) {
+                response.put("success", false);
+                response.put("message", "无效的用户ID");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
             }
 
             // 获取用户信息
@@ -765,16 +786,17 @@ public class UserController {
 
                 response.put("success", true);
                 response.put("data", userMap);
+                return ResponseEntity.ok(response);
             } else {
                 response.put("success", false);
                 response.put("message", "用户不存在");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             }
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取用户信息失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-
-        return response;
     }
 
     /**

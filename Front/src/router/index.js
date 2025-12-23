@@ -178,6 +178,11 @@ const routes = [
                 component: Terms
             }
         ]
+    },
+    {
+        // 404处理：所有未匹配的路由都重定向到首页
+        path: '/:pathMatch(.*)*',
+        redirect: '/'
     }
 ]
 

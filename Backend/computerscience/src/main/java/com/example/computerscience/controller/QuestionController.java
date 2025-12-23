@@ -160,12 +160,20 @@ public class QuestionController {
     }
 
     @PostMapping
-    public Map<String, Object> createQuestion(
-            @RequestHeader("X-User-Id") String userIdStr,
+    public ResponseEntity<Map<String, Object>> createQuestion(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @RequestBody Question question,
             HttpServletRequest request) {
         String clientIp = getClientIpAddress(request);
         Map<String, Object> response = new HashMap<>();
+        
+        // 检查认证
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
@@ -180,20 +188,41 @@ public class QuestionController {
             
             response.put("success", true);
             response.put("data", created);
-        } catch (Exception e) {
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
             LogUtils.error(logger, "创建题目失败: userId={}, ip={}", userIdStr, clientIp, e);
             response.put("success", false);
             response.put("message", e.getMessage());
+            
+            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        } catch (Exception e) {
+            LogUtils.error(logger, "创建题目异常: userId={}, ip={}", userIdStr, clientIp, e);
+            response.put("success", false);
+            response.put("message", "创建题目失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 
     @PutMapping("/{id}")
-    public Map<String, Object> updateQuestion(
-            @RequestHeader("X-User-Id") String userIdStr,
+    public ResponseEntity<Map<String, Object>> updateQuestion(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @PathVariable Long id,
             @RequestBody Question question) {
         Map<String, Object> response = new HashMap<>();
+        
+        // 检查认证
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
@@ -201,28 +230,60 @@ public class QuestionController {
             Question updated = questionService.updateQuestion(question, id);
             response.put("success", true);
             response.put("data", updated);
-        } catch (Exception e) {
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
+            
+            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "更新题目失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 
     @DeleteMapping("/{id}")
-    public Map<String, Object> deleteQuestion(
-            @RequestHeader("X-User-Id") String userIdStr,
+    public ResponseEntity<Map<String, Object>> deleteQuestion(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
+        
+        // 检查认证
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
             questionService.deleteQuestion(id);
             response.put("success", true);
-        } catch (Exception e) {
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
+            
+            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "删除题目失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        return response;
     }
 }
