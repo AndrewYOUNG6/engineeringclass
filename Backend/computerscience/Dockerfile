@@ -27,8 +27,8 @@ RUN mkdir -p /app/logs && chown -R spring:spring /app
 # 切换到非 root 用户
 USER spring
 
-# 暴露端口
-EXPOSE 8081
+# 暴露端口（容器内使用 8080，tidb-prod profile 配置）
+EXPOSE 8080
 
 # 启动应用
 ENTRYPOINT ["java", "-jar", "app.jar"]

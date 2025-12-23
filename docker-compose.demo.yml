@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # Redis缓存服务
+  redis:
+    image: redis:6.2-alpine
+    container_name: yantu-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # 后端服务
+  backend:
+    build:
+      context: ./Backend/computerscience
+      dockerfile: Dockerfile
+    container_name: yantu-backend
+    restart: always
+    ports:
+      - "8081:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      # Spring Profile 配置（使用 TiDB 数据库）
+      - SPRING_PROFILES_ACTIVE=tidb-prod
+      # Redis 配置
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      # 云存储配置（使用本地存储，避免需要配置云服务）
+      - CLOUD_STORAGE_TYPE=local
+      # 文件上传目录
+      - UPLOAD_STORAGE_DIR=/upload/files
+      - UPLOAD_TEMP_DIR=/upload/temp
+    volumes:
+      - upload-files:/upload/files
+      - upload-temp:/upload/temp
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # 前端服务
+  frontend:
+    build:
+      context: ./Front
+      dockerfile: Dockerfile
+    container_name: yantu-frontend
+    restart: always
+    expose:
+      - "80"
+    depends_on:
+      - backend
+
+  # Nginx反向代理服务
+  nginx:
+    image: nginx:alpine
+    container_name: yantu-nginx
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d/:/etc/nginx/conf.d/:ro
+      - ./nginx/html/:/usr/share/nginx/html/
+      - ./nginx/logs/:/var/log/nginx/
+    depends_on:
+      - backend
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  redis-data:
+    driver: local
+  upload-files:
+    driver: local
+  upload-temp:
+    driver: local
+
