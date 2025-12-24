@@ -2003,6 +2003,15 @@ export default {
   background: #e1e5ea;
 }
 
+.action-btn.favorited {
+  background: #fff7e6;
+  color: #faad14;
+}
+
+.action-btn.favorited:hover {
+  background: #ffecc7;
+}
+
 .delete-btn {
   background: #ffe5e5;
   color: #ff3b30;

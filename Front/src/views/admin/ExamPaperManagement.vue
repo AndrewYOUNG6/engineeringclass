@@ -265,7 +265,10 @@
                     <span class="difficulty">难度: {{ paperQuestion.question.difficultyLevel || 3 }}</span>
                     <span class="knowledge-point">{{ paperQuestion.question.knowledgePoint || '未分类' }}</span>
                     <button class="edit-question-btn" @click.stop="showEditPaperQuestionDialog(paperQuestion)">
-                      编辑
+                      编辑序号/分值
+                    </button>
+                    <button class="duplicate-edit-btn" @click.stop="duplicateAndEditQuestion(paperQuestion.question)">
+                      复制并编辑内容
                     </button>
                   </div>
                 </div>
@@ -377,6 +380,105 @@
             <div class="dialog-footer">
               <button type="button" class="cancel-btn" @click="closeEditPaperQuestionDialog">取消</button>
               <button type="submit" class="primary-btn">保存修改</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- 完整题目编辑对话框（复制并编辑） -->
+    <div v-if="showFullQuestionEditDialog" class="dialog-overlay">
+      <div class="dialog-content large">
+        <div class="dialog-header">
+          <h3>编辑题目内容</h3>
+          <button class="close-btn" @click="closeFullQuestionEditDialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <form @submit.prevent="saveFullQuestionEdit">
+            <div class="form-group">
+              <label>题目内容 <span class="required">*</span></label>
+              <textarea
+                v-model="editingFullQuestion.content"
+                rows="4"
+                placeholder="请输入题目内容"
+                required
+              ></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>题目类型</label>
+              <div class="readonly-text">{{ getQuestionTypeName(editingFullQuestion.questionType) }}</div>
+              <small class="help-text">提示：题目类型无法修改，如需更改请重新创建题目</small>
+            </div>
+
+            <div class="form-group" v-if="needsOptionsForFullEdit">
+              <label>选项 <span class="required">*</span></label>
+              <div class="options-editor">
+                <div v-for="(option, key) in editingFullQuestion.options" :key="key" class="option-row">
+                  <span class="option-label">{{ key }}:</span>
+                  <input
+                    v-model="editingFullQuestion.options[key]"
+                    type="text"
+                    :placeholder="'选项 ' + key"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>正确答案 <span class="required">*</span></label>
+              <input
+                v-model="editingFullQuestion.correctAnswer"
+                type="text"
+                placeholder="例如: A 或 A,B,C 或 正确"
+                required
+              />
+              <small class="help-text">单选填A/B/C等，多选填A,B,C，判断填"正确"或"错误"</small>
+            </div>
+
+            <div class="form-group">
+              <label>分值</label>
+              <input
+                v-model.number="editingFullQuestion.score"
+                type="number"
+                min="1"
+                placeholder="默认分值"
+              />
+            </div>
+
+            <div class="form-group">
+              <label>难度等级 (1-5)</label>
+              <input
+                v-model.number="editingFullQuestion.difficultyLevel"
+                type="number"
+                min="1"
+                max="5"
+                placeholder="1=很简单, 5=很难"
+              />
+            </div>
+
+            <div class="form-group">
+              <label>知识点</label>
+              <input
+                v-model="editingFullQuestion.knowledgePoint"
+                type="text"
+                placeholder="例如: 数据结构-栈"
+              />
+            </div>
+
+            <div class="form-group">
+              <label>题目解析</label>
+              <textarea
+                v-model="editingFullQuestion.explanation"
+                rows="3"
+                placeholder="可选：题目解析说明"
+              ></textarea>
+            </div>
+
+            <div class="dialog-footer">
+              <button type="button" class="cancel-btn" @click="closeFullQuestionEditDialog">取消</button>
+              <button type="submit" class="primary-btn">保存并添加到试卷</button>
             </div>
           </form>
         </div>
@@ -586,12 +688,27 @@ export default {
         difficultyLevel: 3,
         knowledgePoint: '',
         explanation: ''
+      },
+      showFullQuestionEditDialog: false,
+      editingFullQuestion: {
+        id: null,
+        content: '',
+        questionType: '',
+        options: {},
+        correctAnswer: '',
+        score: 5,
+        difficultyLevel: 3,
+        knowledgePoint: '',
+        explanation: ''
       }
     }
   },
   computed: {
     needsOptions() {
       return ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE'].includes(this.newQuestion.questionType)
+    },
+    needsOptionsForFullEdit() {
+      return ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE'].includes(this.editingFullQuestion.questionType)
     }
   },
   created() {
@@ -1077,6 +1194,99 @@ export default {
       } catch (e) {
         console.error('创建题目失败', e)
         alert('创建题目失败，请稍后重试: ' + (e.response?.data?.message || e.message))
+      }
+    },
+
+    // 复制并编辑题目
+    async duplicateAndEditQuestion(question) {
+      try {
+        // 1. 调用后端API复制题目
+        const res = await apiClient.post(`/api/questions/${question.id}/duplicate`)
+        const data = res.data
+
+        if (!data.success) {
+          alert(data.message || '复制题目失败')
+          return
+        }
+
+        const duplicatedQuestion = data.data
+
+        // 2. 打开编辑对话框，加载复制后的题目数据
+        this.editingFullQuestion = {
+          id: duplicatedQuestion.id,
+          content: duplicatedQuestion.content,
+          questionType: duplicatedQuestion.questionType,
+          options: duplicatedQuestion.options || {},
+          correctAnswer: duplicatedQuestion.correctAnswer,
+          score: duplicatedQuestion.score || 5,
+          difficultyLevel: duplicatedQuestion.difficultyLevel || 3,
+          knowledgePoint: duplicatedQuestion.knowledgePoint || '',
+          explanation: duplicatedQuestion.explanation || ''
+        }
+
+        this.showFullQuestionEditDialog = true
+      } catch (e) {
+        console.error('复制题目失败', e)
+        alert('复制题目失败，请稍后重试: ' + (e.response?.data?.message || e.message))
+      }
+    },
+
+    closeFullQuestionEditDialog() {
+      this.showFullQuestionEditDialog = false
+      this.editingFullQuestion = {
+        id: null,
+        content: '',
+        questionType: '',
+        options: {},
+        correctAnswer: '',
+        score: 5,
+        difficultyLevel: 3,
+        knowledgePoint: '',
+        explanation: ''
+      }
+    },
+
+    // 保存完整题目编辑并添加到试卷
+    async saveFullQuestionEdit() {
+      try {
+        // 1. 更新题目内容
+        const questionData = {
+          content: this.editingFullQuestion.content,
+          questionType: this.editingFullQuestion.questionType,
+          options: this.editingFullQuestion.options,
+          correctAnswer: this.editingFullQuestion.correctAnswer,
+          score: this.editingFullQuestion.score,
+          difficultyLevel: this.editingFullQuestion.difficultyLevel,
+          knowledgePoint: this.editingFullQuestion.knowledgePoint,
+          explanation: this.editingFullQuestion.explanation
+        }
+
+        const updateRes = await apiClient.put(`/api/questions/${this.editingFullQuestion.id}`, questionData)
+        if (!updateRes.data.success) {
+          alert(updateRes.data.message || '更新题目失败')
+          return
+        }
+
+        // 2. 将更新后的题目添加到当前试卷
+        const addRes = await apiClient.post(`/api/papers/${this.selectedPaper.id}/questions`, {
+          questionId: this.editingFullQuestion.id,
+          score: this.editingFullQuestion.score,
+          order: this.paperQuestions.length + 1  // 使用 order 而不是 questionOrder
+        })
+
+        if (addRes.data.success) {
+          alert('题目已成功编辑并添加到试卷！')
+          this.closeFullQuestionEditDialog()
+          // 刷新试卷题目列表
+          this.loadPaperQuestions()
+          // 刷新可用题目列表
+          this.loadAvailableQuestions()
+        } else {
+          alert(addRes.data.message || '添加题目到试卷失败')
+        }
+      } catch (e) {
+        console.error('保存题目失败', e)
+        alert('保存题目失败，请稍后重试: ' + (e.response?.data?.message || e.message))
       }
     }
   },
@@ -1583,5 +1793,31 @@ export default {
   text-align: center;
   padding: 40px;
   color: #909399;
+}
+
+/* 复制并编辑按钮样式 */
+.duplicate-edit-btn {
+  padding: 4px 8px;
+  font-size: 13px;
+  background: #67c23a;
+  color: white;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  margin-left: 4px;
+}
+
+.duplicate-edit-btn:hover {
+  background: #85ce61;
+}
+
+/* 只读文本样式 */
+.readonly-text {
+  padding: 8px 12px;
+  background: #f5f7fa;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  color: #606266;
+  font-size: 14px;
 }
 </style>

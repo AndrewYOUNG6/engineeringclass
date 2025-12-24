@@ -373,8 +373,19 @@ public class ExamController {
         Map<String, Object> response = new HashMap<>();
         try {
             getUser(userIdStr);
-            Long questionId = Long.valueOf(request.get("questionId").toString());
-            Integer score = Integer.valueOf(request.get("score").toString());
+            
+            Object questionIdObj = request.get("questionId");
+            Object scoreObj = request.get("score");
+            
+            if (questionIdObj == null) {
+                throw new RuntimeException("questionId 不能为空");
+            }
+            if (scoreObj == null) {
+                throw new RuntimeException("score 不能为空");
+            }
+            
+            Long questionId = Long.valueOf(questionIdObj.toString());
+            Integer score = Integer.valueOf(scoreObj.toString());
 
             examService.scoreSubjectiveQuestion(id, questionId, score);
             response.put("success", true);

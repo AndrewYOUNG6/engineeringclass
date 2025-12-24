@@ -57,7 +57,12 @@ public class MistakeController {
         try {
             User user = getUser(userIdStr);
 
-            Long questionId = Long.valueOf(request.get("questionId").toString());
+            Object questionIdObj = request.get("questionId");
+            if (questionIdObj == null) {
+                throw new RuntimeException("questionId 不能为空");
+            }
+            
+            Long questionId = Long.valueOf(questionIdObj.toString());
             String userAnswer = (String) request.get("userAnswer");
             Long examSessionId = request.get("examSessionId") != null
                     ? Long.valueOf(request.get("examSessionId").toString())

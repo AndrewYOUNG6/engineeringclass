@@ -84,8 +84,10 @@ public interface QuestionService {
      */
     List<Object[]> countQuestionsByDifficulty();
 
-    /**
-     * 统计不同知识点题目的数量
-     */
     List<Object[]> countQuestionsByKnowledgePoint();
+
+    /**
+     * 复制题目（用于编辑而不影响历史记录）
+     */
+    Question duplicateQuestion(Long questionId, User createdBy);
 }

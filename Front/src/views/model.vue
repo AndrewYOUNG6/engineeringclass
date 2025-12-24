@@ -269,12 +269,12 @@
                     <svg viewBox="0 0 120 120" class="progress-ring">
                       <circle cx="60" cy="60" r="52" class="progress-ring-bg"></circle>
                       <circle cx="60" cy="60" r="52" class="progress-ring-fill"
-                        :style="{ strokeDashoffset: getProgressOffset(userStats?.averageScore) }"
+                        :style="{ strokeDashoffset: getProgressOffset(Math.min(userStats?.studyDays || 0, 100)) }"
                       ></circle>
                     </svg>
                     <div class="progress-text">
-                      <div class="progress-value">{{ userStats?.averageScore || 0 }}</div>
-                      <div class="progress-label">平均分</div>
+                      <div class="progress-value">{{ userStats?.studyDays || 0 }}</div>
+                      <div class="progress-label">学习天数</div>
                     </div>
                   </div>
                   <div class="stats-mini-grid">
@@ -3710,16 +3710,25 @@ export default {
           const examStats = examStatsResponse.data.data
           const mistakeStats = mistakeStatsResponse.data.data
           
+          // 计算学习天数（从注册日期到现在）
+          let studyDays = 0
+          if (userInfo.value.createdAt) {
+            const registrationDate = new Date(userInfo.value.createdAt)
+            const today = new Date()
+            const diffTime = Math.abs(today - registrationDate)
+            studyDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+          }
+          
           userStats.value = {
             totalExams: examStats.totalExams || 0,
-            averageScore: examStats.averageScore ? Math.round(examStats.averageScore) : 0,
+            studyDays: studyDays,
             mistakeCount: mistakeStats.totalMistakes || 0
           }
         }
       } catch (error) {
         console.error('获取统计数据失败:', error)
         // 保持默认值
-        userStats.value = { totalExams: 0, mistakeCount: 0, averageScore: 0 }
+        userStats.value = { totalExams: 0, mistakeCount: 0, studyDays: 0 }
       }
     }
     
@@ -5088,12 +5097,10 @@ export default {
         if (response.data.success && response.data.data) {
           const examHistory = response.data.data.slice(0, 10).reverse() // Last 10 exams, oldest first
           
-          // Update userStats
-          if (examHistory.length > 0) {
-            const totalScore = examHistory.reduce((sum, exam) => sum + (exam.totalScore || 0), 0)
-            userStats.value.totalExams = examHistory.length
-            userStats.value.averageScore = Math.round(totalScore / examHistory.length)
-          }
+          
+          // Note: userStats (totalExams, averageScore, mistakeCount) are already 
+          // fetched from backend API in fetchUserStats(), so we don't recalculate here
+          
           
           // Prepare chart data
           const dates = examHistory.map((exam, index) => `第${index + 1}次`)

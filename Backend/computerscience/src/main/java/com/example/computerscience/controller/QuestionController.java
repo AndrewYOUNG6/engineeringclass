@@ -327,4 +327,58 @@ public class QuestionController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+
+    /**
+     * 复制题目（用于编辑而不影响历史记录）
+     */
+    @PostMapping("/{id}/duplicate")
+    public ResponseEntity<Map<String, Object>> duplicateQuestion(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @PathVariable Long id,
+            HttpServletRequest request) {
+        String clientIp = getClientIpAddress(request);
+        Map<String, Object> response = new HashMap<>();
+
+        // 检查认证
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "请先登录");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+
+        try {
+            User user = getAuthenticatedUser(userIdStr);
+            checkPermission(user);
+
+            LogUtils.info(logger, "复制题目: questionId={}, userId={}, ip={}",
+                    id, user.getId(), clientIp);
+
+            Question duplicated = questionService.duplicateQuestion(id, user);
+
+            LogUtils.info(logger, "题目复制成功: originalId={}, newId={}, userId={}, ip={}",
+                    id, duplicated.getId(), user.getId(), clientIp);
+
+            response.put("success", true);
+            response.put("data", duplicated);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            LogUtils.error(logger, "复制题目失败: questionId={}, userId={}, ip={}", id, userIdStr, clientIp, e);
+            response.put("success", false);
+            response.put("message", e.getMessage());
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        } catch (Exception e) {
+            LogUtils.error(logger, "复制题目异常: questionId={}, userId={}, ip={}", id, userIdStr, clientIp, e);
+            response.put("success", false);
+            response.put("message", "复制题目失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 }

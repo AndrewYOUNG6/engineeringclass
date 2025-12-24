@@ -10,34 +10,56 @@
     <!-- Review Taking View -->
     <div v-if="isTakingReview" class="review-taking-view">
         <div class="taking-header">
-             <h3>Review Session</h3>
-             <div class="timer">Time: {{ formattedTime }}</div>
-             <button class="btn btn-danger" @click="finishReview(false)">End Review</button>
+             <h3>错题复习</h3>
+             <button class="btn btn-danger" @click="finishReview(false)">结束复习</button>
         </div>
         <div class="question-area" v-if="currentQuestions.length > 0">
              <div class="q-progress">
-                  Question {{ currentQuestionIndex + 1 }} / {{ currentQuestions.length }}
+                  题目 {{ currentQuestionIndex + 1 }} / {{ currentQuestions.length }}
              </div>
              <div class="q-card">
                  <div class="q-text">
                      {{ currentQuestions[currentQuestionIndex].content }}
                  </div>
-                 <div class="q-opts">
+                 <div class="q-opts" v-if="currentQuestions[currentQuestionIndex].options">
                       <div v-for="(v, k) in currentQuestions[currentQuestionIndex].options" 
                            :key="k" 
                            class="opt-row"
-                           :class="{ 'selected': userAnswers[currentQuestions[currentQuestionIndex].id] === k }"
-                           @click="() => {
-                               userAnswers[currentQuestions[currentQuestionIndex].id] = k;
-                               submitReviewAnswer(currentQuestions[currentQuestionIndex].id, k);
+                           :class="{ 
+                             'selected': userAnswers[currentQuestions[currentQuestionIndex].id] === k,
+                             'correct': showAnswer[currentQuestions[currentQuestionIndex].id] && currentQuestions[currentQuestionIndex].correctAnswer === k
                            }">
                           <span class="opt-k">{{ k }}.</span> {{ v }}
+                          <span v-if="showAnswer[currentQuestions[currentQuestionIndex].id] && currentQuestions[currentQuestionIndex].correctAnswer === k" class="correct-mark">
+                            <i class="fas fa-check-circle"></i> 正确答案
+                          </span>
                       </div>
+                 </div>
+                 
+                 <!-- 显示答案区域 -->
+                 <div v-if="showAnswer[currentQuestions[currentQuestionIndex].id]" class="answer-display-area">
+                   <div class="answer-hint">
+                     <i class="fas fa-lightbulb"></i>
+                     <span>请自行核对答案，检查自己的理解是否正确</span>
+                   </div>
+                   <div class="correct-answer-display">
+                     <strong>正确答案：</strong>{{ currentQuestions[currentQuestionIndex].correctAnswer }}
+                   </div>
+                   <div v-if="currentQuestions[currentQuestionIndex].explanation" class="answer-explanation-display">
+                     <strong>解析：</strong>{{ currentQuestions[currentQuestionIndex].explanation }}
+                   </div>
+                 </div>
+                 
+                 <!-- 查看答案按钮 -->
+                 <div class="view-answer-section" v-if="!showAnswer[currentQuestions[currentQuestionIndex].id]">
+                   <button class="btn btn-primary btn-view-answer" @click="toggleShowAnswer(currentQuestions[currentQuestionIndex].id)">
+                     <i class="fas fa-eye"></i> 查看答案
+                   </button>
                  </div>
              </div>
              <div class="nav-btns">
-                 <button class="btn" @click="prevQuestion" :disabled="currentQuestionIndex===0">Previous</button>
-                 <button class="btn btn-primary" @click="nextQuestion" :disabled="currentQuestionIndex===currentQuestions.length-1">Next</button>
+                 <button class="btn" @click="prevQuestion" :disabled="currentQuestionIndex===0">上一题</button>
+                 <button class="btn btn-primary" @click="nextQuestion" :disabled="currentQuestionIndex===currentQuestions.length-1">下一题</button>
              </div>
         </div>
     </div>
@@ -80,7 +102,6 @@
           
           <select v-model="sortBy" class="filter-select">
             <option value="time">按时间排序</option>
-            <option value="error-rate">按错误率排序</option>
             <option value="difficulty">按难度排序</option>
           </select>
           
@@ -98,10 +119,6 @@
         </div>
         
         <div class="action-buttons-section">
-          <button class="btn-action btn-primary-action" @click="startReview">
-            <i class="fas fa-play-circle"></i>
-            <span>开始复习</span>
-          </button>
           <button class="btn-action btn-export-action" @click="exportQuestions">
             <i class="fas fa-file-download"></i>
             <span>导出错题</span>
@@ -126,7 +143,6 @@
               <span class="difficulty-tag" :class="'difficulty-' + question.difficulty">
                 {{ getDifficultyText(question.difficulty) }}
               </span>
-              <span class="error-rate">{{ question.errorRate }}%错误率</span>
               <span class="add-time">添加于 {{ question.addTime }}</span>
             </div>
             <div class="question-actions">
@@ -292,86 +308,11 @@
       </div>
     </div>
 
-    <!-- 统计分析视图 -->
-    <!-- 统计分析视图 -->
-    <div v-if="!isTakingReview && activeTab === 'statistics'" class="statistics-view">
-      <div class="stats-header">
-        <h3 class="stats-title">错题统计分析</h3>
-      </div>
-      
-      <div class="stats-content">
-        <div class="stats-cards">
-          <div class="stat-card">
-            <div class="stat-icon bg-blue">
-              <i class="fas fa-book"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ stats.totalQuestions }}</div>
-              <div class="stat-label">总错题数</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-green">
-              <i class="fas fa-percentage"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ stats.correctRate }}%</div>
-              <div class="stat-label">整体正确率</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-orange">
-              <i class="fas fa-star"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ stats.favoriteCount }}</div>
-              <div class="stat-label">收藏题目</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-purple">
-              <i class="fas fa-history"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ stats.retestCount }}</div>
-              <div class="stat-label">重新测试</div>
-            </div>
-          </div>
-        </div>
-        
-        <div class="charts-container">
-          <div class="chart-card">
-            <h4 class="chart-title">科目分布</h4>
-            <div class="chart-wrapper">
-              <div id="subject-distribution-chart" class="chart"></div>
-            </div>
-          </div>
-          
-          <div class="chart-card">
-            <h4 class="chart-title">错误率分析</h4>
-            <div class="chart-wrapper">
-              <div id="error-rate-chart" class="chart"></div>
-            </div>
-          </div>
-          
-          <div class="chart-card">
-            <h4 class="chart-title">难度分布</h4>
-            <div class="chart-wrapper">
-              <div id="difficulty-distribution-chart" class="chart"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script>
-import { ref, computed, onMounted, nextTick, reactive, onUnmounted } from 'vue'
-import * as echarts from 'echarts'
+import { ref, computed, onMounted, reactive } from 'vue'
 import apiClient from '../../api/request'
 
 export default {
@@ -392,31 +333,20 @@ export default {
     const currentQuestions = ref([])
     const currentQuestionIndex = ref(0)
     const userAnswers = ref({}) 
-    const timeLeft = ref(0)
-    let timerInterval = null;
+    const showAnswer = reactive({}) // 控制是否显示答案
     
-    // Helpers
-    const formatTime = (seconds) => {
-        const m = Math.floor(seconds / 60);
-        const s = seconds % 60;
-        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    // 切换显示答案
+    const toggleShowAnswer = (questionId) => {
+      showAnswer[questionId] = !showAnswer[questionId]
     }
-    const formattedTime = computed(() => formatTime(timeLeft.value));
 
     const tabs = ref([
       { id: 'list', name: '错题列表' },
-      { id: 'favorites', name: '我的收藏' },
-      { id: 'statistics', name: '统计分析' }
+      { id: 'favorites', name: '我的收藏' }
     ])
 
     const switchTab = (tabId) => {
       activeTab.value = tabId
-      // 在切换到统计标签时重新渲染图表
-      if (tabId === 'statistics') {
-        nextTick(() => {
-          initCharts()
-        })
-      }
     }
 
     const mockQuestions = ref([])
@@ -425,20 +355,22 @@ export default {
         try {
             const res = await apiClient.get('/api/mistakes');
             if (res.data.success) {
+                // 从 localStorage 读取收藏的错题ID列表
+                const favoriteMistakes = JSON.parse(localStorage.getItem('favoriteMistakes') || '[]')
+                
                 mockQuestions.value = res.data.data.map(mr => ({
                     id: mr.question.id,
                     reviewId: mr.id, // MistakeReview ID
                     subject: mr.question.knowledgePoint || '未分类',
-                    type: mr.question.questionType ? mr.question.questionType.toLowerCase() : 'single',
+                    type: mr.question.questionType || 'SINGLE_CHOICE', // 保持原始枚举值
                     difficulty: mapDifficulty(mr.question.difficultyLevel),
                     content: mr.question.content,
                     options: mr.question.options,
                     correctAnswer: mr.question.correctAnswer,
                     userAnswer: '', 
-                    errorRate: 0,
                     explanation: mr.question.explanation,
                     addTime: new Date(mr.createdAt).toLocaleDateString(),
-                    favorite: false
+                    favorite: favoriteMistakes.includes(mr.id) // 从 localStorage 同步收藏状态
                 }))
             }
         } catch(e) { console.error('Fetch mistakes failed', e) }
@@ -463,8 +395,6 @@ export default {
       // 排序
       if (sortBy.value === 'time') {
         result.sort((a, b) => new Date(b.addTime) - new Date(a.addTime))
-      } else if (sortBy.value === 'error-rate') {
-        result.sort((a, b) => b.errorRate - a.errorRate)
       } else if (sortBy.value === 'difficulty') {
         const difficultyOrder = { easy: 1, medium: 2, hard: 3 }
         result.sort((a, b) => difficultyOrder[b.difficulty] - difficultyOrder[a.difficulty])
@@ -491,22 +421,32 @@ export default {
       return mockQuestions.value.filter(question => question.favorite)
     })
 
-    const stats = ref({
-      totalQuestions: 42,
-      correctRate: 78,
-      favoriteCount: 15,
-      retestCount: 28
-    })
-
     const getQuestionTypeText = (type) => {
+      if (!type) return '未知题型'
+      
+      // 处理枚举值（如 SINGLE_CHOICE）和小写值（如 single）
+      const upperType = type.toUpperCase()
       const typeMap = {
-        single: '单选题',
-        multiple: '多选题',
-        judge: '判断题',
-        fill: '填空题',
-        program: '编程题'
+        // 枚举值
+        'SINGLE_CHOICE': '单选题',
+        'SINGLE': '单选题',
+        'MULTIPLE_CHOICE': '多选题',
+        'MULTIPLE': '多选题',
+        'TRUE_FALSE': '判断题',
+        'JUDGE': '判断题',
+        'FILL_IN_BLANK': '填空题',
+        'FILL': '填空题',
+        'SHORT_ANSWER': '简答题',
+        'PROGRAMMING': '编程题',
+        'PROGRAM': '编程题',
+        // 小写值（兼容）
+        'single': '单选题',
+        'multiple': '多选题',
+        'judge': '判断题',
+        'fill': '填空题',
+        'program': '编程题'
       }
-      return typeMap[type] || '未知题型'
+      return typeMap[upperType] || typeMap[type] || '未知题型'
     }
 
     const getDifficultyText = (difficulty) => {
@@ -538,10 +478,32 @@ export default {
       const question = mockQuestions.value.find(q => q.id === questionId)
       if (question) {
         question.favorite = !question.favorite
+        
+        // 同步到 localStorage
+        const favoriteMistakes = JSON.parse(localStorage.getItem('favoriteMistakes') || '[]')
+        const reviewId = question.reviewId // 使用 MistakeReview ID
+        
+        if (question.favorite) {
+          // 添加到收藏
+          if (!favoriteMistakes.includes(reviewId)) {
+            favoriteMistakes.push(reviewId)
+            localStorage.setItem('favoriteMistakes', JSON.stringify(favoriteMistakes))
+          }
+        } else {
+          // 从收藏中移除
+          const index = favoriteMistakes.indexOf(reviewId)
+          if (index > -1) {
+            favoriteMistakes.splice(index, 1)
+            localStorage.setItem('favoriteMistakes', JSON.stringify(favoriteMistakes))
+          }
+        }
       }
     }
 
     const removeQuestion = (questionId) => {
+      if (!confirm('确定要从错题本中删除这道题吗？')) {
+        return
+      }
       const index = mockQuestions.value.findIndex(q => q.id === questionId)
       if (index !== -1) {
         mockQuestions.value.splice(index, 1)
@@ -564,48 +526,45 @@ export default {
                 // Fetch Questions for this session
                 const qRes = await apiClient.get(`/api/exam/sessions/${session.id}/questions`);
                 if (qRes.data.success) {
-                    currentQuestions.value = qRes.data.data;
+                    currentQuestions.value = qRes.data.data.map(q => ({
+                      ...q,
+                      correctAnswer: q.correctAnswer,
+                      explanation: q.explanation || ''
+                    }));
                     isTakingReview.value = true;
                     currentQuestionIndex.value = 0;
                     userAnswers.value = {};
-                    timeLeft.value = 45 * 60; // 45 mins for review?
-                    startTimer();
+                    showAnswer.value = {}; // 重置答案显示状态
                 } else {
-                     alert('Failed to load questions');
+                     alert('加载题目失败');
                 }
             } else {
-                alert('No questions due for review!');
+                alert('暂无需要复习的题目！');
             }
-        } catch(e) { console.error(e); alert('Error starting review'); }
-    }
-    
-    const startTimer = () => {
-         if(timerInterval) clearInterval(timerInterval);
-         timerInterval = setInterval(() => {
-             if(timeLeft.value > 0) timeLeft.value--;
-             else finishReview(true);
-         }, 1000);
-    }
-    
-    const submitReviewAnswer = async (questionId, answer) => {
-         userAnswers.value[questionId] = answer;
-         try {
-             await apiClient.post(`/api/exam/sessions/${currentReviewSession.value.id}/answer`, {
-                 questionId,
-                 userAnswer: answer
-             });
-         } catch(e) { console.error(e); }
+        } catch(e) { 
+            console.error(e); 
+            alert('开始复习失败: ' + (e.response?.data?.message || e.message || '未知错误'));
+        }
     }
     
     const finishReview = async (auto=false) => {
-        if (!auto && !confirm('Submit review?')) return;
-        if(timerInterval) clearInterval(timerInterval);
+        if (!auto && !confirm('确定要结束复习吗？')) return;
         try {
-            await apiClient.post(`/api/exam/sessions/${currentReviewSession.value.id}/submit`);
-            alert('Review Completed!');
+            if (currentReviewSession.value?.id) {
+                await apiClient.post(`/api/exam/sessions/${currentReviewSession.value.id}/submit`);
+            }
+            alert('复习已完成！');
             isTakingReview.value = false;
+            currentQuestions.value = [];
+            showAnswer.value = {};
             fetchMistakes(); // refresh list
-        } catch(e) { alert('Error finishing review'); }
+        } catch(e) { 
+            console.error(e);
+            // 即使提交失败也允许结束复习
+            isTakingReview.value = false;
+            currentQuestions.value = [];
+            showAnswer.value = {};
+        }
     }
     
     const nextQuestion = () => {
@@ -616,8 +575,67 @@ export default {
     }
 
     const exportQuestions = () => {
-      console.log('导出错题')
-      // 这里可以添加实际的业务逻辑
+      try {
+        if (mockQuestions.value.length === 0) {
+          alert('当前没有错题可以导出')
+          return
+        }
+
+        // 准备导出数据
+        const exportData = {
+          exportTime: new Date().toLocaleString('zh-CN'),
+          totalCount: mockQuestions.value.length,
+          questions: mockQuestions.value.map(q => ({
+            题目: q.content,
+            题型: getQuestionTypeText(q.type),
+            科目: q.subject,
+            难度: getDifficultyText(q.difficulty),
+            选项: q.options ? Object.entries(q.options).map(([k, v]) => `${k}. ${v}`).join('\n') : '',
+            正确答案: q.correctAnswer || '',
+            解析: q.explanation || '',
+            添加时间: q.addTime
+          }))
+        }
+
+        // 生成文本格式
+        let textContent = `错题本导出\n`
+        textContent += `导出时间: ${exportData.exportTime}\n`
+        textContent += `总题数: ${exportData.totalCount}\n`
+        textContent += `\n${'='.repeat(50)}\n\n`
+
+        exportData.questions.forEach((q, index) => {
+          textContent += `第 ${index + 1} 题\n`
+          textContent += `题型: ${q.题型}\n`
+          textContent += `科目: ${q.科目}\n`
+          textContent += `难度: ${q.难度}\n`
+          textContent += `题目: ${q.题目}\n`
+          if (q.选项) {
+            textContent += `选项:\n${q.选项}\n`
+          }
+          textContent += `正确答案: ${q.正确答案}\n`
+          if (q.解析) {
+            textContent += `解析: ${q.解析}\n`
+          }
+          textContent += `添加时间: ${q.添加时间}\n`
+          textContent += `\n${'-'.repeat(50)}\n\n`
+        })
+
+        // 创建下载链接
+        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `错题本_${new Date().toISOString().split('T')[0]}.txt`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        URL.revokeObjectURL(url)
+
+        alert(`成功导出 ${exportData.totalCount} 道错题`)
+      } catch (error) {
+        console.error('导出错题失败:', error)
+        alert('导出失败，请稍后重试')
+      }
     }
 
     const clearAllQuestions = () => {
@@ -638,140 +656,9 @@ export default {
       }
     }
 
-    const initCharts = () => {
-      // 初始化科目分布图表
-      const subjectChartElement = document.getElementById('subject-distribution-chart')
-      if (subjectChartElement) {
-        const subjectChart = echarts.init(subjectChartElement)
-        subjectChart.setOption({
-          tooltip: {
-            trigger: 'item'
-          },
-          legend: {
-            bottom: '0%',
-            left: 'center'
-          },
-          series: [{
-            name: '科目分布',
-            type: 'pie',
-            radius: ['40%', '70%'],
-            avoidLabelOverlap: false,
-            itemStyle: {
-              borderRadius: 10,
-              borderColor: '#fff',
-              borderWidth: 2
-            },
-            label: {
-              show: false,
-              position: 'center'
-            },
-            emphasis: {
-              label: {
-                show: true,
-                fontSize: 18,
-                fontWeight: 'bold'
-              }
-            },
-            labelLine: {
-              show: false
-            },
-            data: [
-              { value: 15, name: '数据结构' },
-              { value: 12, name: '操作系统' },
-              { value: 8, name: '计算机网络' },
-              { value: 5, name: '数据库' },
-              { value: 2, name: '算法' }
-            ]
-          }]
-        })
-      }
-
-      // 初始化错误率分析图表
-      const errorRateChartElement = document.getElementById('error-rate-chart')
-      if (errorRateChartElement) {
-        const errorRateChart = echarts.init(errorRateChartElement)
-        errorRateChart.setOption({
-          tooltip: {
-            trigger: 'axis'
-          },
-          xAxis: {
-            type: 'category',
-            data: ['60-70%', '70-80%', '80-90%', '90-100%']
-          },
-          yAxis: {
-            type: 'value',
-            name: '题目数量'
-          },
-          series: [{
-            data: [8, 15, 12, 9],
-            type: 'bar',
-            itemStyle: {
-              color: '#0a84ff'
-            }
-          }]
-        })
-      }
-
-      // 初始化难度分布图表
-      const difficultyChartElement = document.getElementById('difficulty-distribution-chart')
-      if (difficultyChartElement) {
-        const difficultyChart = echarts.init(difficultyChartElement)
-        difficultyChart.setOption({
-          tooltip: {
-            trigger: 'item'
-          },
-          legend: {
-            bottom: '0%',
-            left: 'center'
-          },
-          series: [{
-            name: '难度分布',
-            type: 'pie',
-            radius: ['40%', '70%'],
-            avoidLabelOverlap: false,
-            itemStyle: {
-              borderRadius: 10,
-              borderColor: '#fff',
-              borderWidth: 2
-            },
-            label: {
-              show: false,
-              position: 'center'
-            },
-            emphasis: {
-              label: {
-                show: true,
-                fontSize: 18,
-                fontWeight: 'bold'
-              }
-            },
-            labelLine: {
-              show: false
-            },
-            data: [
-              { value: 12, name: '简单' },
-              { value: 20, name: '中等' },
-              { value: 10, name: '困难' }
-            ]
-          }]
-        })
-      }
-    }
 
     onMounted(() => {
       fetchMistakes();
-      // 初始化图表
-      nextTick(() => {
-        initCharts()
-      })
-    })
-    
-    onUnmounted(() => {
-        if(timerInterval) clearInterval(timerInterval);
-    })
-    
-    onUnmounted(() => {
-        if(timerInterval) clearInterval(timerInterval);
     })
 
     return {
@@ -788,7 +675,6 @@ export default {
       filteredQuestions,
       totalPages,
       favoriteQuestions,
-      stats,
       switchTab,
       getQuestionTypeText,
       getDifficultyText,
@@ -808,8 +694,8 @@ export default {
        currentQuestions,
        currentQuestionIndex,
        userAnswers,
-       formattedTime,
-       submitReviewAnswer,
+       showAnswer,
+       toggleShowAnswer,
        finishReview,
        prevQuestion,
        nextQuestion
@@ -1377,10 +1263,9 @@ export default {
     border-bottom: 1px solid #eee;
     padding-bottom: 1rem;
 }
-.timer {
-    font-size: 1.8rem;
-    font-weight: bold;
-    color: #ff4d4f;
+.taking-header h3 {
+    font-size: 2rem;
+    color: #1a1a1a;
 }
 .q-progress {
     font-size: 1.4rem;
@@ -1389,37 +1274,104 @@ export default {
 }
 .q-card {
     margin-bottom: 2rem;
+    padding: 2rem;
+    background: #f7f9fa;
+    border-radius: 1rem;
 }
 .q-text {
     font-size: 1.6rem;
     margin-bottom: 1.5rem;
-    line-height: 1.5;
+    line-height: 1.6;
+    color: #1a1a1a;
 }
 .opt-row {
     display: flex;
+    align-items: center;
     padding: 1rem;
-    border: 1px solid #eee;
+    border: 1px solid #eaecef;
     border-radius: 0.8rem;
     margin-bottom: 0.8rem;
-    cursor: pointer;
     transition: all 0.2s;
-}
-.opt-row:hover {
-    background: #f5f7fa;
+    background: white;
 }
 .opt-row.selected {
     background: #e6f7ff;
     border-color: #1890ff;
+}
+.opt-row.correct {
+    background: #f6ffed;
+    border-color: #52c41a;
 }
 .opt-k {
     font-weight: bold;
     margin-right: 1rem;
     min-width: 2rem;
 }
+.correct-mark {
+    margin-left: auto;
+    color: #52c41a;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.view-answer-section {
+    margin-top: 2rem;
+    text-align: center;
+}
+.btn-view-answer {
+    padding: 1rem 2rem;
+    font-size: 1.6rem;
+    border-radius: 0.8rem;
+}
+.answer-display-area {
+    margin-top: 2rem;
+    padding: 1.5rem;
+    background: white;
+    border-radius: 0.8rem;
+    border: 2px solid #52c41a;
+}
+.answer-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 1rem;
+    background: #fff7e6;
+    border-left: 4px solid #faad14;
+    border-radius: 0.4rem;
+    margin-bottom: 1rem;
+    color: #ad6800;
+    font-size: 1.4rem;
+}
+.answer-hint i {
+    font-size: 1.6rem;
+}
+.correct-answer-display {
+    font-size: 1.6rem;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #f6ffed;
+    border-radius: 0.4rem;
+}
+.answer-explanation-display {
+    font-size: 1.4rem;
+    color: #666;
+    line-height: 1.6;
+    padding: 1rem;
+    background: #f7f9fa;
+    border-radius: 0.4rem;
+}
 .nav-btns {
     display: flex;
     justify-content: space-between;
     margin-top: 2rem;
+    gap: 1rem;
+}
+.nav-btns .btn {
+    padding: 1rem 2rem;
+    font-size: 1.4rem;
+    border-radius: 0.8rem;
 }
 
 @media (max-width: 768px) {

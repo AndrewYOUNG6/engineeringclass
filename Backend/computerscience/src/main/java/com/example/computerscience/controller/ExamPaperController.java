@@ -266,9 +266,23 @@ public class ExamPaperController {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
-            Long questionId = Long.valueOf(body.get("questionId").toString());
-            Integer order = Integer.valueOf(body.get("order").toString());
-            Integer score = Integer.valueOf(body.get("score").toString());
+            Object questionIdObj = body.get("questionId");
+            Object orderObj = body.get("order");
+            Object scoreObj = body.get("score");
+            
+            if (questionIdObj == null) {
+                throw new RuntimeException("questionId 不能为空");
+            }
+            if (orderObj == null) {
+                throw new RuntimeException("order 不能为空");
+            }
+            if (scoreObj == null) {
+                throw new RuntimeException("score 不能为空");
+            }
+
+            Long questionId = Long.valueOf(questionIdObj.toString());
+            Integer order = Integer.valueOf(orderObj.toString());
+            Integer score = Integer.valueOf(scoreObj.toString());
 
             examPaperService.addQuestionToPaper(id, questionId, order, score);
             response.put("success", true);
@@ -290,8 +304,18 @@ public class ExamPaperController {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
-            Integer order = Integer.valueOf(body.get("order").toString());
-            Integer score = Integer.valueOf(body.get("score").toString());
+            Object orderObj = body.get("order");
+            Object scoreObj = body.get("score");
+            
+            if (orderObj == null) {
+                throw new RuntimeException("order 不能为空");
+            }
+            if (scoreObj == null) {
+                throw new RuntimeException("score 不能为空");
+            }
+
+            Integer order = Integer.valueOf(orderObj.toString());
+            Integer score = Integer.valueOf(scoreObj.toString());
 
             examPaperService.updatePaperQuestion(paperId, questionId, order, score);
             response.put("success", true);
