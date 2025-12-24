@@ -67,7 +67,7 @@ spring:
 
 # 服务器配置
 server:
-  port: 8080  # 使用 8080 端口（Spring Boot 默认端口）
+  port: 8080  # 容器内使用 8080 端口（与 Dockerfile EXPOSE 和 Nginx 配置一致）
   servlet:
     context-path: /
     encoding:

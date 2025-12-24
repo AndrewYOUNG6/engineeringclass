@@ -1595,7 +1595,7 @@
                   type="text" 
                   id="question-tags" 
                   v-model="tagInput" 
-                  @keydown.enter.prevent="addTag"
+                  @keydown.enter.prevent.stop="addTag"
                   placeholder="输入标签后按回车添加"
                   class="form-input"
                 >
