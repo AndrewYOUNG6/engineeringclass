@@ -158,17 +158,23 @@ public class ExamServiceImpl implements ExamService {
             String correctAnswer = question.getCorrectAnswer().trim();
             String userAnswerTrimmed = userAnswer.trim();
 
-            // 对于多选题，需要对答案进行排序后比较
             if (question.getQuestionType() == QuestionType.MULTIPLE_CHOICE) {
-                // 例如: 用户答案"B,A,C" 和正确答案"A,B,C" 应该被认为是相同的
-                String[] userParts = userAnswerTrimmed.split(",");
-                String[] correctParts = correctAnswer.split(",");
+                // 对于多选题，去除空格、过滤空项、忽略大小写并排序后比较
+                List<String> userParts = java.util.Arrays.stream(userAnswerTrimmed.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .map(String::toUpperCase)
+                        .sorted()
+                        .collect(Collectors.toList());
 
-                // 去除空格并排序
-                java.util.Arrays.sort(userParts);
-                java.util.Arrays.sort(correctParts);
+                List<String> correctParts = java.util.Arrays.stream(correctAnswer.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .map(String::toUpperCase)
+                        .sorted()
+                        .collect(Collectors.toList());
 
-                isCorrect = java.util.Arrays.equals(userParts, correctParts);
+                isCorrect = userParts.equals(correctParts);
             } else {
                 // 对于单选题、判断题等，使用不区分大小写的比较
                 isCorrect = correctAnswer.equalsIgnoreCase(userAnswerTrimmed);
@@ -552,39 +558,39 @@ public class ExamServiceImpl implements ExamService {
     @Override
     public Map<String, Object> getStudyTimeStats(User user, Integer days) {
         Map<String, Object> stats = new HashMap<>();
-        
+
         // 默认7天
         if (days == null || days <= 0) {
             days = 7;
         }
-        
+
         // 计算开始时间
         LocalDateTime endDate = LocalDateTime.now();
         LocalDateTime startDate = endDate.minusDays(days);
-        
+
         // 获取指定时间范围内的学习记录
         List<StudyRecord> studyRecords = studyRecordRepository.findByUserAndDateRange(user, startDate, endDate);
-        
+
         // 计算总学习时间（秒）
         int totalTimeSpent = studyRecords.stream()
                 .filter(record -> record.getTimeSpent() != null)
                 .mapToInt(StudyRecord::getTimeSpent)
                 .sum();
-        
+
         // 计算平均每天学习时间（秒）
         double avgDailyTime = days > 0 ? (double) totalTimeSpent / days : 0;
-        
+
         // 计算答题数量
         long totalAnswers = studyRecords.size();
-        
+
         // 计算正确答题数量
         long correctAnswers = studyRecords.stream()
                 .filter(record -> Boolean.TRUE.equals(record.getIsCorrect()))
                 .count();
-        
+
         // 计算正确率
         double correctRate = totalAnswers > 0 ? (double) correctAnswers * 100 / totalAnswers : 0;
-        
+
         // 按日期分组统计每日学习时间
         Map<String, Integer> dailyStats = new HashMap<>();
         for (StudyRecord record : studyRecords) {
@@ -593,7 +599,7 @@ public class ExamServiceImpl implements ExamService {
                 dailyStats.put(dateKey, dailyStats.getOrDefault(dateKey, 0) + record.getTimeSpent());
             }
         }
-        
+
         // 构建返回结果
         stats.put("totalTimeSpent", totalTimeSpent); // 总学习时间（秒）
         stats.put("totalTimeSpentHours", totalTimeSpent / 3600.0); // 总学习时间（小时）
@@ -604,7 +610,7 @@ public class ExamServiceImpl implements ExamService {
         stats.put("correctRate", correctRate); // 正确率（百分比）
         stats.put("days", days); // 统计天数
         stats.put("dailyStats", dailyStats); // 每日学习时间统计
-        
+
         return stats;
     }
 }

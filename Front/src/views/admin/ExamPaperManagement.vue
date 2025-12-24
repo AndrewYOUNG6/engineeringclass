@@ -73,7 +73,6 @@
                 <button class="publish-btn" @click="publishPaper(paper)">发布</button>
               </template>
               <template v-else-if="paper.status === 'PUBLISHED'">
-                <button class="stats-btn" @click="showPaperStats(paper)">查看统计</button>
                 <button class="unpublish-btn" @click="unpublishPaper(paper)">撤销发布</button>
                 <button class="disable-btn" @click="disablePaper(paper)">禁用</button>
               </template>

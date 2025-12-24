@@ -4,7 +4,6 @@ import com.example.computerscience.annotation.LogOperation;
 import com.example.computerscience.entity.ExamSession;
 import com.example.computerscience.entity.Question;
 import com.example.computerscience.entity.User;
-import com.example.computerscience.entity.ExamPaper;
 import com.example.computerscience.dto.ExamPaperDTO;
 import com.example.computerscience.service.ExamPaperService;
 import com.example.computerscience.service.ExamService;
@@ -50,9 +49,7 @@ public class ExamController {
         Map<String, Object> response = new HashMap<>();
         try {
             User user = getUser(userIdStr);
-            List<ExamPaper> papers = examPaperService.getAccessiblePapers(user);
-            List<ExamPaperDTO> dtos = papers.stream().map(ExamPaperDTO::new)
-                    .collect(java.util.stream.Collectors.toList());
+            List<ExamPaperDTO> dtos = examPaperService.getAccessiblePapers(user);
 
             response.put("success", true);
             response.put("data", dtos);

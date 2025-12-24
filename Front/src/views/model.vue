@@ -178,86 +178,71 @@
                 </div>
                 
                 <div class="recommendation-cards-grid">
-                  <!-- Card 1: Daily Question -->
+                  <!-- Card 1: Random Challenge -->
                   <div class="recommendation-card daily-question-card">
                     <div class="card-header">
-                      <h4>📝 每日一题</h4>
+                      <h4>🎲 随机挑战</h4>
                     </div>
                     <div class="card-body">
-                      <div v-if="dailyQuestion" class="question-preview">
-                        <p class="question-text">{{ dailyQuestion.content?.substring(0, 60) }}...</p>
-                        <div class="question-meta">
-                          <span class="difficulty-badge" :class="'difficulty-' + (dailyQuestion.difficulty || 'medium')">
-                            {{ dailyQuestion.difficulty || '中等' }}
-                          </span>
-                          <span class="knowledge-tag">{{ dailyQuestion.knowledgePoint || '数据结构' }}</span>
+                      <div v-if="dailyQuestion" class="real-content-box">
+                        <div class="q-tag">{{ dailyQuestion.knowledgePoint || '核心知识' }}</div>
+                        <p class="q-text">{{ dailyQuestion.content }}</p>
+                        <div class="q-meta">
+                          <span>难度: {{ dailyQuestion.difficulty || '中等' }}</span>
+                          <span>类型: {{ dailyQuestion.questionType || '单选题' }}</span>
                         </div>
                       </div>
                       <div v-else class="empty-placeholder">
-                        <i class="fas fa-book-reader"></i>
-                        <p>暂无每日一题</p>
+                        <i class="fas fa-dice"></i>
+                        <p>努力挑选题目中...</p>
                       </div>
-                      <button v-if="dailyQuestion" class="card-action-btn" @click="startDailyQuestion">
-                        <i class="fas fa-play-circle"></i> 开始答题
+                      <button class="card-action-btn" @click="switchPage('exam-simulation')">
+                        <i class="fas fa-play-circle"></i> 开始挑战
                       </button>
                     </div>
                   </div>
 
                   <!-- Card 2: Featured Resources -->
-                  <div class="recommendation-card featured-resources-card">
+                  <div class="recommendation-card featured-resources-card" @click="switchPage('learning-resources')" style="cursor: pointer;">
                     <div class="card-header">
                       <h4>⭐ 精选资源</h4>
                     </div>
                     <div class="card-body">
-                      <div v-if="featuredResources && featuredResources.length > 0" class="resource-mini-list">
-                        <div 
-                          v-for="res in featuredResources.slice(0, 3)" 
-                          :key="res.id" 
-                          class="resource-mini-item"
-                          @click="previewResource(res)"
-                        >
-                          <div class="resource-mini-icon" :class="getIconColorClass(res.subject)">
-                            <i :class="getResourceTypeIcon(res)"></i>
-                          </div>
-                          <div class="resource-mini-info">
-                            <h5>{{ res.title }}</h5>
-                            <span class="view-count"><i class="fas fa-eye"></i> {{ res.viewCount || 0 }}</span>
-                          </div>
-                        </div>
-                      </div>
+                      <ul v-if="recommendedResources.length > 0" class="resource-mini-list">
+                        <li v-for="res in recommendedResources.slice(0, 3)" :key="res.id">
+                          <i :class="getResourceTypeIcon(res)"></i>
+                          <span class="res-title">{{ res.title }}</span>
+                        </li>
+                      </ul>
                       <div v-else class="empty-placeholder">
-                        <i class="fas fa-star"></i>
-                        <p>暂无精选资源</p>
+                        <i class="fas fa-book"></i>
+                        <p>点击浏览学习资源</p>
                       </div>
+                      <button class="card-action-btn" @click.stop="switchPage('learning-resources')">
+                        <i class="fas fa-arrow-right"></i> 浏览更多
+                      </button>
                     </div>
                   </div>
 
                   <!-- Card 3: Hot Discussions -->
-                  <div class="recommendation-card hot-discussions-card">
+                  <div class="recommendation-card hot-discussions-card" @click="switchPage('qa')" style="cursor: pointer;">
                     <div class="card-header">
                       <h4>🔥 热门讨论</h4>
                     </div>
                     <div class="card-body">
-                      <div v-if="hotDiscussions && hotDiscussions.length > 0" class="discussion-mini-list">
-                        <div 
-                          v-for="discussion in hotDiscussions.slice(0, 3)" 
-                          :key="discussion.id" 
-                          class="discussion-mini-item"
-                          @click="viewDiscussion(discussion)"
-                        >
-                          <div class="discussion-mini-info">
-                            <h5>{{ discussion.title || discussion.content?.substring(0, 30) }}</h5>
-                            <div class="discussion-stats">
-                              <span><i class="fas fa-comment"></i> {{ discussion.answerCount || 0 }}</span>
-                              <span><i class="fas fa-clock"></i> {{ formatTime(discussion.createdAt) }}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                      <ul v-if="hotDiscussions.length > 0" class="discussion-mini-list">
+                        <li v-for="q in hotDiscussions.slice(0, 3)" :key="q.id">
+                          <span class="disc-title-small">{{ q.title }}</span>
+                          <span class="disc-count">{{ q.answerCount }} 回答</span>
+                        </li>
+                      </ul>
                       <div v-else class="empty-placeholder">
                         <i class="fas fa-comments"></i>
-                        <p>暂无热门讨论</p>
+                        <p>点击查看学习讨论</p>
                       </div>
+                      <button class="card-action-btn" @click.stop="switchPage('qa')">
+                        <i class="fas fa-arrow-right"></i> 进入社区
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -2319,6 +2304,8 @@ export default {
           startCarousel();
           fetchRecommendedResources();
           fetchPersonalizedRecommendations(); // 加载个性化推荐
+          fetchHotDiscussions(); // 加载热门讨论
+          fetchDailyQuestion(); // 加载每日挑战题目
           if (userInfo.value) {
              fetchReviewPlan();
              // Initialize score trend chart
@@ -2328,24 +2315,6 @@ export default {
           generateCalendar();
           calculateDaysUntilExam();
           
-          // Initialize recommendation cards with mock data
-          dailyQuestion.value = {
-            content: '请简述快速排序的基本思想和时间复杂度分析',
-            difficulty: '中等',
-            knowledgePoint: '排序算法'
-          }
-          
-          featuredResources.value = [
-            { id: 1, title: '数据结构精讲', subject: '数据结构', type: 'video', viewCount: 1234 },
-            { id: 2, title: 'OS核心概念', subject: '操作系统', type: 'document', viewCount: 856 },
-            { id: 3, title: '网络协议解析', subject: '计算机网络', type: 'exercise', viewCount: 621 }
-          ]
-          
-          hotDiscussions.value = [
-            { id: 1, title: '如何高效复习数据结构?', answerCount: 12, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
-            { id: 2, title: '操作系统的重点章节', answerCount: 8, createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000) },
-            { id: 3, title: '算法题解题技巧分享', answerCount: 15, createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000) }
-          ]
       }
       
       // 使用nextTick确保DOM完全渲染后再初始化图表
@@ -2677,6 +2646,31 @@ export default {
         // Navigate or start review session
         // For now, just go to wrong questions page
         switchPage('wrong-questions');
+    }
+
+    // 获取热门讨论
+    const fetchHotDiscussions = async () => {
+      try {
+        const response = await fetch('/api/qa/questions?type=hot&page=0&size=3')
+        const data = await response.json()
+        if (data.success) {
+          hotDiscussions.value = data.data || []
+        }
+      } catch (error) {
+        console.error('Failed to fetch hot discussions', error)
+      }
+    }
+
+    // 获取随机题目（每日挑战）
+    const fetchDailyQuestion = async () => {
+      try {
+        const response = await apiClient.get('/api/questions/random')
+        if (response.data.success) {
+          dailyQuestion.value = response.data.data
+        }
+      } catch (error) {
+        console.error('Failed to fetch daily question', error)
+      }
     }
 
 
@@ -10064,5 +10058,95 @@ body {
     height: 4px;
     background: var(--primary-color);
     border-radius: 50%;
+}
+
+/* New Content Styles for Recommendation Cards */
+.real-content-box {
+  background: #f8fafc;
+  padding: 1.2rem;
+  border-radius: 0.8rem;
+  border: 1px dashed #cbd5e0;
+  margin-bottom: 1rem;
+  flex: 1;
+}
+
+.q-tag {
+  display: inline-block;
+  background: #ebf4ff;
+  color: #5a67d8;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+
+.q-text {
+  font-size: 0.95rem;
+  color: #2d3748;
+  line-height: 1.5;
+  margin-bottom: 0.8rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.q-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #718096;
+}
+
+.res-title {
+  font-weight: 600;
+  color: #2d3748;
+  font-size: 0.95rem;
+}
+
+.disc-title-small {
+  font-weight: 600;
+  color: #2d3748;
+  display: block;
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.95rem;
+}
+
+.disc-count {
+  font-size: 0.8rem;
+  color: #718096;
+}
+
+.resource-mini-list, .discussion-mini-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex: 1;
+}
+
+.resource-mini-list li, .discussion-mini-list li {
+  list-style: none;
+  padding: 0.8rem;
+  background: #f8fafc;
+  border-radius: 0.8rem;
+  margin-bottom: 0.6rem;
+  transition: all 0.2s;
+  border: 1px solid #edf2f7;
+}
+
+.resource-mini-list li:hover, .discussion-mini-list li:hover {
+  background: #edf2f7;
+  transform: translateX(3px);
+}
+
+.resource-mini-list li i {
+  color: var(--primary-color);
+  margin-right: 0.8rem;
+  width: 20px;
+  text-align: center;
 }
 </style>

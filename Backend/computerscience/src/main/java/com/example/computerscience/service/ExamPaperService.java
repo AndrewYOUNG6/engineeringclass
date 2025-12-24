@@ -99,5 +99,5 @@ public interface ExamPaperService {
     /**
      * 获取用户可访问的试卷
      */
-    List<ExamPaper> getAccessiblePapers(User user);
+    List<ExamPaperDTO> getAccessiblePapers(User user);
 }

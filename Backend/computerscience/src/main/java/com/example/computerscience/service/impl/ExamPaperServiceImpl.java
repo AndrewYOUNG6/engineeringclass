@@ -283,9 +283,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
 
     @Override
     @Cacheable(value = "examPapers", key = "'accessible_' + #user.id")
-    public List<ExamPaper> getAccessiblePapers(User user) {
-        // Keeping entities for this one as it's often used for internal logic/session
-        // creation
-        return examPaperRepository.findAccessiblePapers(user);
+    public List<ExamPaperDTO> getAccessiblePapers(User user) {
+        return examPaperRepository.findAccessiblePapers(user).stream()
+                .map(ExamPaperDTO::new)
+                .collect(Collectors.toList());
     }
 }

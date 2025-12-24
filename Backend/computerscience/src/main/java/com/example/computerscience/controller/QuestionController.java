@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import javax.servlet.http.HttpServletRequest;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -27,14 +28,15 @@ public class QuestionController {
 
     @Autowired
     private UserService userService;
-    
+
     private static final Logger logger = LogUtils.getLogger(QuestionController.class);
-    
+
     /**
      * 获取客户端IP地址
      */
     private String getClientIpAddress(HttpServletRequest request) {
-        if (request == null) return "unknown";
+        if (request == null)
+            return "unknown";
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("Proxy-Client-IP");
@@ -71,7 +73,7 @@ public class QuestionController {
             @RequestParam(required = false) String keyword) {
 
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 验证分页参数
             if (page < 0) {
@@ -79,26 +81,26 @@ public class QuestionController {
                 response.put("message", "页码不能为负数，页码必须大于等于0");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             if (size <= 0) {
                 response.put("success", false);
                 response.put("message", "每页大小必须大于0");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             if (size > 100) {
                 response.put("success", false);
                 response.put("message", "每页大小不能超过100");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 验证用户认证和权限
             if (userIdStr == null || userIdStr.trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "请先登录");
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             }
-            
+
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
@@ -106,7 +108,7 @@ public class QuestionController {
             Page<Question> questionPage;
             if (keyword != null && !keyword.trim().isEmpty()) {
                 String trimmedKeyword = keyword.trim();
-                
+
                 // 验证搜索关键词安全性
                 try {
                     XssSanitizer.validateSearchKeyword(trimmedKeyword);
@@ -115,7 +117,7 @@ public class QuestionController {
                     response.put("message", e.getMessage());
                     return ResponseEntity.badRequest().body(response);
                 }
-                
+
                 questionPage = questionService.searchQuestions(trimmedKeyword, PageRequest.of(page, size));
             } else {
                 questionPage = questionService.getAllQuestions(PageRequest.of(page, size));
@@ -127,15 +129,16 @@ public class QuestionController {
             response.put("totalElements", questionPage.getTotalElements());
             response.put("currentPage", page);
             response.put("pageSize", size);
-            
+
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             // 处理业务异常（用户未登录、权限不足等）
             logger.error("获取题目列表失败", e);
             response.put("success", false);
             response.put("message", e.getMessage());
-            
-            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
@@ -178,26 +181,26 @@ public class QuestionController {
             HttpServletRequest request) {
         String clientIp = getClientIpAddress(request);
         Map<String, Object> response = new HashMap<>();
-        
+
         // 检查认证
         if (userIdStr == null || userIdStr.trim().isEmpty()) {
             response.put("success", false);
             response.put("message", "请先登录");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
-        
+
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
 
-            LogUtils.info(logger, "创建题目: userId={}, questionType={}, ip={}", 
-                user.getId(), question.getQuestionType(), clientIp);
+            LogUtils.info(logger, "创建题目: userId={}, questionType={}, ip={}",
+                    user.getId(), question.getQuestionType(), clientIp);
 
             Question created = questionService.createQuestion(question, user);
-            
-            LogUtils.info(logger, "题目创建成功: questionId={}, userId={}, ip={}", 
-                created.getId(), user.getId(), clientIp);
-            
+
+            LogUtils.info(logger, "题目创建成功: questionId={}, userId={}, ip={}",
+                    created.getId(), user.getId(), clientIp);
+
             response.put("success", true);
             response.put("data", created);
             return ResponseEntity.ok(response);
@@ -205,8 +208,9 @@ public class QuestionController {
             LogUtils.error(logger, "创建题目失败: userId={}, ip={}", userIdStr, clientIp, e);
             response.put("success", false);
             response.put("message", e.getMessage());
-            
-            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
@@ -227,14 +231,14 @@ public class QuestionController {
             @PathVariable Long id,
             @RequestBody Question question) {
         Map<String, Object> response = new HashMap<>();
-        
+
         // 检查认证
         if (userIdStr == null || userIdStr.trim().isEmpty()) {
             response.put("success", false);
             response.put("message", "请先登录");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
-        
+
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
@@ -246,8 +250,9 @@ public class QuestionController {
         } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
-            
-            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
@@ -266,14 +271,14 @@ public class QuestionController {
             @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
             @PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
-        
+
         // 检查认证
         if (userIdStr == null || userIdStr.trim().isEmpty()) {
             response.put("success", false);
             response.put("message", "请先登录");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
-        
+
         try {
             User user = getAuthenticatedUser(userIdStr);
             checkPermission(user);
@@ -284,8 +289,9 @@ public class QuestionController {
         } catch (RuntimeException e) {
             response.put("success", false);
             response.put("message", e.getMessage());
-            
-            if (e.getMessage() != null && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
+
+            if (e.getMessage() != null
+                    && (e.getMessage().contains("not logged in") || e.getMessage().contains("not found"))) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             } else if (e.getMessage() != null && e.getMessage().contains("Unauthorized")) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
@@ -295,6 +301,29 @@ public class QuestionController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "删除题目失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * 获取随机题目 (用于首页每日挑战)
+     */
+    @GetMapping("/random")
+    public ResponseEntity<Map<String, Object>> getRandomQuestion() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<Question> questions = questionService.getRandomQuestions(1);
+            if (questions != null && !questions.isEmpty()) {
+                response.put("success", true);
+                response.put("data", questions.get(0));
+            } else {
+                response.put("success", false);
+                response.put("message", "暂无题目");
+            }
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取随机题目失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }

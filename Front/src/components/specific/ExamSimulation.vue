@@ -904,18 +904,18 @@ export default {
       try {
         const response = await apiClient.get('/api/exam/papers')
         if (response.data.success) {
-           mockExams.value = response.data.data.map(p => ({
-             id: p.id,
-             title: p.title,
-             subject: p.subject || '未分类',
-             difficulty: 'medium', // Default
-             questionCount: p.paperQuestions ? p.paperQuestions.length : 0,
-             duration: (p.duration || 90) + '分钟',
-             durationRaw: p.duration || 90,
-             totalScore: p.totalScore,
-             participants: 0,
-             averageScore: 0
-           }))
+            mockExams.value = response.data.data.map(p => ({
+              id: p.id,
+              title: p.title,
+              subject: p.subject || '未分类',
+              difficulty: p.difficulty || 'medium',
+              questionCount: p.questionCount || 0,
+              duration: (p.duration || 90) + '分钟',
+              durationRaw: p.duration || 90,
+              totalScore: p.totalScore || 0,
+              participants: p.participants || 0,
+              averageScore: p.averageScore || 0
+            }))
         } else {
           alert('加载试卷列表失败: ' + (response.data.message || '未知错误'))
         }
@@ -1515,7 +1515,14 @@ export default {
         
         let isCorrect = false
         if (isObjective && userAns && correctAns) {
-          isCorrect = String(userAns).trim().toUpperCase() === String(correctAns).trim().toUpperCase()
+          const type = (q.questionType || '').toUpperCase()
+          if (type === 'MULTIPLE_CHOICE' || type === 'MULTIPLE') {
+            const userParts = String(userAns).split(',').map(s => s.trim().toUpperCase()).filter(s => s).sort()
+            const correctParts = String(correctAns).split(',').map(s => s.trim().toUpperCase()).filter(s => s).sort()
+            isCorrect = JSON.stringify(userParts) === JSON.stringify(correctParts)
+          } else {
+            isCorrect = String(userAns).trim().toUpperCase() === String(correctAns).trim().toUpperCase()
+          }
         } else if (!isObjective) {
           isCorrect = true
         }
