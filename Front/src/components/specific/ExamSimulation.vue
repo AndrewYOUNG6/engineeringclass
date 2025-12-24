@@ -590,13 +590,13 @@
           
           <div class="exam-footer">
             <div class="exam-stats">
-              <span class="stat-item">
-                <i class="fas fa-users"></i>
-                {{ exam.participants }}人参加
+              <span class="stat-item" :class="exam.isPublic ? 'status-open' : 'status-closed'">
+                <i :class="exam.isPublic ? 'fas fa-unlock' : 'fas fa-lock'"></i>
+                {{ exam.isPublic ? '已开考' : '未开考' }}
               </span>
               <span class="stat-item">
-                <i class="fas fa-star"></i>
-                {{ exam.averageScore }}分平均分
+                <i class="fas fa-clock"></i>
+                {{ exam.duration }}
               </span>
             </div>
             <button 
@@ -610,126 +610,52 @@
       </div>
     </div>
 
-    <!-- 考试统计视图 -->
-    <!-- 考试统计视图 -->
-    <div v-if="!isTakingExam && !isShowingResult && activeTab === 'stats'" class="exam-stats-view">
-      <div class="stats-header">
-        <h3 class="stats-title">考试统计</h3>
-        <div class="stats-period">
-          <select v-model="statsPeriod" class="period-select">
-            <option value="week">近一周</option>
-            <option value="month">近一月</option>
-            <option value="quarter">近三月</option>
-            <option value="year">近一年</option>
-          </select>
-        </div>
+    <!-- 考试历史记录视图 -->
+    <div v-if="!isTakingExam && !isShowingResult && activeTab === 'history'" class="exam-history-view">
+      <div class="history-header">
+        <h3 class="history-title">
+          <i class="fas fa-history"></i> 考试历史记录
+        </h3>
       </div>
-
-      <div class="stats-content">
-        <div class="stats-cards">
-          <div class="stat-card">
-            <div class="stat-icon bg-blue">
-              <i class="fas fa-file-alt"></i>
+      <div class="history-list">
+        <div 
+          v-for="(exam, index) in examHistory" 
+          :key="exam.id"
+          class="history-item"
+          :class="{'passed': exam.score >= exam.passScore}"
+        >
+          <div class="history-number">{{ index + 1 }}</div>
+          <div class="history-content">
+            <div class="history-header">
+              <h4 class="history-exam-title">{{ exam.paperTitle }}</h4>
+              <span class="history-status" :class="exam.score >= exam.passScore ? 'status-pass' : 'status-fail'">
+                {{ exam.score >= exam.passScore ? '通过' : '未通过' }}
+              </span>
             </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ examStats.totalExams }}</div>
-              <div class="stat-label">总考试数</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-green">
-              <i class="fas fa-check-circle"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ examStats.completedExams }}</div>
-              <div class="stat-label">已完成</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-orange">
-              <i class="fas fa-chart-line"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ examStats.averageScore }}分</div>
-              <div class="stat-label">平均分</div>
-            </div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-icon bg-purple">
-              <i class="fas fa-trophy"></i>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ examStats.highestScore }}分</div>
-              <div class="stat-label">最高分</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="charts-container">
-          <div class="chart-card">
-            <h4 class="chart-title">成绩趋势</h4>
-            <div class="chart-wrapper">
-              <div id="score-trend-chart" class="chart"></div>
-            </div>
-          </div>
-          
-          <div class="chart-card">
-            <h4 class="chart-title">科目分布</h4>
-            <div class="chart-wrapper">
-              <div id="subject-distribution-chart" class="chart"></div>
+            <div class="history-details">
+              <div class="history-detail-item">
+                <i class="fas fa-star"></i>
+                <span>得分：<strong>{{ exam.score }}</strong> / {{ exam.totalScore }}</span>
+              </div>
+              <div class="history-detail-item">
+                <i class="fas fa-chart-bar"></i>
+                <span>正确率：<strong>{{ exam.correctRate }}%</strong></span>
+              </div>
+              <div class="history-detail-item">
+                <i class="fas fa-clock"></i>
+                <span>用时：{{ exam.duration }}</span>
+              </div>
+              <div class="history-detail-item">
+                <i class="fas fa-calendar"></i>
+                <span>{{ exam.date }}</span>
+              </div>
             </div>
           </div>
         </div>
         
-        <!-- 考试历史记录列表 -->
-        <div class="exam-history-section">
-          <h3 class="history-title">
-            <i class="fas fa-history"></i> 考试历史记录
-          </h3>
-          <div class="history-list">
-            <div 
-              v-for="(exam, index) in examHistory" 
-              :key="exam.id"
-              class="history-item"
-              :class="{'passed': exam.score >= exam.passScore}"
-            >
-              <div class="history-number">{{ index + 1 }}</div>
-              <div class="history-content">
-                <div class="history-header">
-                  <h4 class="history-exam-title">{{ exam.paperTitle }}</h4>
-                  <span class="history-status" :class="exam.score >= exam.passScore ? 'status-pass' : 'status-fail'">
-                    {{ exam.score >= exam.passScore ? '通过' : '未通过' }}
-                  </span>
-                </div>
-                <div class="history-details">
-                  <div class="history-detail-item">
-                    <i class="fas fa-star"></i>
-                    <span>得分：<strong>{{ exam.score }}</strong> / {{ exam.totalScore }}</span>
-                  </div>
-                  <div class="history-detail-item">
-                    <i class="fas fa-chart-bar"></i>
-                    <span>正确率：<strong>{{ exam.correctRate }}%</strong></span>
-                  </div>
-                  <div class="history-detail-item">
-                    <i class="fas fa-clock"></i>
-                    <span>用时：{{ exam.duration }}</span>
-                  </div>
-                  <div class="history-detail-item">
-                    <i class="fas fa-calendar"></i>
-                    <span>{{ exam.date }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-           <div v-if="examHistory.length === 0" class="empty-history">
-              <i class="fas fa-inbox"></i>
-              <p>暂无考试记录</p>
-            </div>
-          </div>
+        <div v-if="examHistory.length === 0" class="empty-history">
+          <i class="fas fa-inbox"></i>
+          <p>暂无考试记录</p>
         </div>
       </div>
     </div>
@@ -759,28 +685,8 @@
       </div>
 
       <div class="analysis-content">
-        <div class="wrong-questions-summary">
-          <div class="summary-card">
-            <h4 class="summary-title">错题概览</h4>
-            <div class="summary-stats">
-              <div class="stat-item">
-                <div class="stat-number">{{ wrongQuestionsStats.total }}</div>
-                <div class="stat-desc">总错题数</div>
-              </div>
-              <div class="stat-item">
-                <div class="stat-number">{{ wrongQuestionsStats.correctRate }}%</div>
-                <div class="stat-desc">正确率</div>
-              </div>
-              <div class="stat-item">
-                <div class="stat-number">{{ wrongQuestionsStats.recent }}</div>
-                <div class="stat-desc">最近错题</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <div class="wrong-questions-list">
-          <h4 class="list-title">高频错题</h4>
+          <h4 class="list-title">错题列表</h4>
           <div class="questions-container">
             <div 
               v-for="question in wrongQuestions" 
@@ -791,14 +697,18 @@
                 <div class="question-meta">
                   <span class="subject-tag">{{ question.subject }}</span>
                   <span class="type-tag">{{ getQuestionTypeText(question.type) }}</span>
-                  <span class="error-rate">{{ question.errorRate }}%错误率</span>
                 </div>
                 <div class="question-actions">
-                  <button class="action-btn">
-                    <i class="fas fa-redo"></i> 重做
+                  <button class="action-btn answer-toggle-btn" @click="toggleAnswer(question.id)">
+                    <i :class="question.showAnswer ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                    {{ question.showAnswer ? '隐藏答案' : '显示答案' }}
                   </button>
-                  <button class="action-btn">
-                    <i class="fas fa-bookmark"></i> 收藏
+                  <button class="action-btn" @click="toggleWrongQuestionFavorite(question.id)" :class="{ 'favorited': question.favorite }">
+                    <i :class="question.favorite ? 'fas fa-bookmark' : 'far fa-bookmark'"></i> 
+                    {{ question.favorite ? '已收藏' : '收藏' }}
+                  </button>
+                  <button class="action-btn delete-btn" @click="deleteWrongQuestion(question.id)">
+                    <i class="fas fa-trash"></i> 删除
                   </button>
                 </div>
               </div>
@@ -813,8 +723,15 @@
                     {{ String.fromCharCode(65 + index) }}. {{ option }}
                   </div>
                 </div>
-                <div class="correct-answer">
-                  <strong>正确答案:</strong> {{ question.correctAnswer }}
+                <div class="answer-section" v-if="question.showAnswer">
+                  <div class="correct-answer">
+                    <i class="fas fa-check-circle"></i>
+                    <strong>正确答案：</strong> {{ question.correctAnswer }}
+                  </div>
+                  <div class="answer-hint">
+                    <i class="fas fa-info-circle"></i>
+                    请自己查看答案并核对，加深印象
+                  </div>
                 </div>
               </div>
             </div>
@@ -842,7 +759,6 @@ export default {
     const selectedSubject = ref('')
     const difficultyFilter = ref('')
     const searchQuery = ref('')
-    const statsPeriod = ref('month')
     const analysisSubject = ref('')
     const analysisType = ref('')
 
@@ -877,19 +793,15 @@ export default {
 
     const examTabs = ref([
       { id: 'list', name: '试卷列表' },
-      { id: 'stats', name: '考试统计' },
+      { id: 'history', name: '考试历史' },
       { id: 'analysis', name: '错题分析' }
     ])
 
     const switchTab = (tabId) => {
       activeTab.value = tabId
-      // 在切换到统计或分析标签时重新获取数据和渲染图表
-      if (tabId === 'stats') {
-        fetchExamStats()
+      // 在切换到历史或分析标签时重新获取数据
+      if (tabId === 'history') {
         fetchExamHistory()
-        nextTick(() => {
-          initCharts()
-        })
       } else if (tabId === 'analysis') {
         fetchWrongQuestions()
         nextTick(() => {
@@ -913,8 +825,7 @@ export default {
               duration: (p.duration || 90) + '分钟',
               durationRaw: p.duration || 90,
               totalScore: p.totalScore || 0,
-              participants: p.participants || 0,
-              averageScore: p.averageScore || 0
+              isPublic: p.isPublic || false
             }))
         } else {
           alert('加载试卷列表失败: ' + (response.data.message || '未知错误'))
@@ -934,13 +845,6 @@ export default {
       })
     })
 
-    const examStats = ref({
-      totalExams: 0,
-      completedExams: 0,
-      averageScore: 0,
-      highestScore: 0
-    })
-
     const wrongQuestionsStats = ref({
       total: 0,
       correctRate: 0,
@@ -951,29 +855,8 @@ export default {
 
     const examHistory = ref([])
 
-    const isLoadingStats = ref(false)
     const isLoadingWrongQuestions = ref(false)
 
-    // 获取考试统计数据
-    const fetchExamStats = async () => {
-      try {
-        isLoadingStats.value = true
-        const response = await apiClient.get('/api/exam/stats')
-        if (response.data.success) {
-          const stats = response.data.data
-          examStats.value = {
-            totalExams: stats.totalExams || 0,
-            completedExams: stats.finishedExams || 0,
-            averageScore: Math.round(stats.averageScore || 0),
-            highestScore: stats.highestScore || 0
-          }
-        }
-      } catch (error) {
-        console.error('获取考试统计失败:', error)
-      } finally {
-        isLoadingStats.value = false
-      }
-    }
     
     // 获取考试历史记录
     const fetchExamHistory = async () => {
@@ -986,13 +869,18 @@ export default {
             const duration = Math.round((endTime - startTime) / 60000) // minutes
             const durationStr = duration < 60 ? `${duration}分钟` : `${Math.floor(duration/60)}小时${duration%60}分钟`
             
+            const totalScore = session.paper?.totalScore || 100
+            const userScore = session.totalScore || 0
+            const passScore = Math.round(totalScore * 0.6) // 60%及格
+            const correctRate = totalScore > 0 ? Math.round((userScore / totalScore) * 100) : 0
+            
             return {
               id: session.id,
               paperTitle: session.paper?.title || '未知试卷',
-              score: session.totalScore || 0,
-              totalScore: session.paper?.totalScore || 100,
-              passScore: session.paper?.passScore || 60,
-              correctRate: Math.round(session.correctRate || 0),
+              score: userScore,
+              totalScore: totalScore,
+              passScore: passScore,
+              correctRate: correctRate,
               duration: durationStr,
               date: startTime.toLocaleString('zh-CN', { 
                 year: 'numeric', 
@@ -1026,14 +914,19 @@ export default {
         // 获取错题列表
         const mistakesResponse = await apiClient.get('/api/mistakes')
         if (mistakesResponse.data.success) {
+          // 从 localStorage 读取收藏的错题ID列表
+          const favoriteMistakes = JSON.parse(localStorage.getItem('favoriteMistakes') || '[]')
+          
           wrongQuestions.value = mistakesResponse.data.data.map(mistake => ({
-            id: mistake.id,
+            id: mistake.id, // MistakeReview ID
+            questionId: mistake.question?.id, // Question ID
             subject: mistake.question?.knowledgePoint || '未分类',
             type: mistake.question?.questionType?.toLowerCase() || 'single',
             content: mistake.question?.content || '',
             options: mistake.question?.options || null,
             correctAnswer: mistake.question?.correctAnswer || '',
-            errorRate: mistake.errorCount || 0
+            showAnswer: false,  // 默认不显示答案
+            favorite: favoriteMistakes.includes(mistake.id)  // 从 localStorage 同步收藏状态
           }))
         }
       } catch (error) {
@@ -1079,87 +972,13 @@ export default {
     }
 
     const initCharts = () => {
-      // 初始化成绩趋势图表
-      const scoreTrendChartElement = document.getElementById('score-trend-chart')
-      if (scoreTrendChartElement) {
-        const scoreTrendChart = echarts.init(scoreTrendChartElement)
-        scoreTrendChart.setOption({
-          tooltip: {
-            trigger: 'axis'
-          },
-          xAxis: {
-            type: 'category',
-            data: ['1月', '2月', '3月', '4月', '5月']
-          },
-          yAxis: {
-            type: 'value',
-            name: '分数'
-          },
-          series: [{
-            data: [65, 72, 68, 75, 72.5],
-            type: 'line',
-            smooth: true,
-            itemStyle: {
-              color: '#0a84ff'
-            },
-            areaStyle: {
-              color: 'rgba(10, 132, 255, 0.1)'
-            }
-          }]
-        })
-      }
-
-      // 初始化科目分布图表
-      const subjectDistributionChartElement = document.getElementById('subject-distribution-chart')
-      if (subjectDistributionChartElement) {
-        const subjectDistributionChart = echarts.init(subjectDistributionChartElement)
-        subjectDistributionChart.setOption({
-          tooltip: {
-            trigger: 'item'
-          },
-          legend: {
-            bottom: '0%',
-            left: 'center'
-          },
-          series: [{
-            name: '科目分布',
-            type: 'pie',
-            radius: ['40%', '70%'],
-            avoidLabelOverlap: false,
-            itemStyle: {
-              borderRadius: 10,
-              borderColor: '#fff',
-              borderWidth: 2
-            },
-            label: {
-              show: false,
-              position: 'center'
-            },
-            emphasis: {
-              label: {
-                show: true,
-                fontSize: 18,
-                fontWeight: 'bold'
-              }
-            },
-            labelLine: {
-              show: false
-            },
-            data: [
-              { value: 35, name: '数据结构' },
-              { value: 25, name: '操作系统' },
-              { value: 20, name: '计算机网络' },
-              { value: 15, name: '数据库' },
-              { value: 5, name: '算法' }
-            ]
-          }]
-        })
-      }
+      // Charts removed - now using simple stat cards
+      // If needed in future, chart initialization code can be added here
     }
 
     onMounted(() => {
       fetchExams();
-      fetchExamStats();
+      fetchExamHistory(); // 添加获取考试历史记录
       fetchWrongQuestions();
       // 初始化图表
       nextTick(() => {
@@ -1203,35 +1022,42 @@ export default {
       }
     ])
 
-    // 随机考试方法
-    const startRandomExam = async (subject) => {
-      if (isLoadingRandom.value) return  // Prevent double-click
-      
+    // 随机考试方法 - 从现有试卷中随机选择
+    const startRandomExam = async (subjectKey) => {
       try {
-        isLoadingRandom.value = true
+        // 1. 按科目筛选试卷
+        let availableExams = mockExams.value
         
-        const response = await apiClient.post('/api/exam/random', {
-          subject: subject
-        })
+        // 如果指定了科目，进行筛选
+        if (subjectKey) {
+          availableExams = mockExams.value.filter(exam => {
+            // 匹配科目名称或试卷标题包含科目关键词
+            return exam.subject === subjectKey || 
+                   exam.title.includes(subjectKey) ||
+                   exam.subject.includes(subjectKey)
+          })
+        }
         
-        if (response.data.success) {
-          const session = response.data.data
-          // Check if examPaper exists in the response
-          const paperId = session.examPaper?.id || session.paper?.id
-          if (paperId) {
-            await startExam(paperId)
-          } else {
-            alert('考试创建成功，但无法获取试卷信息')
-          }
-        } else {
-          alert('创建随机考试失败: ' + (response.data.message || '未知错误'))
+        // 2. 检查是否有可用试卷
+        if (availableExams.length === 0) {
+          alert('该科目暂无可用试卷，请选择其他科目或在试卷列表中选择')
+          return
+        }
+        
+        // 3. 随机选择一个试卷
+        const randomIndex = Math.floor(Math.random() * availableExams.length)
+        const selectedExam = availableExams[randomIndex]
+        
+        // 4. 显示确认对话框
+        const confirmMsg = `🎲 随机挑战\n\n随机选中：${selectedExam.title}\n科目：${selectedExam.subject}\n题目数：${selectedExam.questionCount}题\n时长：${selectedExam.duration}\n总分：${selectedExam.totalScore}分\n\n确定开始考试吗？`
+        
+        if (confirm(confirmMsg)) {
+          // 5. 开始考试
+          await startExam(selectedExam.id)
         }
       } catch (error) {
-        console.error('创建随机考试失败:', error)
-        const errorMsg = error.response?.data?.message || error.message || '未知错误'
-        alert('创建随机考试失败: ' + errorMsg)
-      } finally {
-        isLoadingRandom.value = false
+        console.error('随机挑战失败:', error)
+        alert('随机挑战失败，请稍后重试: ' + (error.message || '未知错误'))
       }
     }
 
@@ -1482,10 +1308,11 @@ export default {
           type: record.question?.questionType || 'UNKNOWN',
           content: record.question?.content || '',
           knowledgePoint: record.question?.knowledgePoint || '',
-          correct: record.isCorrect || false,
+          correct: record.isCorrect === true,  // 明确检查是否为true
           score: record.score || 0,
           userAnswer: record.userAnswer || '',
-          correctAnswer: record.question?.correctAnswer || ''
+          correctAnswer: record.question?.correctAnswer || '',
+          reviewId: record.id  // 保存reviewId用于删除
         }))
       } else {
         // Fallback: generate from currentQuestions
@@ -1675,13 +1502,11 @@ export default {
       selectedSubject,
       difficultyFilter,
       searchQuery,
-      statsPeriod,
       analysisSubject,
       analysisType,
       examTabs,
       mockExams,
       filteredExams,
-      examStats,
       wrongQuestionsStats,
       wrongQuestions,
       examHistory,
@@ -1733,7 +1558,75 @@ export default {
       confirmSubmit,
       cancelSubmit,
       nextQuestion,
-      prevQuestion
+      prevQuestion,
+      toggleAnswer: (questionId) => {
+        const question = wrongQuestions.value.find(q => q.id === questionId)
+        if (question) {
+          question.showAnswer = !question.showAnswer
+        }
+      },
+      toggleWrongQuestionFavorite: async (mistakeId) => {
+        try {
+          // 找到对应的错题
+          const wrongQuestion = wrongQuestions.value.find(q => q.id === mistakeId)
+          if (!wrongQuestion) {
+            alert('未找到该错题')
+            return
+          }
+
+          // 切换收藏状态
+          wrongQuestion.favorite = !wrongQuestion.favorite
+
+          // 确保题目已添加到错题本（如果还没有）
+          // 由于错题分析中的题目已经来自错题本，这里主要是更新收藏状态
+          // 收藏状态是前端管理的，所以只需要更新本地状态即可
+          
+          if (wrongQuestion.favorite) {
+            // 如果收藏，提示用户可以在错题本的"我的收藏"中查看
+            // 由于错题本中的收藏是前端本地管理的，我们需要通过某种方式同步
+            // 这里我们使用 localStorage 来存储收藏的题目ID
+            const favoriteMistakes = JSON.parse(localStorage.getItem('favoriteMistakes') || '[]')
+            if (!favoriteMistakes.includes(mistakeId)) {
+              favoriteMistakes.push(mistakeId)
+              localStorage.setItem('favoriteMistakes', JSON.stringify(favoriteMistakes))
+            }
+            alert('已收藏！您可以在错题本的"我的收藏"中查看')
+          } else {
+            // 取消收藏
+            const favoriteMistakes = JSON.parse(localStorage.getItem('favoriteMistakes') || '[]')
+            const index = favoriteMistakes.indexOf(mistakeId)
+            if (index > -1) {
+              favoriteMistakes.splice(index, 1)
+              localStorage.setItem('favoriteMistakes', JSON.stringify(favoriteMistakes))
+            }
+            alert('已取消收藏')
+          }
+        } catch (error) {
+          console.error('收藏操作失败:', error)
+          alert('收藏操作失败，请稍后重试')
+        }
+      },
+      deleteWrongQuestion: async (questionId) => {
+        if (!confirm('确定要删除这道错题吗？')) {
+          return
+        }
+        try {
+          // questionId is actually the mistake review ID in wrongQuestions list
+          const response = await apiClient.delete(`/api/mistakes/${questionId}`)
+          if (response.data.success) {
+            // Remove from local list
+            wrongQuestions.value = wrongQuestions.value.filter(q => q.id !== questionId)
+            alert('已删除该错题')
+            // Refresh stats
+            fetchWrongQuestions()
+          } else {
+            alert('删除失败: ' + (response.data.message || '未知错误'))
+          }
+        } catch (error) {
+          console.error('删除错题失败:', error)
+          alert('删除失败: ' + (error.response?.data?.message || error.message))
+        }
+      }
     }
   }
 }
@@ -1948,118 +1841,35 @@ export default {
   font-size: 1.6rem;
 }
 
-/* 考试统计样式 */
-.exam-stats-view {
+/* 考试历史记录样式 */
+.exam-history-view {
   background: white;
   border-radius: 1.6rem;
   padding: 2rem;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
-.stats-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 3rem;
+.exam-history-view .history-header {
+  margin-bottom: 2rem;
 }
 
-.stats-title {
+.exam-history-view .history-title {
   font-size: 2rem;
   color: #1a1a1a;
-}
-
-.period-select {
-  padding: 0.8rem 1.2rem;
-  border: 1px solid #eaecef;
-  border-radius: 0.8rem;
-  font-size: 1.4rem;
-  background: white;
-}
-
-.stats-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(25rem, 1fr));
-  gap: 2rem;
-  margin-bottom: 3rem;
-}
-
-.stat-card {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 2rem;
-  background: #f7f9fa;
-  border-radius: 1.2rem;
+  gap: 1rem;
 }
 
-.stat-icon {
-  width: 6rem;
-  height: 6rem;
-  border-radius: 1.2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.4rem;
-  color: white;
+/* Status indicators for exam open/closed */
+.status-open {
+  color: #34c759;
+  font-weight: 600;
 }
 
-.bg-blue {
-  background: linear-gradient(135deg, #0a84ff, #0b61a4);
-}
-
-.bg-green {
-  background: linear-gradient(135deg, #52c41a, #3aab0d);
-}
-
-.bg-orange {
-  background: linear-gradient(135deg, #faad14, #d99500);
-}
-
-.bg-purple {
-  background: linear-gradient(135deg, #722ed1, #531dab);
-}
-
-.stat-info {
-  flex: 1;
-}
-
-.stat-value {
-  font-size: 2.4rem;
-  font-weight: bold;
-  color: #1a1a1a;
-  margin-bottom: 0.5rem;
-}
-
-.stat-label {
-  font-size: 1.4rem;
-  color: #666;
-}
-
-.charts-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(40rem, 1fr));
-  gap: 2rem;
-}
-
-.chart-card {
-  background: #f7f9fa;
-  border-radius: 1.2rem;
-  padding: 2rem;
-}
-
-.chart-title {
-  font-size: 1.8rem;
-  margin-bottom: 1.5rem;
-  color: #1a1a1a;
-}
-
-.chart-wrapper {
-  height: 30rem;
-}
-
-.chart {
-  width: 100%;
-  height: 100%;
+.status-closed {
+  color: #ff3b30;
+  font-weight: 600;
 }
 
 /* 错题分析样式 */
@@ -2193,6 +2003,15 @@ export default {
   background: #e1e5ea;
 }
 
+.delete-btn {
+  background: #ffe5e5;
+  color: #ff3b30;
+}
+
+.delete-btn:hover {
+  background: #ffcccc;
+}
+
 .question-content {
   padding-top: 1.5rem;
   border-top: 1px solid #eaecef;
@@ -2218,13 +2037,53 @@ export default {
   font-size: 1.4rem;
 }
 
-.correct-answer {
-  padding: 1rem;
-  background: rgba(82, 196, 26, 0.1);
+.answer-section {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: #f0f9ff;
+  border-left: 3px solid #0a84ff;
   border-radius: 0.6rem;
-  font-size: 1.4rem;
+}
+
+.correct-answer {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.5rem;
   color: #52c41a;
   font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.correct-answer i {
+  font-size: 1.6rem;
+}
+
+.answer-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.3rem;
+  color: #666;
+  font-style: italic;
+  padding: 0.8rem;
+  background: #fff3cd;
+  border-radius: 0.4rem;
+}
+
+.answer-hint i {
+  color: #ff9800;
+  font-size: 1.4rem;
+}
+
+.answer-toggle-btn {
+  background: #e6f7ff !important;
+  color: #0a84ff !important;
+  border: 1px solid #91d5ff !important;
+}
+
+.answer-toggle-btn:hover {
+  background: #bae7ff !important;
 }
 
 /* Taking Exam Styles */
