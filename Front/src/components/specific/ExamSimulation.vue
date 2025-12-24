@@ -1301,7 +1301,10 @@ export default {
       
       // Generate details from studyRecords if available
       let details = []
-      if (objResult.studyRecords && Array.isArray(objResult.studyRecords)) {
+      if (objResult.details && Array.isArray(objResult.details)) {
+        // 优先使用后端返回的完整 details (包含正确答案)
+        details = objResult.details
+      } else if (objResult.studyRecords && Array.isArray(objResult.studyRecords)) {
         details = objResult.studyRecords.map((record, index) => ({
           questionNumber: index + 1,
           questionId: record.question?.id || record.questionId,
