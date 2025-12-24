@@ -38,4 +38,9 @@ public interface ExamPaperQuestionRepository extends JpaRepository<ExamPaperQues
      * 统计试卷中的题目数量
      */
     long countByExamPaper(ExamPaper examPaper);
+
+    /**
+     * 根据试卷ID统计题目数量（优化查询性能）
+     */
+    int countByExamPaperId(Long paperId);
 }

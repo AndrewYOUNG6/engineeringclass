@@ -100,4 +100,9 @@ public interface ExamPaperService {
      * 获取用户可访问的试卷
      */
     List<ExamPaperDTO> getAccessiblePapers(User user);
+
+    /**
+     * 获取试卷的题目数量（优化性能，避免加载完整题目列表）
+     */
+    Integer getQuestionCountByPaperId(Long paperId);
 }

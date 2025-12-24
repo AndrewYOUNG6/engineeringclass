@@ -54,17 +54,10 @@ public class ExamPaperDTO {
         }
 
         this.difficulty = paper.getDifficulty();
-        // Null check for paperQuestions to avoid LazyInitializationException if not
-        // loaded
-        if (paper.getPaperQuestions() != null) {
-            try {
-                this.questionCount = paper.getPaperQuestions().size();
-            } catch (Exception e) {
-                this.questionCount = 0; // Fallback if lazy loading fails
-            }
-        } else {
-            this.questionCount = 0;
-        }
+
+        // 性能优化：列表页不加载题目计数，避免懒加载导致的N+1查询问题
+        // 如需题目计数，应在详情页单独查询或使用专门的查询方法
+        this.questionCount = 0;
 
         // Mock data for expensive stats (to be replaced by real aggregation later if
         // needed)

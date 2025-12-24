@@ -288,4 +288,11 @@ public class ExamPaperServiceImpl implements ExamPaperService {
                 .map(ExamPaperDTO::new)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    @Cacheable(value = "examPapers", key = "'questionCount_' + #paperId")
+    public Integer getQuestionCountByPaperId(Long paperId) {
+        // 使用COUNT查询，不加载完整的题目列表，性能更优
+        return examPaperQuestionRepository.countByExamPaperId(paperId);
+    }
 }
