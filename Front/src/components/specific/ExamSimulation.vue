@@ -617,6 +617,100 @@
           <i class="fas fa-history"></i> 考试历史记录
         </h3>
       </div>
+      
+      <!-- 统计面板 -->
+      <div class="exam-statistics-panel" v-if="examStatistics">
+        <div class="stats-grid">
+          <div class="stat-card stat-primary">
+            <div class="stat-icon">
+              <i class="fas fa-file-alt"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem !important; font-weight: 700 !important; color: #1a1a1a !important; display: block !important; opacity: 1 !important; visibility: visible !important;">
+                {{ examStatistics.completedExamCount !== undefined ? examStatistics.completedExamCount : '加载中' }}
+              </div>
+              <div class="stat-label">已完成试卷</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-success">
+            <div class="stat-icon">
+              <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem !important; font-weight: 700 !important; color: #1a1a1a !important; display: block !important; opacity: 1 !important; visibility: visible !important;">
+                {{ examStatistics.accuracyRate !== undefined ? (examStatistics.accuracyRate).toFixed(1) + '%' : '加载中' }}
+              </div>
+              <div class="stat-label">总体正确率</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-warning">
+            <div class="stat-icon">
+              <i class="fas fa-star"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem !important; font-weight: 700 !important; color: #1a1a1a !important; display: block !important; opacity: 1 !important; visibility: visible !important;">
+                {{ examStatistics.averageScore !== undefined ? (examStatistics.averageScore).toFixed(1) : '加载中' }}
+              </div>
+              <div class="stat-label">平均分</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-danger">
+            <div class="stat-icon">
+              <i class="fas fa-trophy"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem !important; font-weight: 700 !important; color: #1a1a1a !important; display: block !important; opacity: 1 !important; visibility: visible !important;">
+                {{ examStatistics.highestScore !== undefined ? examStatistics.highestScore : '加载中' }}
+              </div>
+              <div class="stat-label">最高分</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-secondary">
+            <div class="stat-icon">
+              <i class="fas fa-arrow-down"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem !important; font-weight: 700 !important; color: #1a1a1a !important; display: block !important; opacity: 1 !important; visibility: visible !important;">
+                {{ examStatistics.lowestScore !== undefined ? examStatistics.lowestScore : '加载中' }}
+              </div>
+              <div class="stat-label">最低分</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-info">
+            <div class="stat-icon">
+              <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value" style="font-size: 3.2rem; font-weight: 700; color: #1a1a1a; display: block;">{{ examStatistics.totalQuestions || 0 }}</div>
+              <div class="stat-label">累计答题数</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 科目统计 -->
+        <div class="subject-stats" v-if="examStatistics.subjectStatistics && examStatistics.subjectStatistics.length > 0">
+          <h4 class="subject-stats-title"><i class="fas fa-book"></i> 各科目表现</h4>
+          <div class="subject-stats-list">
+            <div 
+              v-for="subjectStat in examStatistics.subjectStatistics" 
+              :key="subjectStat.subject"
+              class="subject-stat-item"
+            >
+              <div class="subject-name">{{ subjectStat.subject }}</div>
+              <div class="subject-details">
+                <span class="subject-count">{{ subjectStat.examCount }}次考试</span>
+                <span class="subject-avg">平均分: {{ (subjectStat.averageScore || 0).toFixed(1) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
       <div class="history-list">
         <div 
           v-for="(exam, index) in examHistory" 
@@ -802,6 +896,7 @@ export default {
       // 在切换到历史或分析标签时重新获取数据
       if (tabId === 'history') {
         fetchExamHistory()
+        fetchExamStatistics()  // 同时获取统计数据
       } else if (tabId === 'analysis') {
         fetchWrongQuestions()
         nextTick(() => {
@@ -854,9 +949,33 @@ export default {
     const wrongQuestions = ref([])
 
     const examHistory = ref([])
+    
+    // 考试统计数据
+    const examStatistics = ref(null)
 
     const isLoadingWrongQuestions = ref(false)
 
+    
+    // 获取考试统计数据
+    const fetchExamStatistics = async () => {
+      try {
+        console.log('开始获取考试统计数据...')
+        const response = await apiClient.get('/api/exam/statistics')
+        console.log('API响应:', response.data)
+        if (response.data.success) {
+          examStatistics.value = response.data.data
+          console.log('统计数据已加载:', examStatistics.value)
+          console.log('最高分:', examStatistics.value?.highestScore)
+          console.log('最低分:', examStatistics.value?.lowestScore)
+          console.log('平均分:', examStatistics.value?.averageScore)
+        } else {
+          console.error('API返回失败:', response.data.message)
+        }
+      } catch (error) {
+        console.error('获取考试统计失败:', error)
+        console.error('错误详情:', error.response?.data)
+      }
+    }
     
     // 获取考试历史记录
     const fetchExamHistory = async () => {
@@ -1513,6 +1632,8 @@ export default {
       wrongQuestionsStats,
       wrongQuestions,
       examHistory,
+      examStatistics,
+      fetchExamStatistics,
       switchTab,
       getDifficultyText,
       getQuestionTypeText,
@@ -3637,5 +3758,146 @@ export default {
 
 .btn-back:hover {
   background: #e6e8eb;
+}
+
+/* 统计面板样式 */
+.exam-statistics-panel {
+  margin-bottom: 30px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.stat-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #fff;
+}
+
+.stat-primary .stat-icon {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stat-success .stat-icon {
+  background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+}
+
+.stat-warning .stat-icon {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.stat-danger .stat-icon {
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+.stat-secondary .stat-icon {
+  background: linear-gradient(135deg, #a8c0ff 0%, #3f2b96 100%);
+}
+
+.stat-info .stat-icon {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.stat-content {
+  flex: 1;
+}
+
+.stat-value {
+  font-size: 3.2rem !important;
+  font-weight: 700 !important;
+  color: #1a1a1a !important;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+  display: block;
+}
+
+.stat-label {
+  font-size: 1.4rem;
+  color: #666;
+  font-weight: 500;
+  display: block;
+}
+
+.subject-stats {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.subject-stats-title {
+  font-size: 16px;
+  color: #2c3e50;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subject-stats-title i {
+  color: #667eea;
+  font-size: 18px;
+}
+
+.subject-stats-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.subject-stat-item {
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 3px solid #667eea;
+  transition: background 0.2s;
+}
+
+.subject-stat-item:hover {
+  background: #e9ecef;
+}
+
+.subject-name {
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.subject-details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.subject-count,
+.subject-avg {
+  display: inline-block;
 }
 </style>

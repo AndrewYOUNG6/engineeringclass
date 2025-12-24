@@ -82,4 +82,21 @@ public interface ExamSessionRepository extends JpaRepository<ExamSession, Long> 
      * 根据试卷ID和状态查找考试会话
      */
     List<ExamSession> findByPaperIdAndStatus(Long paperId, ExamSession.ExamStatus status);
+    
+    /**
+     * 统计用户参与的所有考试记录（包括进行中和已完成）
+     */
+    @Query("SELECT es FROM ExamSession es WHERE es.user = :user ORDER BY es.startTime DESC")
+    List<ExamSession> findAllByUser(@Param("user") User user);
+    
+    /**
+     * 统计用户按科目分组的考试数据
+     */
+    @Query("SELECT ep.subject as subject, " +
+           "COUNT(es) as examCount, " +
+           "AVG(es.totalScore) as avgScore " +
+           "FROM ExamSession es JOIN es.paper ep " +
+           "WHERE es.user = :user AND es.status = 'FINISHED' " +
+           "GROUP BY ep.subject")
+    List<Object[]> getUserExamStatsBySubject(@Param("user") User user);
 }

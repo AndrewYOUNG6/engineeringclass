@@ -182,4 +182,12 @@ public interface StudyRecordRepository extends JpaRepository<StudyRecord, Long> 
                      "GROUP BY CAST(sr.answeredAt AS date) " +
                      "ORDER BY CAST(sr.answeredAt AS date) DESC")
        List<Object[]> getUserStudyTrend(@Param("user") User user, @Param("startDate") LocalDateTime startDate);
+
+       /**
+        * 统计某次考试的正确题数和总题数
+        */
+       @Query("SELECT COUNT(sr) as totalQuestions, " +
+                     "SUM(CASE WHEN sr.isCorrect = true THEN 1 ELSE 0 END) as correctQuestions " +
+                     "FROM StudyRecord sr WHERE sr.examSessionId = :examSessionId")
+       Object getExamSessionStats(@Param("examSessionId") Long examSessionId);
 }
