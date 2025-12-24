@@ -621,6 +621,8 @@ public class ResourceService {
         cacheService.delete("all_published_resources");
         cacheService.delete("all_resources_including_drafts");
         cacheService.deletePopularResourcesCache();
+        // 清除管理员资源列表缓存
+        cacheService.deleteAdminResourcesCache();
     }
     
     /**

@@ -309,6 +309,31 @@ public class CacheService {
         delete("question:detail:" + questionId);
     }
 
+    // 管理员资源列表缓存（分页）
+    public void setAdminResourcesCache(int page, int size, Object pageData) {
+        set("admin:resources:" + page + ":" + size, pageData, 300); // 5分钟过期
+    }
+
+    public Object getAdminResourcesCache(int page, int size) {
+        return get("admin:resources:" + page + ":" + size);
+    }
+
+    public void deleteAdminResourcesCache() {
+        // 删除所有管理员资源列表缓存
+        if (isRedisAvailable()) {
+            try {
+                // 删除常见分页组合的缓存
+                for (int page = 0; page < 20; page++) {
+                    for (int size = 10; size <= 100; size += 10) {
+                        delete("admin:resources:" + page + ":" + size);
+                    }
+                }
+            } catch (Exception e) {
+                logger.warn("删除管理员资源列表缓存失败: {}", e.getMessage());
+            }
+        }
+    }
+
     public void clearAllCache() {
         if (isRedisAvailable()) {
             try {

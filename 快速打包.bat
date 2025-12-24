@@ -8,8 +8,10 @@ echo.
 REM 设置变量
 set "SOURCE_DIR=%~dp0"
 set "OUTPUT_DIR=%SOURCE_DIR%.."
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set datetime=%%I
-set "TIMESTAMP=%datetime:~0,8%_%datetime:~8,6%"
+
+REM 使用 PowerShell 获取时间戳（替代 wmic）
+for /f "tokens=*" %%I in ('powershell -Command "Get-Date -Format \"yyyyMMdd_HHmmss\""') do set TIMESTAMP=%%I
+
 set "PACKAGE_NAME=研途项目-镜像文件-v%TIMESTAMP%"
 set "PACKAGE_PATH=%OUTPUT_DIR%\%PACKAGE_NAME%"
 set "ZIP_FILE=%OUTPUT_DIR%\%PACKAGE_NAME%.zip"
@@ -181,12 +183,11 @@ echo ### Linux/Mac 用户
 echo 1. 解压本压缩包
 echo 2. 确保已安装 Docker 和 Docker Compose
 echo 3. 在终端中执行：
-echo    ```bash
+echo
 echo    cd software
 echo    chmod +x start.sh
 echo    ./start.sh
-echo    ```
-echo 4. 等待服务启动完成
+echo    echo 4. 等待服务启动完成
 echo 5. 在浏览器中访问 http://localhost:3000
 echo.
 echo ## 文件结构
@@ -211,7 +212,9 @@ echo.
 
 echo [5/5] 压缩打包文件...
 echo   正在压缩，请稍候...
-powershell -Command "Compress-Archive -Path '%PACKAGE_PATH%' -DestinationPath '%ZIP_FILE%' -Force" 2>nul
+
+REM 使用 PowerShell 压缩，处理路径中的中文字符
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $packagePath='%PACKAGE_PATH%'; $zipFile='%ZIP_FILE%'; if (Test-Path $zipFile) { Remove-Item $zipFile -Force }; Compress-Archive -Path $packagePath -DestinationPath $zipFile -Force; if (Test-Path $zipFile) { Write-Host '压缩成功' } else { Write-Host '压缩失败'; exit 1 }" 2>nul
 
 if exist "%ZIP_FILE%" (
     echo.
@@ -239,6 +242,11 @@ if exist "%ZIP_FILE%" (
     echo.
     echo [错误] 压缩失败，请检查错误信息
     echo 打包目录已保留在: %PACKAGE_PATH%
+    echo.
+    echo 可能的原因：
+    echo 1. PowerShell 执行策略限制
+    echo 2. 路径中包含特殊字符
+    echo 3. 磁盘空间不足
 )
 
 echo.

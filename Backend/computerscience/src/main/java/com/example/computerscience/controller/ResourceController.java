@@ -1268,4 +1268,87 @@ public class ResourceController {
         return response;
     }
 
+    /**
+     * 管理员获取所有已发布资源（分页）
+     * 权限：仅管理员可访问
+     * 注意：只返回已发布的资源，不包括草稿
+     * 
+     * @param page 页码（从0开始，默认0）
+     * @param size 每页数量（默认20）
+     * @return 包含分页资源列表的响应
+     */
+    @GetMapping("/admin/all")
+    @PreAuthorize("hasAnyRole('ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAllPublishedResourcesForAdmin(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 验证分页参数
+            if (page < 0) {
+                response.put("success", false);
+                response.put("message", "页码不能为负数");
+                return ResponseEntity.badRequest().body(response);
+            }
+            if (size <= 0 || size > 100) {
+                response.put("success", false);
+                response.put("message", "每页大小必须在1-100之间");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 尝试从Redis缓存获取
+            @SuppressWarnings("unchecked")
+            Map<String, Object> cachedPageData = cacheService != null ? 
+                (Map<String, Object>) cacheService.getAdminResourcesCache(page, size) : null;
+            if (cachedPageData != null) {
+                logger.debug("从Redis缓存获取管理员资源列表: page={}, size={}", page, size);
+                response.put("success", true);
+                response.put("message", "获取学习资源成功（缓存）");
+                response.put("data", cachedPageData);
+                return ResponseEntity.ok(response);
+            }
+            
+            // 缓存未命中，从数据库查询
+            logger.debug("缓存未命中，从数据库查询管理员资源列表: page={}, size={}", page, size);
+            
+            // 构建分页参数，按创建时间倒序
+            Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
+            Pageable pageable = PageRequest.of(page, size, sort);
+            
+            // 查询已发布的资源（不包括草稿）
+            Page<Resource> resourcePage = resourceRepository.findByStatus("PUBLISHED", pageable);
+            
+            // 构建响应数据
+            Map<String, Object> pageData = new HashMap<>();
+            pageData.put("content", resourcePage.getContent());
+            pageData.put("totalElements", resourcePage.getTotalElements());
+            pageData.put("totalPages", resourcePage.getTotalPages());
+            pageData.put("number", resourcePage.getNumber());
+            pageData.put("size", resourcePage.getSize());
+            pageData.put("first", resourcePage.isFirst());
+            pageData.put("last", resourcePage.isLast());
+            
+            // 存入Redis缓存（5分钟过期）
+            if (cacheService != null) {
+                cacheService.setAdminResourcesCache(page, size, pageData);
+                logger.info("管理员资源列表已存入Redis缓存: page={}, size={}, total={}", 
+                    page, size, resourcePage.getTotalElements());
+            }
+            
+            response.put("success", true);
+            response.put("message", "获取学习资源成功");
+            response.put("data", pageData);
+            
+            logger.info("管理员获取已发布资源: page={}, size={}, total={}", 
+                page, size, resourcePage.getTotalElements());
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("管理员获取学习资源失败", e);
+            response.put("success", false);
+            response.put("message", "获取学习资源失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
 }
