@@ -92,7 +92,7 @@ public class QaQuestionService {
                 return Optional.of(cachedQuestion);
             }
         }
-        
+        //1111
         // 2. 缓存未命中，从数据库查询（使用 JOIN FETCH 加载用户信息）
         LogUtils.debug(logger, "缓存未命中，从数据库查询问题详情: questionId={}", id);
         Optional<QaQuestion> question = qaQuestionRepository.findByIdWithUser(id);
