@@ -4047,7 +4047,7 @@ export default {
       return ['video', 'image', 'document'].includes(type)
     }
     
-    // 预览资源
+    // 预览资源 - 改为路由跳转到详情页面
     const previewResource = async (resource) => {
       if (!resource || !resource.id) {
         console.error('预览资源失败：资源信息不完整', resource)
@@ -4058,8 +4058,8 @@ export default {
       recordResourceView(resource).catch(error => {
         console.error('浏览量统计失败:', error)
       })
-      selectedResource.value = resource
-      showResourcePreview.value = true
+      // 改为路由跳转，而不是弹窗
+      router.push(`/resource/${resource.id}`)
     }
     
     // 下载资源

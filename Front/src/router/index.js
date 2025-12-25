@@ -26,6 +26,7 @@ import Technical from '../views/support/Technical.vue'
 import Terms from '../views/support/Terms.vue'
 import UserProfile from '../views/UserProfile.vue'
 import QuestionDetail from '../views/QuestionDetail.vue'
+import ResourceDetail from '../views/ResourceDetail.vue'
 
 const routes = [
     {
@@ -61,6 +62,11 @@ const routes = [
         path: '/question/:id',
         name: 'QuestionDetail',
         component: QuestionDetail
+    },
+    {
+        path: '/resource/:id',
+        name: 'ResourceDetail',
+        component: ResourceDetail
     },
     {
         path: '/instructor',

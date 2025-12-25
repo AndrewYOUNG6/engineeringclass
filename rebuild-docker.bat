@@ -69,26 +69,26 @@ if not exist .env (
 )
 echo.
 
-REM Step 1: Clean up
-echo [1/4] Stopping containers and cleaning up images...
-echo Executing: !DC_CMD! -f !COMPOSE_FILE! down --rmi local --remove-orphans
-!DC_CMD! -f !COMPOSE_FILE! down --rmi local --remove-orphans
+REM Step 1: Stop and remove containers (keep images)
+echo [1/3] Stopping and removing containers (keeping images)...
+echo Executing: !DC_CMD! -f !COMPOSE_FILE! down --remove-orphans
+!DC_CMD! -f !COMPOSE_FILE! down --remove-orphans
 if !errorlevel! neq 0 (
     echo [WARN] Non-fatal error during cleanup, continuing...
 ) else (
-    echo [OK] Cleanup complete.
+    echo [OK] Containers stopped and removed.
 )
 echo.
 
-REM Step 2: Rebuild
-echo [2/4] Rebuilding images (no cache)...
-echo This may take a few minutes...
+REM Step 2: Recreate containers (rebuild only if needed)
+echo [2/3] Recreating containers...
+echo This will use existing images if available, or build if needed...
 echo.
-!DC_CMD! -f !COMPOSE_FILE! build --no-cache
+!DC_CMD! -f !COMPOSE_FILE! up -d --force-recreate --build
 if !errorlevel! neq 0 (
     echo.
     echo ========================================
-    echo   [ERROR] Build Failed
+    echo   [ERROR] Container Recreation Failed
     echo ========================================
     echo.
     echo Troubleshooting:
@@ -100,26 +100,11 @@ if !errorlevel! neq 0 (
     exit /b 1
 )
 echo.
-echo [OK] Build successful.
+echo [OK] Containers recreated successfully.
 echo.
 
-REM Step 3: Start services
-echo [3/4] Starting services...
-!DC_CMD! -f !COMPOSE_FILE! up -d
-if !errorlevel! neq 0 (
-    echo.
-    echo ========================================
-    echo   [ERROR] Startup Failed
-    echo ========================================
-    echo.
-    pause
-    exit /b 1
-)
-echo [OK] Services started.
-echo.
-
-REM Wait for services
-echo [4/4] Waiting for services to initialize (15s)...
+REM Step 3: Wait for services
+echo [3/3] Waiting for services to initialize (15s)...
 timeout /t 15 /nobreak >nul
 echo.
 
