@@ -1,8 +1,10 @@
 package com.example.computerscience.service;
 
 import com.example.computerscience.entity.QaQuestion;
+import com.example.computerscience.entity.QaAnswer;
 import com.example.computerscience.entity.User;
 import com.example.computerscience.repository.QaQuestionRepository;
+import com.example.computerscience.repository.QaAnswerRepository;
 import com.example.computerscience.log.LogUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -28,6 +30,9 @@ public class QaQuestionService {
     
     @Autowired
     private QaQuestionRepository qaQuestionRepository;
+    
+    @Autowired
+    private QaAnswerRepository qaAnswerRepository;
     
     @Autowired
     private ViewCountService viewCountService;
@@ -88,9 +93,9 @@ public class QaQuestionService {
             }
         }
         
-        // 2. 缓存未命中，从数据库查询
+        // 2. 缓存未命中，从数据库查询（使用 JOIN FETCH 加载用户信息）
         LogUtils.debug(logger, "缓存未命中，从数据库查询问题详情: questionId={}", id);
-        Optional<QaQuestion> question = qaQuestionRepository.findById(id);
+        Optional<QaQuestion> question = qaQuestionRepository.findByIdWithUser(id);
         
         // 3. 存入 Redis 缓存（1小时过期）
         if (question.isPresent() && cacheService != null) {
@@ -273,6 +278,22 @@ public class QaQuestionService {
     public void deleteQuestion(Long questionId) {
         LogUtils.info(logger, "删除问题: questionId={}", questionId);
         try {
+            // 先加载问题实体，确保 JPA 能处理所有关联数据（包括标签表）
+            Optional<QaQuestion> questionOpt = qaQuestionRepository.findById(questionId);
+            if (!questionOpt.isPresent()) {
+                LogUtils.warn(logger, "问题不存在，无需删除: questionId={}", questionId);
+                return;
+            }
+            
+            QaQuestion question = questionOpt.get();
+            
+            // 先删除所有关联的回答，避免外键约束冲突
+            List<QaAnswer> answers = qaAnswerRepository.findByQuestionIdOrderByCreatedAtAsc(questionId);
+            if (!answers.isEmpty()) {
+                LogUtils.info(logger, "删除问题关联的回答: questionId={}, answerCount={}", questionId, answers.size());
+                qaAnswerRepository.deleteAll(answers);
+            }
+            
             // 清除相关缓存
             if (cacheService != null) {
                 cacheService.deleteQaQuestionDetailCache(questionId);
@@ -281,7 +302,8 @@ public class QaQuestionService {
                 LogUtils.info(logger, "问题删除，已清除相关缓存: questionId={}", questionId);
             }
             
-            qaQuestionRepository.deleteById(questionId);
+            // 删除问题实体（JPA 会自动删除 @ElementCollection 关联的标签表数据）
+            qaQuestionRepository.delete(question);
             LogUtils.info(logger, "问题删除成功: questionId={}", questionId);
         } catch (Exception e) {
             LogUtils.error(logger, "删除问题失败: questionId={}", questionId, e);

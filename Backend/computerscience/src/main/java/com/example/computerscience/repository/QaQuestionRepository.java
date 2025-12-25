@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Q&A问答Repository
@@ -108,5 +109,12 @@ public interface QaQuestionRepository extends JpaRepository<QaQuestion, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE QaQuestion q SET q.viewCount = COALESCE(q.viewCount, 0) + 1, q.updatedAt = CURRENT_TIMESTAMP WHERE q.id = :id")
     int incrementViewCount(@Param("id") Long id);
+    
+    /**
+     * 根据ID查找问题（包含用户信息）
+     * 使用 JOIN FETCH 立即加载用户信息，避免懒加载问题
+     */
+    @Query("SELECT q FROM QaQuestion q LEFT JOIN FETCH q.user WHERE q.id = :id")
+    Optional<QaQuestion> findByIdWithUser(@Param("id") Long id);
 }
 

@@ -68,7 +68,7 @@
             class="action-btn accept-btn"
             @click="acceptAnswer(answer.id)"
           >
-            <i class="fas fa-check"></i> 采纳答案
+            <i class="fas fa-check"></i> 采纳为最佳答案
           </button>
         </div>
       </div>
@@ -186,7 +186,6 @@ export default {
       // 这里可以重新加载数据或在前端排序
       // 简化处理，实际项目中可能需要重新请求数据
     }
-    
 
     
     // 编辑回答
@@ -412,6 +411,7 @@ export default {
   align-items: center;
   flex-wrap: wrap; /* 允许按钮换行，防止超出容器 */
   max-width: 100%; /* 确保不超出父容器 */
+  margin-left: 42px; /* 与头像对齐：32px头像宽度 + 10px间距 */
 }
 
 .action-btn {
@@ -477,6 +477,7 @@ export default {
   
   .answer-actions {
     flex-wrap: wrap;
+    margin-left: 0; /* 移动端不需要左边距，因为header已经是column布局 */
   }
 }
 </style>
