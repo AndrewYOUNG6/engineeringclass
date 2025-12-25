@@ -29,13 +29,6 @@
             <p>已解决</p>
           </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon bug"></div>
-          <div class="stat-info">
-            <h3>{{ feedbackStats.bugReports || 0 }}</h3>
-            <p>Bug报告</p>
-          </div>
-        </div>
       </div>
 
       <!-- 搜索和操作栏 -->
@@ -61,15 +54,7 @@
           <select v-model="statusFilter" class="filter-select">
             <option value="">全部状态</option>
             <option value="PENDING">待处理</option>
-            <option value="IN_PROGRESS">处理中</option>
             <option value="RESOLVED">已解决</option>
-            <option value="CLOSED">已关闭</option>
-          </select>
-          <select v-model="priorityFilter" class="filter-select">
-            <option value="">全部优先级</option>
-            <option value="HIGH">高</option>
-            <option value="MEDIUM">中</option>
-            <option value="LOW">低</option>
           </select>
           <button @click="refreshData" class="btn-refresh">刷新数据</button>
         </div>
@@ -80,16 +65,13 @@
         <div 
           v-for="feedback in feedbackList" 
           :key="feedback.id"
-          :class="['feedback-item', feedback.priority && feedback.priority.toLowerCase() || '']"
+          class="feedback-item"
         >
           <div class="feedback-header">
             <div class="feedback-info">
               <span class="feedback-id">#{{ feedback.id }}</span>
               <span :class="['type-badge', feedback.type && feedback.type.toLowerCase() || '']">
                 {{ formatType(feedback.type) }}
-              </span>
-              <span :class="['priority-badge', feedback.priority && feedback.priority.toLowerCase() || '']">
-                {{ formatPriority(feedback.priority) }}
               </span>
               <span :class="['status-badge', feedback.status && feedback.status.toLowerCase() || '']">
                 {{ formatStatus(feedback.status) }}
@@ -104,56 +86,31 @@
           <div class="feedback-content">
             <h4 class="feedback-title">{{ feedback.title }}</h4>
             <p class="feedback-description">{{ feedback.content }}</p>
-            <div v-if="feedback.reply" class="feedback-reply">
-              <div class="reply-header">
-                <span class="reply-label">管理员回复：</span>
-                <span class="reply-time">{{ formatDate(feedback.replyTime) }}</span>
-              </div>
-              <p class="reply-content">{{ feedback.reply }}</p>
-            </div>
           </div>
 
           <div class="feedback-actions">
             <button 
-              @click="viewFeedback(feedback)" 
-              class="btn-view"
-            >
-              查看详情
-            </button>
-            <button 
-              @click="replyFeedback(feedback)" 
-              class="btn-reply"
-              :disabled="feedback.status === 'RESOLVED' || feedback.status === 'CLOSED'"
-            >
-              回复
-            </button>
-            <button 
-              @click="updateStatus(feedback, 'IN_PROGRESS')" 
-              class="btn-progress"
-              v-if="feedback.status === 'PENDING'"
-            >
-              开始处理
-            </button>
-            <button 
               @click="updateStatus(feedback, 'RESOLVED')" 
               class="btn-resolve"
-              v-if="feedback.status === 'IN_PROGRESS'"
+              v-if="feedback.status !== 'RESOLVED'"
             >
-              标记解决
+              标记为已解决
             </button>
             <button 
-              @click="updateStatus(feedback, 'CLOSED')" 
-              class="btn-close"
-              v-if="feedback.status !== 'CLOSED'"
+              @click="deleteFeedback(feedback.id)" 
+              class="btn-delete"
             >
-              关闭
+              删除
             </button>
           </div>
+        </div>
+        <div v-if="feedbackList.length === 0" class="empty-state">
+           暂无反馈记录
         </div>
       </div>
 
       <!-- 分页 -->
-      <div class="pagination">
+      <div v-if="totalPages > 1" class="pagination">
         <button 
           @click="changePage(currentPage - 1)" 
           :disabled="currentPage <= 1"
@@ -171,35 +128,6 @@
         </button>
       </div>
     </div>
-
-    <!-- 回复对话框 -->
-    <div v-if="showReplyDialog" class="dialog-overlay" @click="closeReplyDialog">
-      <div class="dialog-content" @click.stop>
-        <div class="dialog-header">
-          <h3>回复反馈</h3>
-          <button @click="closeReplyDialog" class="btn-close">×</button>
-        </div>
-        <div class="dialog-body">
-          <div class="feedback-preview">
-            <h4>{{ currentFeedback.title }}</h4>
-            <p>{{ currentFeedback.content }}</p>
-          </div>
-          <div class="reply-form">
-            <label>回复内容：</label>
-            <textarea 
-              v-model="replyContent" 
-              placeholder="请输入回复内容..."
-              rows="4"
-              class="reply-textarea"
-            ></textarea>
-          </div>
-        </div>
-        <div class="dialog-footer">
-          <button @click="closeReplyDialog" class="btn-cancel">取消</button>
-          <button @click="submitReply" class="btn-submit">发送回复</button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -210,63 +138,28 @@ export default {
   name: 'FeedbackManagement',
   data() {
     return {
-      // 定时器
-      refreshTimer: null,
-      refreshInterval: 30000, // 30秒刷新一次
       feedbackStats: {
         total: 0,
         pending: 0,
-        resolved: 0,
-        bugReports: 0
+        resolved: 0
       },
       feedbackList: [],
       searchQuery: '',
       typeFilter: '',
       statusFilter: '',
-      priorityFilter: '',
       currentPage: 1,
       pageSize: 10,
       totalPages: 1,
       totalItems: 0,
-      showReplyDialog: false,
-      currentFeedback: {},
-      replyContent: ''
+      loading: false
     }
   },
   mounted() {
-    this.loadFeedbackStats();
-    this.loadFeedbacks();
-    // 启动定时刷新
-    this.startAutoRefresh();
-  },
-  beforeDestroy() {
-    // 清理定时器
-    if (this.refreshTimer) {
-      clearInterval(this.refreshTimer);
-    }
+    this.refreshData();
   },
   methods: {
-    // 启动自动刷新
-    startAutoRefresh() {
-      // 清理现有定时器
-      if (this.refreshTimer) {
-        clearInterval(this.refreshTimer);
-      }
-      
-      // 设置新的定时器
-      this.refreshTimer = setInterval(() => {
-        this.loadFeedbackStats();
-        this.loadFeedbacks();
-      }, this.refreshInterval);
-    },
-    
     // 手动刷新数据
     refreshData() {
-      if (this.$message && typeof this.$message === 'object' && typeof this.$message.info === 'function') {
-        this.$message.info('正在刷新数据...');
-      } else {
-        console.log('正在刷新数据...');
-      }
       this.loadFeedbackStats();
       this.loadFeedbacks();
     },
@@ -278,147 +171,64 @@ export default {
         const result = response.data;
         if (result.success) {
           this.feedbackStats = {
-            total: result.data.totalFeedback || 0,
-            pending: result.data.pendingFeedback || 0,
-            resolved: result.data.processedFeedback || 0,
-            bugReports: result.data.satisfactionRate || 0
+            total: result.data.totalCount || result.data.totalFeedback || 0,
+            pending: result.data.pendingCount || result.data.pendingFeedback || 0,
+            resolved: result.data.resolvedCount || result.data.processedFeedback || 0
           };
-        } else {
-          console.error('获取反馈统计失败:', result?.message || `HTTP错误! 状态: ${response.status}`);
-          if (this.$message && typeof this.$message.error === 'function') {
-            this.$message.error('获取反馈统计失败: ' + (result?.message || '未知错误'));
-          }
         }
       } catch (error) {
         console.error('获取反馈统计失败:', error);
-        if (this.$message && typeof this.$message.error === 'function') {
-          this.$message.error('获取反馈统计失败，请稍后重试');
-        }
       }
     },
 
     // 加载反馈列表
-  async loadFeedbacks() {
-    try {
-      this.loading = true;
-      // 构建查询参数
-      const params = new URLSearchParams();
-      if (this.searchQuery) params.append('search', this.searchQuery);
-      if (this.typeFilter) params.append('type', this.typeFilter);
-      if (this.statusFilter) params.append('status', this.statusFilter);
-      if (this.priorityFilter) params.append('priority', this.priorityFilter);
-      params.append('page', this.currentPage - 1);
-      params.append('size', this.pageSize);
+    async loadFeedbacks() {
+      try {
+        this.loading = true;
+        const params = {
+          search: this.searchQuery || undefined,
+          type: this.typeFilter || undefined,
+          status: this.statusFilter || undefined,
+          page: this.currentPage - 1,
+          size: this.pageSize
+        };
 
-      const response = await apiClient.get(`/api/feedback?${params.toString()}`);
-      const result = response.data;
-      
-      if (result.success) {
-        // 处理返回的反馈数据
-        this.feedbackList = (result.data.content || []).map(feedback => ({
-          id: feedback.id,
-          title: feedback.title,
-          content: feedback.content,
-          type: feedback.type,
-          status: feedback.status,
-          priority: feedback.priority || 'normal',
-          userName: feedback.userName || feedback.user?.username || '匿名用户',
-          userEmail: feedback.userEmail || feedback.user?.email,
-          createdAt: feedback.createdAt,
-          updatedAt: feedback.updatedAt,
-          reply: feedback.reply || null,
-          replyAt: feedback.replyAt || null,
-          replyBy: feedback.replyBy || null,
-          rating: feedback.rating || null
-        }));
+        const response = await apiClient.get('/api/feedback', { params });
+        const result = response.data;
         
-        this.totalItems = result.data.totalElements;
-        this.totalPages = result.data.totalPages;
-      } else {
-        console.error('获取反馈列表失败:', result.message);
-        if (this.$message && typeof this.$message.error === 'function') {
-          this.$message.error('获取反馈列表失败: ' + result.message);
+        if (result.success) {
+          this.feedbackList = (result.data.content || []).map(feedback => ({
+            id: feedback.id,
+            title: feedback.title,
+            content: feedback.content,
+            type: feedback.type,
+            status: feedback.status,
+            userName: feedback.userName || feedback.user?.username || '匿名用户',
+            createdAt: feedback.createdAt
+          }));
+          
+          this.totalItems = result.data.totalElements;
+          this.totalPages = result.data.totalPages;
         }
+      } catch (error) {
+        console.error('获取反馈列表失败:', error);
+        if (this.$message) this.$message.error('获取反馈列表失败');
+      } finally {
+        this.loading = false;
       }
-    } catch (error) {
-      console.error('获取反馈列表失败:', error);
-      if (this.$message && typeof this.$message.error === 'function') {
-        this.$message.error('获取反馈列表失败: ' + (error.response?.data?.message || error.message || '未知错误'));
-      }
-    } finally {
-      this.loading = false;
-    }
-  },
+    },
 
     // 搜索反馈
     searchFeedbacks() {
-      this.currentPage = 1
-      this.loadFeedbacks()
+      this.currentPage = 1;
+      this.loadFeedbacks();
     },
 
     // 切换页面
     changePage(page) {
       if (page >= 1 && page <= this.totalPages) {
-        this.currentPage = page
-        this.loadFeedbacks()
-      }
-    },
-
-    // 查看反馈详情
-    viewFeedback(feedback) {
-      console.log('查看反馈详情:', feedback)
-      this.$message({
-        message: `查看反馈详情: ${feedback.title}`,
-        type: 'info'
-      })
-    },
-
-    // 打开回复对话框
-    replyFeedback(feedback) {
-      this.currentFeedback = feedback
-      this.replyContent = feedback.reply || ''
-      this.showReplyDialog = true
-    },
-
-    // 关闭回复对话框
-    closeReplyDialog() {
-      this.showReplyDialog = false
-      this.currentFeedback = {}
-      this.replyContent = ''
-    },
-
-    // 提交回复
-    async submitReply() {
-      if (!this.replyContent || !this.replyContent.trim()) {
-        this.$message.warning('请输入回复内容');
-        return;
-      }
-
-      try {
-        const response = await apiClient.put(`/api/feedback/${this.currentFeedback.id}/reply`, {
-          reply: this.replyContent.trim(),
-          status: 'resolved'
-        });
-        
-        const result = response.data;
-        
-        if (result.success) {
-          this.$message.success('回复成功');
-          this.closeReplyDialog();
-          // 刷新列表
-          await this.loadFeedbacks();
-          this.loadFeedbackStats();
-        } else {
-          console.error('回复反馈失败:', result?.message || `HTTP错误! 状态: ${response.status}`);
-          if (this.$message && typeof this.$message.error === 'function') {
-            this.$message.error('回复反馈失败: ' + (result?.message || '未知错误'));
-          }
-        }
-      } catch (error) {
-        console.error('回复反馈失败:', error);
-        if (this.$message && typeof this.$message.error === 'function') {
-          this.$message.error('回复反馈失败: ' + (error.response?.data?.message || error.message || '未知错误'));
-        }
+        this.currentPage = page;
+        this.loadFeedbacks();
       }
     },
 
@@ -426,36 +236,32 @@ export default {
     async updateStatus(feedback, newStatus) {
       try {
         const response = await apiClient.put(`/api/feedback/${feedback.id}/status`, {
-          status: newStatus,
-          processedBy: '管理员' // 可以从登录信息获取实际管理员用户名
-        })
+          status: newStatus
+        });
         
-        const result = response.data
-        
-        if (result.success) {
-          // 更新本地状态
-          feedback.status = newStatus
-          feedback.processedBy = '管理员'
-          
-          this.$message({
-            message: '反馈状态已更新',
-            type: 'success'
-          })
-          
-          // 重新加载统计数据
-          this.loadFeedbackStats()
-        } else {
-          this.$message({
-            message: '更新反馈状态失败: ' + result.message,
-            type: 'error'
-          })
+        if (response.data.success) {
+          if (this.$message) this.$message.success('已标记为已解决');
+          this.refreshData();
         }
       } catch (error) {
-        console.error('更新反馈状态失败:', error)
-        this.$message({
-          message: '更新反馈状态失败，请稍后重试',
-          type: 'error'
-        })
+        console.error('更新反馈状态失败:', error);
+        if (this.$message) this.$message.error('操作失败');
+      }
+    },
+
+    // 删除反馈
+    async deleteFeedback(id) {
+      if (!confirm('确定要删除这条反馈吗？')) return;
+      
+      try {
+        const response = await apiClient.delete(`/api/feedback/${id}`);
+        if (response.data.success) {
+          if (this.$message) this.$message.success('删除成功');
+          this.refreshData();
+        }
+      } catch (error) {
+        console.error('删除反馈失败:', error);
+        if (this.$message) this.$message.error('删除失败');
       }
     },
 
@@ -466,51 +272,35 @@ export default {
         'FEATURE': '功能建议',
         'IMPROVEMENT': '改进建议',
         'OTHER': '其他'
-      }
-      return typeMap[type] || type
-    },
-
-    // 格式化优先级
-    formatPriority(priority) {
-      const priorityMap = {
-        'HIGH': '高',
-        'MEDIUM': '中',
-        'LOW': '低'
-      }
-      return priorityMap[priority] || priority
+      };
+      return typeMap[type] || type;
     },
 
     // 格式化状态
     formatStatus(status) {
       const statusMap = {
         'PENDING': '待处理',
-        'IN_PROGRESS': '处理中',
-        'RESOLVED': '已解决',
-        'CLOSED': '已关闭'
-      }
-      return statusMap[status] || status
+        'RESOLVED': '已解决'
+      };
+      return statusMap[status] || status;
     },
 
     // 格式化日期
     formatDate(dateString) {
-      if (!dateString) return '-'
-      const date = new Date(dateString)
-      return date.toLocaleDateString('zh-CN') + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+      if (!dateString) return '-';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('zh-CN') + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
     }
   },
 
   watch: {
     typeFilter() {
-      this.currentPage = 1
-      this.loadFeedbacks()
+      this.currentPage = 1;
+      this.loadFeedbacks();
     },
     statusFilter() {
-      this.currentPage = 1
-      this.loadFeedbacks()
-    },
-    priorityFilter() {
-      this.currentPage = 1
-      this.loadFeedbacks()
+      this.currentPage = 1;
+      this.loadFeedbacks();
     }
   }
 }
@@ -518,150 +308,145 @@ export default {
 
 <style scoped>
 .feedback-management {
-  padding: 20px;
-  background-color: #f5f7fa;
+  padding: 24px;
+  background-color: #f8fafc;
   min-height: 100vh;
 }
 
 .page-header {
-  margin-bottom: 30px;
-  padding-bottom: 20px;
-  border-bottom: 2px solid #e4e7ed;
+  margin-bottom: 32px;
 }
 
 .page-header h2 {
-  margin: 0 0 10px 0;
-  color: #303133;
-  font-size: 24px;
+  margin: 0 0 8px 0;
+  color: #1e293b;
+  font-size: 28px;
+  font-weight: 700;
 }
 
 .page-header p {
   margin: 0;
-  color: #909399;
-  font-size: 14px;
+  color: #64748b;
+  font-size: 16px;
 }
 
 .management-content {
-  max-width: 1400px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 
 /* 统计卡片 */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-  margin-bottom: 30px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-bottom: 32px;
 }
 
 .stat-card {
   background: white;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   display: flex;
   align-items: center;
-  transition: transform 0.3s;
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
+  border: 1px solid #e2e8f0;
 }
 
 .stat-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  margin-right: 15px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  margin-right: 16px;
   flex-shrink: 0;
 }
 
-.stat-icon.total {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.stat-icon.pending {
-  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-}
-
-.stat-icon.resolved {
-  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
-}
-
-.stat-icon.bug {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-}
+.stat-icon.total { background: #f1f5f9; }
+.stat-icon.pending { background: #fff1f2; }
+.stat-icon.resolved { background: #ecfdf5; }
 
 .stat-info h3 {
-  margin: 0 0 5px 0;
-  font-size: 28px;
-  color: #303133;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .stat-info p {
-  margin: 0;
-  color: #909399;
+  margin: 4px 0 0 0;
+  color: #64748b;
   font-size: 14px;
 }
 
 /* 搜索和操作栏 */
 .action-bar {
   background: white;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  margin-bottom: 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 15px;
+  gap: 16px;
+  border: 1px solid #e2e8f0;
 }
 
 .search-section {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex: 1;
-  min-width: 300px;
 }
 
 .search-input {
   flex: 1;
-  padding: 10px 15px;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
+  max-width: 400px;
+  padding: 10px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   font-size: 14px;
-  transition: border-color 0.3s;
+  transition: all 0.2s;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: #409eff;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.btn-search, .btn-refresh {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
 .btn-search {
-  padding: 10px 20px;
-  background: #409eff;
+  background: #3b82f6;
   color: white;
   border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: background 0.3s;
 }
 
-.btn-search:hover {
-  background: #66b1ff;
+.btn-search:hover { background: #2563eb; }
+
+.btn-refresh {
+  background: white;
+  color: #475569;
+  border: 1px solid #e2e8f0;
 }
+
+.btn-refresh:hover { background: #f8fafc; }
 
 .filter-section {
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 
 .filter-select {
-  padding: 10px 15px;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
+  padding: 10px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   background: white;
   font-size: 14px;
   cursor: pointer;
@@ -671,237 +456,100 @@ export default {
 .feedback-list {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  margin-bottom: 20px;
+  gap: 16px;
 }
 
 .feedback-item {
   background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  padding: 20px;
-  transition: all 0.3s;
-  border-left: 4px solid #dcdfe6;
-}
-
-.feedback-item.high {
-  border-left-color: #f56c6c;
-}
-
-.feedback-item.medium {
-  border-left-color: #e6a23c;
-}
-
-.feedback-item.low {
-  border-left-color: #67c23a;
-}
-
-.feedback-item:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  border-radius: 12px;
+  padding: 24px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .feedback-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  flex-wrap: wrap;
-  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .feedback-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .feedback-id {
   font-weight: 600;
-  color: #303133;
+  color: #64748b;
 }
 
+.type-badge, .status-badge {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.type-badge.bug { background: #fee2e2; color: #ef4444; }
+.type-badge.feature { background: #dbeafe; color: #3b82f6; }
+.status-badge.resolved { background: #d1fae5; color: #10b981; }
+.status-badge.pending { background: #fef3c7; color: #f59e0b; }
+
 .feedback-meta {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  color: #909399;
+  color: #94a3b8;
   font-size: 14px;
 }
 
-.feedback-content {
-  margin-bottom: 15px;
-}
-
 .feedback-title {
-  margin: 0 0 10px 0;
-  color: #303133;
-  font-size: 16px;
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  color: #1e293b;
 }
 
 .feedback-description {
-  margin: 0 0 15px 0;
-  color: #606266;
-  line-height: 1.5;
-}
-
-.feedback-reply {
-  background: #f5f7fa;
-  border-radius: 6px;
-  padding: 15px;
-  margin-top: 15px;
-}
-
-.reply-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.reply-label {
-  font-weight: 600;
-  color: #409eff;
-}
-
-.reply-time {
-  color: #909399;
-  font-size: 12px;
-}
-
-.reply-content {
-  margin: 0;
-  color: #606266;
-  line-height: 1.5;
+  margin: 0 0 20px 0;
+  color: #475569;
+  line-height: 1.6;
 }
 
 .feedback-actions {
   display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.feedback-actions button {
+.btn-resolve, .btn-delete {
   padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
+  border-radius: 6px;
   font-size: 14px;
-  transition: all 0.3s;
-}
-
-.btn-view {
-  background: #409eff;
-  color: white;
-}
-
-.btn-view:hover {
-  background: #66b1ff;
-}
-
-.btn-reply {
-  background: #67c23a;
-  color: white;
-}
-
-.btn-reply:hover:not(:disabled) {
-  background: #85ce61;
-}
-
-.btn-reply:disabled {
-  background: #c0c4cc;
-  cursor: not-allowed;
-}
-
-.btn-progress {
-  background: #e6a23c;
-  color: white;
-}
-
-.btn-progress:hover {
-  background: #eebe77;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
 .btn-resolve {
-  background: #67c23a;
+  background: #10b981;
   color: white;
+  border: none;
 }
 
-.btn-resolve:hover {
-  background: #85ce61;
+.btn-resolve:hover { background: #059669; }
+
+.btn-delete {
+  background: white;
+  color: #ef4444;
+  border: 1px solid #fee2e2;
 }
 
-.btn-close {
-  background: #909399;
-  color: white;
-}
+.btn-delete:hover { background: #fef2f2; }
 
-.btn-close:hover {
-  background: #a6a9ad;
-}
-
-/* 标签样式 */
-.type-badge, .priority-badge, .status-badge {
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.type-badge.bug {
-  background: #fde2e2;
-  color: #f56c6c;
-}
-
-.type-badge.feature {
-  background: #d9ecff;
-  color: #409eff;
-}
-
-.type-badge.improvement {
-  background: #e1f3d8;
-  color: #67c23a;
-}
-
-.type-badge.other {
-  background: #f4f4f5;
-  color: #909399;
-}
-
-.priority-badge.high {
-  background: #fde2e2;
-  color: #f56c6c;
-}
-
-.priority-badge.medium {
-  background: #faecd8;
-  color: #e6a23c;
-}
-
-.priority-badge.low {
-  background: #e1f3d8;
-  color: #67c23a;
-}
-
-.status-badge.pending {
-  background: #fde2e2;
-  color: #f56c6c;
-}
-
-.status-badge.in_progress {
-  background: #faecd8;
-  color: #e6a23c;
-}
-
-.status-badge.resolved {
-  background: #e1f3d8;
-  color: #67c23a;
-}
-
-.status-badge.closed {
-  background: #f4f4f5;
-  color: #909399;
+.empty-state {
+  text-align: center;
+  padding: 48px;
+  color: #94a3b8;
+  background: white;
+  border-radius: 12px;
+  border: 1px dashed #e2e8f0;
 }
 
 /* 分页 */
@@ -909,178 +557,25 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
+  gap: 24px;
+  margin-top: 32px;
 }
 
 .page-btn {
   padding: 8px 16px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid #e2e8f0;
   background: white;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.3s;
-}
-
-.page-btn:hover:not(:disabled) {
-  background: #409eff;
-  color: white;
-  border-color: #409eff;
 }
 
 .page-btn:disabled {
-  cursor: not-allowed;
   opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.page-info {
-  color: #606266;
-  font-size: 14px;
-}
-
-/* 对话框 */
-.dialog-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.dialog-content {
-  background: white;
-  border-radius: 8px;
-  width: 90%;
-  max-width: 600px;
-  max-height: 80vh;
-  overflow-y: auto;
-}
-
-.dialog-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid #e4e7ed;
-}
-
-.dialog-header h3 {
-  margin: 0;
-  color: #303133;
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  font-size: 24px;
-  cursor: pointer;
-  color: #909399;
-}
-
-.dialog-body {
-  padding: 20px;
-}
-
-.feedback-preview {
-  background: #f5f7fa;
-  padding: 15px;
-  border-radius: 6px;
-  margin-bottom: 20px;
-}
-
-.feedback-preview h4 {
-  margin: 0 0 10px 0;
-  color: #303133;
-}
-
-.feedback-preview p {
-  margin: 0;
-  color: #606266;
-  line-height: 1.5;
-}
-
-.reply-form label {
-  display: block;
-  margin-bottom: 8px;
-  color: #303133;
-  font-weight: 500;
-}
-
-.reply-textarea {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
-  resize: vertical;
-  font-family: inherit;
-}
-
-.reply-textarea:focus {
-  outline: none;
-  border-color: #409eff;
-}
-
-.dialog-footer {
-  padding: 20px;
-  border-top: 1px solid #e4e7ed;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.btn-cancel, .btn-submit {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.btn-cancel {
-  background: #f4f4f5;
-  color: #606266;
-}
-
-.btn-cancel:hover {
-  background: #e6e8eb;
-}
-
-.btn-submit {
-  background: #409eff;
-  color: white;
-}
-
-.btn-submit:hover {
-  background: #66b1ff;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .action-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .search-section {
-    min-width: auto;
-  }
-  
-  .filter-section {
-    justify-content: center;
-  }
-  
-  .feedback-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  
-  .feedback-actions {
-    justify-content: center;
-  }
+@media (max-width: 640px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .action-bar { flex-direction: column; align-items: stretch; }
 }
 </style>

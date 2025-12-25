@@ -648,8 +648,6 @@ export default {
       currentPage: 1,
       pageSize: 20,
       totalPages: 1,
-      pageSize: 20,
-      totalPages: 1,
       showPaperDialog: false,
       editingPaper: false,
       formData: {
@@ -762,7 +760,8 @@ export default {
       const statusMap = {
         'DRAFT': '草稿',
         'PUBLISHED': '已发布',
-        'DISABLED': '已禁用'
+        'DISABLED': '已禁用',
+        'ARCHIVED': '已归档'
       }
       return statusMap[status] || status
     },
@@ -770,7 +769,8 @@ export default {
       const statusClassMap = {
         'DRAFT': 'draft',
         'PUBLISHED': 'published',
-        'DISABLED': 'disabled'
+        'DISABLED': 'disabled',
+        'ARCHIVED': 'archived'
       }
       return statusClassMap[status] || ''
     },
@@ -872,10 +872,9 @@ export default {
         const res = await apiClient.get(`/api/papers/${this.selectedPaper.id}/questions`)
         const data = res.data
         if (data.success) {
-          this.paperQuestions = data.data || [] // 注意：通常后端返回的结构是 data.data
+          this.paperQuestions = data.data || []
         } else {
-          // Fallback if structure is different
-           this.paperQuestions = data || []
+          alert(data.message || '加载试卷题目失败')
         }
       } catch (e) {
         console.error('加载试卷题目失败', e)

@@ -34,7 +34,7 @@ import java.util.Map;
  * - /api/v1/resources (v1版本)
  */
 @RestController
-@RequestMapping({"/api/resources", "/api/v1/resources"})
+@RequestMapping({ "/api/resources", "/api/v1/resources" })
 public class ResourceController {
 
     private static final Logger logger = LoggerFactory.getLogger(ResourceController.class);
@@ -69,7 +69,7 @@ public class ResourceController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         Map<String, Object> response = new HashMap<>();
-        
+
         // 如果提供了分页参数，验证参数有效性
         if (page != null || size != null) {
             // 如果只提供了一个参数，另一个也必须提供
@@ -78,21 +78,21 @@ public class ResourceController {
                 response.put("message", "分页参数不完整，page和size必须同时提供");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 验证页码（必须 >= 0）
             if (page < 0) {
                 response.put("success", false);
                 response.put("message", "页码不能为负数，页码必须大于等于0");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 验证每页大小（必须 > 0）
             if (size <= 0) {
                 response.put("success", false);
                 response.put("message", "每页大小必须大于0");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 验证每页大小上限（防止过大请求）
             if (size > 100) {
                 response.put("success", false);
@@ -100,7 +100,7 @@ public class ResourceController {
                 return ResponseEntity.badRequest().body(response);
             }
         }
-        
+
         try {
             // 如果提供了分页参数，使用分页查询
             if (page != null && size != null) {
@@ -120,14 +120,13 @@ public class ResourceController {
                 response.put("message", "获取学习资源成功");
                 response.put("data", resources);
             }
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             logger.error("获取学习资源失败", e);
             response.put("success", false);
             response.put("message", "获取学习资源失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-        
-        return ResponseEntity.ok(response);
     }
 
     /**
@@ -163,14 +162,14 @@ public class ResourceController {
             Pageable pageable = PageRequest.of(page, size, sort);
 
             // 生成缓存key（包含所有查询参数）
-            String cacheKey = String.format("resources_page_%d_%d_%s_%s_%s_%s_%s_%s", 
-                page, size, 
-                subject != null ? subject : "null",
-                type != null ? type : "null",
-                keyword != null ? keyword.trim() : "null",
-                chapter != null ? chapter : "null",
-                sortBy, sortDir);
-            
+            String cacheKey = String.format("resources_page_%d_%d_%s_%s_%s_%s_%s_%s",
+                    page, size,
+                    subject != null ? subject : "null",
+                    type != null ? type : "null",
+                    keyword != null ? keyword.trim() : "null",
+                    chapter != null ? chapter : "null",
+                    sortBy, sortDir);
+
             // 尝试从缓存获取
             @SuppressWarnings("unchecked")
             Page<Resource> cachedPage = cacheService != null ? (Page<Resource>) cacheService.get(cacheKey) : null;
@@ -184,7 +183,7 @@ public class ResourceController {
                 pageData.put("size", cachedPage.getSize());
                 pageData.put("first", cachedPage.isFirst());
                 pageData.put("last", cachedPage.isLast());
-                
+
                 response.put("success", true);
                 response.put("message", "获取学习资源成功（缓存）");
                 response.put("data", pageData);
@@ -196,7 +195,7 @@ public class ResourceController {
             // 根据条件查询（优先级：keyword > chapter > type > subject）
             if (keyword != null && !keyword.trim().isEmpty()) {
                 String trimmedKeyword = keyword.trim();
-                
+
                 // 验证搜索关键词安全性
                 try {
                     XssSanitizer.validateSearchKeyword(trimmedKeyword);
@@ -205,7 +204,7 @@ public class ResourceController {
                     response.put("message", e.getMessage());
                     return ResponseEntity.badRequest().body(response);
                 }
-                
+
                 // 搜索关键词（直接搜索已发布的资源）
                 resourcePage = resourceRepository.searchByKeywordAndStatus(trimmedKeyword, "PUBLISHED", pageable);
             } else if (subject != null && chapter != null && type != null) {
@@ -345,7 +344,7 @@ public class ResourceController {
     @GetMapping("/search")
     public ResponseEntity<Map<String, Object>> searchResources(@RequestParam String keyword) {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             // 1. 验证关键词非空
             if (keyword == null || keyword.trim().isEmpty()) {
@@ -353,14 +352,14 @@ public class ResourceController {
                 response.put("message", "搜索关键词不能为空");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 2. 验证关键词长度
             if (keyword.length() > 100) {
                 response.put("success", false);
                 response.put("message", "搜索关键词过长，最多允许100个字符");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 3. 检测命令注入风险
             if (XssSanitizer.containsCommandInjection(keyword)) {
                 logger.warn("检测到命令注入尝试: keyword={}", keyword);
@@ -368,7 +367,7 @@ public class ResourceController {
                 response.put("message", "搜索关键词包含非法字符，不允许包含命令注入相关字符");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 4. 检测XSS风险
             if (XssSanitizer.containsXss(keyword)) {
                 logger.warn("检测到XSS攻击尝试: keyword={}", keyword);
@@ -376,28 +375,52 @@ public class ResourceController {
                 response.put("message", "搜索关键词包含非法字符，不允许包含HTML标签或脚本");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 5. 清理搜索关键词（移除危险字符）
             String sanitizedKeyword = XssSanitizer.sanitizeSearchKeyword(keyword);
-            
+
             // 6. 如果清理后关键词为空，拒绝请求
             if (sanitizedKeyword == null || sanitizedKeyword.trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "搜索关键词无效，请使用有效的搜索关键词");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 7. 执行搜索（使用清理后的关键词）
             List<Resource> resources = resourceService.searchResources(sanitizedKeyword);
             response.put("success", true);
             response.put("message", "搜索学习资源成功");
             response.put("data", resources);
-            
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             logger.error("搜索学习资源失败: keyword={}", keyword, e);
             response.put("success", false);
             response.put("message", "搜索学习资源失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * 获取资源总数统计（供管理员后台使用）
+     * 
+     * @return 包含资源总数的响应
+     */
+    @GetMapping("/stats")
+    public ResponseEntity<Map<String, Object>> getResourceStatsForAdmin() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            long totalCount = resourceRepository.count();
+            Map<String, Object> stats = new HashMap<>();
+            stats.put("total", (int) totalCount);
+
+            response.put("success", true);
+            response.put("data", stats);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("获取资源统计失败", e);
+            response.put("success", false);
+            response.put("message", "获取资源统计失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
@@ -409,7 +432,7 @@ public class ResourceController {
      * @return 包含统计信息的响应
      */
     @GetMapping("/debug/stats")
-    public Map<String, Object> getResourceStats() {
+    public Map<String, Object> getDebugResourceStats() {
         Map<String, Object> response = new HashMap<>();
         try {
             // 获取所有资源（包括所有状态）
@@ -1295,11 +1318,12 @@ public class ResourceController {
                 response.put("message", "每页大小必须在1-100之间");
                 return ResponseEntity.badRequest().body(response);
             }
-            
+
             // 尝试从Redis缓存获取
             @SuppressWarnings("unchecked")
-            Map<String, Object> cachedPageData = cacheService != null ? 
-                (Map<String, Object>) cacheService.getAdminResourcesCache(page, size) : null;
+            Map<String, Object> cachedPageData = cacheService != null
+                    ? (Map<String, Object>) cacheService.getAdminResourcesCache(page, size)
+                    : null;
             if (cachedPageData != null) {
                 logger.debug("从Redis缓存获取管理员资源列表: page={}, size={}", page, size);
                 response.put("success", true);
@@ -1307,17 +1331,17 @@ public class ResourceController {
                 response.put("data", cachedPageData);
                 return ResponseEntity.ok(response);
             }
-            
+
             // 缓存未命中，从数据库查询
             logger.debug("缓存未命中，从数据库查询管理员资源列表: page={}, size={}", page, size);
-            
+
             // 构建分页参数，按创建时间倒序
             Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
             Pageable pageable = PageRequest.of(page, size, sort);
-            
+
             // 查询已发布的资源（不包括草稿）
             Page<Resource> resourcePage = resourceRepository.findByStatus("PUBLISHED", pageable);
-            
+
             // 构建响应数据
             Map<String, Object> pageData = new HashMap<>();
             pageData.put("content", resourcePage.getContent());
@@ -1327,21 +1351,21 @@ public class ResourceController {
             pageData.put("size", resourcePage.getSize());
             pageData.put("first", resourcePage.isFirst());
             pageData.put("last", resourcePage.isLast());
-            
+
             // 存入Redis缓存（5分钟过期）
             if (cacheService != null) {
                 cacheService.setAdminResourcesCache(page, size, pageData);
-                logger.info("管理员资源列表已存入Redis缓存: page={}, size={}, total={}", 
-                    page, size, resourcePage.getTotalElements());
+                logger.info("管理员资源列表已存入Redis缓存: page={}, size={}, total={}",
+                        page, size, resourcePage.getTotalElements());
             }
-            
+
             response.put("success", true);
             response.put("message", "获取学习资源成功");
             response.put("data", pageData);
-            
-            logger.info("管理员获取已发布资源: page={}, size={}, total={}", 
-                page, size, resourcePage.getTotalElements());
-            
+
+            logger.info("管理员获取已发布资源: page={}, size={}, total={}",
+                    page, size, resourcePage.getTotalElements());
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             logger.error("管理员获取学习资源失败", e);

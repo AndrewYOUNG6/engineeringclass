@@ -19,18 +19,28 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/feedback")
 public class FeedbackController {
-    
+
     @Autowired
     private FeedbackService feedbackService;
-    
+
     /**
      * 提交新反馈
      */
     @PostMapping
-    public ResponseEntity<Feedback> submitFeedback(@RequestBody Feedback feedback) {
-        Feedback savedFeedback = feedbackService.submitFeedback(feedback);
-        return new ResponseEntity<>(savedFeedback, HttpStatus.CREATED);
+    public ResponseEntity<Map<String, Object>> submitFeedback(@RequestBody Feedback feedback) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Feedback savedFeedback = feedbackService.submitFeedback(feedback);
+            response.put("success", true);
+            response.put("data", savedFeedback);
+            return new ResponseEntity<>(response, HttpStatus.CREATED);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "提交反馈失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
+
     /**
      * 获取所有反馈（管理员）
      */
@@ -41,11 +51,11 @@ public class FeedbackController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search) {
-        
+
         Map<String, Object> response = new HashMap<>();
         try {
             List<Feedback> feedbacks;
-            
+
             // 根据筛选条件查询
             if (search != null && !search.isEmpty()) {
                 feedbacks = feedbackService.searchFeedbacks(search);
@@ -56,16 +66,15 @@ public class FeedbackController {
             } else {
                 feedbacks = feedbackService.getAllFeedbacks();
             }
-            
+
             // 分页处理
             int totalElements = feedbacks.size();
             int totalPages = (int) Math.ceil((double) totalElements / size);
             int start = page * size;
             int end = Math.min(start + size, totalElements);
-            
-            List<Feedback> pageContent = start < totalElements ? 
-                feedbacks.subList(start, end) : new ArrayList<>();
-            
+
+            List<Feedback> pageContent = start < totalElements ? feedbacks.subList(start, end) : new ArrayList<>();
+
             // 构建分页响应数据
             Map<String, Object> pageData = new HashMap<>();
             pageData.put("content", pageContent);
@@ -76,10 +85,10 @@ public class FeedbackController {
             pageData.put("numberOfElements", pageContent.size());
             pageData.put("first", page == 0);
             pageData.put("last", page >= totalPages - 1);
-            
+
             response.put("success", true);
             response.put("data", pageData);
-            
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
@@ -87,7 +96,7 @@ public class FeedbackController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
-    
+
     /**
      * 根据ID获取反馈（管理员）
      */
@@ -97,7 +106,7 @@ public class FeedbackController {
         return feedback.map(ResponseEntity::ok)
                 .orElseGet(() -> new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
-    
+
     /**
      * 更新反馈状态（管理员）
      */
@@ -119,7 +128,7 @@ public class FeedbackController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
     }
-    
+
     /**
      * 回复反馈（管理员）
      */
@@ -131,15 +140,15 @@ public class FeedbackController {
         try {
             String reply = replyData.get("reply");
             String status = replyData.get("status");
-            
+
             if (reply == null || reply.trim().isEmpty()) {
                 response.put("success", false);
                 response.put("message", "回复内容不能为空");
                 return ResponseEntity.badRequest().body(response);
             }
-            
-            Feedback updatedFeedback = feedbackService.updateFeedbackStatus(id, 
-                status != null ? status : "RESOLVED", reply, "管理员");
+
+            Feedback updatedFeedback = feedbackService.updateFeedbackStatus(id,
+                    status != null ? status : "RESOLVED", reply, "管理员");
             response.put("success", true);
             response.put("data", updatedFeedback);
             return ResponseEntity.ok(response);
@@ -149,7 +158,7 @@ public class FeedbackController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
     }
-    
+
     /**
      * 根据类型获取反馈
      */
@@ -158,7 +167,7 @@ public class FeedbackController {
         List<Feedback> feedbacks = feedbackService.getFeedbacksByType(type);
         return new ResponseEntity<>(feedbacks, HttpStatus.OK);
     }
-    
+
     /**
      * 根据状态获取反馈
      */
@@ -167,7 +176,7 @@ public class FeedbackController {
         List<Feedback> feedbacks = feedbackService.getFeedbacksByStatus(status);
         return new ResponseEntity<>(feedbacks, HttpStatus.OK);
     }
-    
+
     /**
      * 删除反馈（管理员）
      */
@@ -176,7 +185,7 @@ public class FeedbackController {
         feedbackService.deleteFeedback(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
-    
+
     /**
      * 获取反馈总数统计
      */
@@ -185,19 +194,15 @@ public class FeedbackController {
         Map<String, Object> response = new HashMap<>();
         try {
             long totalCount = feedbackService.countFeedbacks();
-            int pendingCount = feedbackService.getFeedbacksByStatus("PENDING").size();
-            int processedCount = feedbackService.getFeedbacksByStatus("RESOLVED").size() + 
-                                 feedbackService.getFeedbacksByStatus("CLOSED").size();
-            
+            Map<String, Long> dailyStats = feedbackService.countFeedbacksByDay(7);
+
             Map<String, Object> stats = new HashMap<>();
-            stats.put("totalFeedback", (int)totalCount);
-            stats.put("pendingFeedback", pendingCount);
-            stats.put("processedFeedback", processedCount);
-            stats.put("satisfactionRate", 0); // 暂时设置为0，后续可以添加满意度统计
-            
+            stats.put("total", (int) totalCount);
+            stats.put("dailyStats", dailyStats);
+
             response.put("success", true);
             response.put("data", stats);
-            
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
@@ -205,7 +210,7 @@ public class FeedbackController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
-    
+
     /**
      * 按类型统计反馈数量
      */
@@ -213,12 +218,12 @@ public class FeedbackController {
     public ResponseEntity<Map<String, Object>> countFeedbacksByType() {
         Map<String, Object> response = new HashMap<>();
         try {
-            Map<String, Integer> countByType = feedbackService.countFeedbacksByType();
-            
+            List<Map<String, Object>> countByType = feedbackService.countFeedbacksByType();
+
             response.put("success", true);
             response.put("message", "获取类型统计成功");
             response.put("data", countByType);
-            
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);

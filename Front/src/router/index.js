@@ -11,6 +11,7 @@ import FeedbackManagement from '../views/admin/FeedbackManagement.vue'
 import ResourceManagement from '../views/admin/ResourceManagement.vue'
 import QuestionManagement from '../views/admin/QuestionManagement.vue'
 import ExamManagement from '../views/admin/ExamManagement.vue'
+import ExamPaperManagement from '../views/admin/ExamPaperManagement.vue'
 import CarouselManagement from '../views/admin/CarouselManagement.vue'
 import SystemSettings from '../views/admin/SystemSettings.vue'
 import AboutIndex from '../views/AboutIndex.vue'
@@ -105,7 +106,7 @@ const routes = [
             {
                 path: 'exams',
                 name: 'ExamManagement',
-                component: ExamManagement
+                component: ExamPaperManagement
             },
 
             {
@@ -210,7 +211,7 @@ router.beforeEach((to, from, next) => {
         localStorage.removeItem('userInfo');
         localStorage.removeItem('user');
     }
-    
+
     const userRole = userInfo.role ? String(userInfo.role).toUpperCase() : '';
 
     // 检查管理员访问权限

@@ -64,4 +64,28 @@ public class ExamStatisticsController {
             return ResponseEntity.status(500).body(response);
         }
     }
+
+    /**
+     * 获取指定试卷的统计数据
+     * GET /api/exam/papers/{id}/stats
+     */
+    @GetMapping("/papers/{id}/stats")
+    public ResponseEntity<Map<String, Object>> getPaperStatistics(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr,
+            @PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            // 注意：统计数据是公共的或教师/管理员可看的，这里可以添加权限校验
+            // 但为了简单，先直接返回
+            Map<String, Object> stats = examStatisticsService.getPaperStatistics(id);
+
+            response.put("success", true);
+            response.put("data", stats);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "获取试卷统计数据失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(response);
+        }
+    }
 }

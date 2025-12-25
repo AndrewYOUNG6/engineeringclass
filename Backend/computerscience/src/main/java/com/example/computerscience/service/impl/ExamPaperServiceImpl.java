@@ -118,7 +118,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     @Override
     @Cacheable(value = "examPapers", key = "'all_' + #pageable.pageNumber + '_' + #pageable.pageSize")
     public PageResponse<ExamPaperDTO> getAllExamPapers(Pageable pageable) {
-        Page<ExamPaperDTO> page = examPaperRepository.findAll(pageable).map(ExamPaperDTO::new);
+        Page<ExamPaperDTO> page = examPaperRepository.findAll(pageable).map(this::convertToDTO);
         return new PageResponse<>(
                 page.getContent(),
                 page.getTotalElements(),
@@ -130,13 +130,13 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     @Override
     @Cacheable(value = "examPapers", key = "'byUser_' + #user.id")
     public List<ExamPaperDTO> getExamPapersByCreatedBy(User user) {
-        return examPaperRepository.findByCreatedBy(user).stream().map(ExamPaperDTO::new).collect(Collectors.toList());
+        return examPaperRepository.findByCreatedBy(user).stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     @Override
     @Cacheable(value = "examPapers", key = "'byStatus_' + #status")
     public List<ExamPaperDTO> getExamPapersByStatus(ExamPaper.PaperStatus status) {
-        return examPaperRepository.findByStatus(status).stream().map(ExamPaperDTO::new).collect(Collectors.toList());
+        return examPaperRepository.findByStatus(status).stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     @Override
@@ -205,7 +205,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         paperQuestion.setCreatedAt(LocalDateTime.now());
         paperQuestion.setUpdatedAt(LocalDateTime.now());
 
-        return examPaperQuestionRepository.save(paperQuestion);
+        ExamPaperQuestion saved = examPaperQuestionRepository.save(paperQuestion);
+        updatePaperTotalScore(examPaper);
+        return saved;
     }
 
     @Override
@@ -222,6 +224,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         for (ExamPaperQuestion paperQuestion : paperQuestions) {
             if (paperQuestion.getQuestion().getId().equals(questionId)) {
                 examPaperQuestionRepository.delete(paperQuestion);
+                updatePaperTotalScore(examPaper);
                 break;
             }
         }
@@ -253,7 +256,9 @@ public class ExamPaperServiceImpl implements ExamPaperService {
         existingPaperQuestion.setScore(score);
         existingPaperQuestion.setUpdatedAt(LocalDateTime.now());
 
-        return examPaperQuestionRepository.save(existingPaperQuestion);
+        ExamPaperQuestion saved = examPaperQuestionRepository.save(existingPaperQuestion);
+        updatePaperTotalScore(examPaper);
+        return saved;
     }
 
     @Override
@@ -272,7 +277,7 @@ public class ExamPaperServiceImpl implements ExamPaperService {
             return getAllExamPapers(pageable);
         }
         Page<ExamPaperDTO> page = examPaperRepository.findByTitleContainingIgnoreCase(keyword, pageable)
-                .map(ExamPaperDTO::new);
+                .map(this::convertToDTO);
         return new PageResponse<>(
                 page.getContent(),
                 page.getTotalElements(),
@@ -285,8 +290,14 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     @Cacheable(value = "examPapers", key = "'accessible_' + #user.id")
     public List<ExamPaperDTO> getAccessiblePapers(User user) {
         return examPaperRepository.findAccessiblePapers(user).stream()
-                .map(ExamPaperDTO::new)
+                .map(this::convertToDTO)
                 .collect(Collectors.toList());
+    }
+
+    private ExamPaperDTO convertToDTO(ExamPaper paper) {
+        ExamPaperDTO dto = new ExamPaperDTO(paper);
+        dto.setQuestionCount(examPaperQuestionRepository.countByExamPaperId(paper.getId()));
+        return dto;
     }
 
     @Override
@@ -294,5 +305,15 @@ public class ExamPaperServiceImpl implements ExamPaperService {
     public Integer getQuestionCountByPaperId(Long paperId) {
         // 使用COUNT查询，不加载完整的题目列表，性能更优
         return examPaperQuestionRepository.countByExamPaperId(paperId);
+    }
+
+    private void updatePaperTotalScore(ExamPaper paper) {
+        List<ExamPaperQuestion> paperQuestions = examPaperQuestionRepository.findByExamPaper(paper);
+        int totalScore = paperQuestions.stream()
+                .mapToInt(pq -> pq.getScore() != null ? pq.getScore() : 0)
+                .sum();
+        paper.setTotalScore(totalScore);
+        paper.setUpdatedAt(LocalDateTime.now());
+        examPaperRepository.save(paper);
     }
 }

@@ -97,6 +97,8 @@
 </template>
 
 <script>
+import apiClient from '@/api/request'
+
 export default {
   name: 'Feedback',
   data() {
@@ -131,31 +133,21 @@ export default {
   try {
     console.log('提交反馈数据:', this.feedback)
     
-    const response = await fetch('http://localhost:8080/api/feedback', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify(this.feedback)
-    });
+    const res = await apiClient.post('/api/feedback', this.feedback)
+    const data = res.data
     
-    console.log('响应状态:', response.status)
-    const data = await response.json();
     console.log('响应数据:', data)
     
-    // 修复这里的判断逻辑
-    if (response.ok) {
-      // HTTP状态码在200-299范围内表示成功
+    if (data.success) {
       alert('感谢您的反馈！我们会尽快处理并回复您。')
       this.resetForm()
     } else {
-      // 服务器返回了错误状态码
       alert(data.message || '提交失败，请稍后重试。')
     }
   } catch (error) {
     console.error('提交反馈错误:', error)
-    alert('提交失败，请检查网络连接后重试。')
+    const errorMsg = error.response?.data?.message || '提交失败，请检查网络连接后重试。'
+    alert(errorMsg)
   } finally {
     this.isSubmitting = false
   }

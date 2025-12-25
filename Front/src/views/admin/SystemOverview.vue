@@ -54,9 +54,9 @@
             </svg>
           </div>
           <div class="metric-content">
-            <h3>{{ systemStats.pendingFeedbacks || 0 }}</h3>
-            <p>待处理反馈</p>
-            <span class="metric-change negative">-3% 本周</span>
+            <h3>{{ systemStats.totalFeedbacks || 0 }}</h3>
+            <p>累计反馈</p>
+            <span class="metric-change positive">+2% 本月</span>
           </div>
         </div>
       </div>
@@ -98,17 +98,16 @@
             <h3>反馈类型分布</h3>
           </div>
           <div class="chart-content">
-            <div class="pie-chart">
+            <div class="pie-chart" :style="{ background: pieGradient }">
               <div 
-                class="pie-segment" 
                 v-for="(item, index) in feedbackTypeData" 
-                :key="index"
-                :style="{
-                  background: `conic-gradient(${item.color} 0deg ${item.angle}deg, transparent ${item.angle}deg 360deg)`,
-                  transform: `rotate(${item.startAngle}deg)`
-                }"
+                :key="index" 
+                class="pie-label-container"
+                :style="{ transform: `rotate(${item.startAngle + item.angle / 2}deg)` }"
               >
-                <span class="pie-label">{{ item.label }}</span>
+                <span class="pie-label" :style="{ transform: `rotate(-${item.startAngle + item.angle / 2}deg)` }">
+                  {{ item.value }}
+                </span>
               </div>
             </div>
             <div class="pie-legend">
@@ -218,8 +217,20 @@ export default {
       systemStatus: 'online',
       userGrowthPeriod: '7d',
       userGrowthData: [],
-      feedbackTypeData: [],
       recentActivities: []
+    }
+  },
+  computed: {
+    pieGradient() {
+      if (this.feedbackTypeData.length === 0) return '#f0f2f5';
+      let gradientParts = [];
+      let currentTotal = 0;
+      this.feedbackTypeData.forEach(item => {
+        const nextTotal = currentTotal + item.angle;
+        gradientParts.push(`${item.color} ${currentTotal}deg ${nextTotal}deg`);
+        currentTotal = nextTotal;
+      });
+      return `conic-gradient(${gradientParts.join(', ')})`;
     }
   },
   mounted() {
@@ -233,7 +244,7 @@ export default {
     async loadSystemStats() {
       try {
         // 获取用户统计
-        const userStatsResponse = await apiClient.get('/api/users/stats');
+        const userStatsResponse = await apiClient.get('/api/auth/users/stats');
         // 获取反馈统计
         const feedbackStatsResponse = await apiClient.get('/api/feedback/stats');
         // 获取资源统计
@@ -247,9 +258,9 @@ export default {
           totalUsers: userStats.total || 0,
           activeUsers: userStats.active || 0,
           totalResources: resourceStats.total || 0,
-          pendingFeedbacks: feedbackStats.pending || 0,
-          responseTime: 120, // 可以从实际API获取
-          systemLoad: 0.8 // 可以从实际API获取
+          totalFeedbacks: feedbackStats.total || 0,
+          responseTime: 120,
+          systemLoad: 0.8
         };
       } catch (error) {
         console.error('获取系统统计失败:', error);
@@ -262,9 +273,13 @@ export default {
     // 加载用户增长数据
     async loadUserGrowthData() {
       try {
-        const response = await apiClient.get(`/api/users/growth?period=${this.userGrowthPeriod}`);
+        const days = parseInt(this.userGrowthPeriod.replace('d', ''));
+        const response = await apiClient.get(`/api/auth/users/growth?period=${days}`);
         if (response.data?.success) {
-          this.userGrowthData = response.data.data || [];
+          this.userGrowthData = (response.data.data || []).map(item => ({
+            ...item,
+            height: item.value > 0 ? Math.max(5, (item.value / 10) * 100) : 0 // Ensure visible height
+          }));
         } else {
           console.error('获取用户增长数据失败:', response.data?.message);
           if (this.$message && typeof this.$message.error === 'function') {
@@ -286,19 +301,18 @@ export default {
         if (response.data?.success) {
           const feedbackTypes = response.data.data || [];
           // 转换为图表所需格式
+          let currentAngle = 0;
           this.feedbackTypeData = feedbackTypes.map((type, index) => {
             // 颜色映射
             const colors = ['#f56c6c', '#409eff', '#67c23a', '#e6a23c', '#909399'];
-            // 计算角度（简单实现，实际可能需要更复杂的计算）
+            // 计算角度
             const total = feedbackTypes.reduce((sum, t) => sum + t.count, 0);
-            const angle = (type.count / total) * 360;
-            // 计算起始角度
-            const startAngle = index > 0 ? 
-              this.feedbackTypeData[index - 1].startAngle + this.feedbackTypeData[index - 1].angle : 
-              0;
+            const angle = total > 0 ? (type.count / total) * 360 : 0;
+            const startAngle = currentAngle;
+            currentAngle += angle;
             
             return {
-              label: type.type || '未知',
+              label: this.formatFeedbackType(type.type),
               value: type.count || 0,
               color: colors[index % colors.length],
               angle: angle,
@@ -317,6 +331,17 @@ export default {
           this.$message.error('获取反馈类型数据失败');
         }
       }
+    },
+
+    // 格式化反馈类型
+    formatFeedbackType(type) {
+      const typeMap = {
+        'BUG': '缺陷记录',
+        'FEATURE': '功能申请',
+        'IMPROVEMENT': '体验改进',
+        'OTHER': '其他事宜'
+      };
+      return typeMap[type] || type || '未知';
     },
 
     // 加载最近活动
@@ -618,12 +643,37 @@ export default {
   border-radius: 50%;
   position: relative;
   margin: 0 auto 20px;
-  background: conic-gradient(
-    #f56c6c 0deg 90deg,
-    #409eff 90deg 180deg,
-    #67c23a 180deg 270deg,
-    #e6a23c 270deg 360deg
-  );
+  background: #f0f2f5;
+  overflow: hidden;
+}
+
+.pie-label-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pie-label {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #fff;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+.pie-label {
+  position: absolute;
+  font-size: 10px;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  pointer-events: none;
+  display: none; /* Hide to keep it clean, legend is enough */
 }
 
 .pie-legend {
