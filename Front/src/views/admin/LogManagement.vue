@@ -66,9 +66,6 @@
         <button class="btn btn-outline" @click="resetLoginFilters">
           <i class="fas fa-redo"></i> 重置
         </button>
-        <button class="btn btn-success" @click="exportLoginLogs" :disabled="loginLogsLoading">
-          <i class="fas fa-file-excel"></i> 导出Excel
-        </button>
       </div>
 
       <!-- 统计信息 -->
@@ -221,9 +218,6 @@
         </button>
         <button class="btn btn-outline" @click="resetOperationFilters">
           <i class="fas fa-redo"></i> 重置
-        </button>
-        <button class="btn btn-success" @click="exportOperationLogs" :disabled="operationLogsLoading">
-          <i class="fas fa-file-excel"></i> 导出Excel
         </button>
       </div>
 
@@ -659,114 +653,6 @@ export default {
         return JSON.stringify(obj, null, 2)
       } catch (e) {
         return jsonStr
-      }
-    },
-    
-    // 导出登录日志为Excel
-    async exportLoginLogs() {
-      try {
-        const params = {}
-        
-        if (this.loginFilters.userId) {
-          params.userId = this.loginFilters.userId
-        }
-        if (this.loginFilters.status) {
-          params.status = this.loginFilters.status
-        }
-        if (this.loginFilters.startTime) {
-          params.startTime = this.formatDateTimeForApi(this.loginFilters.startTime)
-        }
-        if (this.loginFilters.endTime) {
-          params.endTime = this.formatDateTimeForApi(this.loginFilters.endTime)
-        }
-        
-        const response = await apiClient.get('/api/admin/logs/login/export', {
-          params,
-          responseType: 'blob'
-        })
-        
-        // 创建下载链接
-        const url = window.URL.createObjectURL(new Blob([response.data]))
-        const link = document.createElement('a')
-        link.href = url
-        
-        // 从响应头获取文件名，如果没有则使用默认名称
-        const contentDisposition = response.headers['content-disposition']
-        let fileName = '登录日志.xlsx'
-        if (contentDisposition) {
-          const fileNameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
-          if (fileNameMatch && fileNameMatch[1]) {
-            fileName = decodeURIComponent(fileNameMatch[1].replace(/['"]/g, ''))
-          }
-        }
-        
-        link.setAttribute('download', fileName)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        window.URL.revokeObjectURL(url)
-        
-        alert('导出成功')
-      } catch (error) {
-        console.error('导出登录日志失败:', error)
-        alert('导出失败: ' + (error.response?.data?.message || error.message))
-      }
-    },
-    
-    // 导出操作日志为Excel
-    async exportOperationLogs() {
-      try {
-        const params = {}
-        
-        if (this.operationFilters.userId) {
-          params.userId = this.operationFilters.userId
-        }
-        if (this.operationFilters.operationType) {
-          params.operationType = this.operationFilters.operationType
-        }
-        if (this.operationFilters.module) {
-          params.module = this.operationFilters.module
-        }
-        if (this.operationFilters.status) {
-          params.status = this.operationFilters.status
-        }
-        if (this.operationFilters.startTime) {
-          params.startTime = this.formatDateTimeForApi(this.operationFilters.startTime)
-        }
-        if (this.operationFilters.endTime) {
-          params.endTime = this.formatDateTimeForApi(this.operationFilters.endTime)
-        }
-        
-        const response = await apiClient.get('/api/admin/logs/operation/export', {
-          params,
-          responseType: 'blob'
-        })
-        
-        // 创建下载链接
-        const url = window.URL.createObjectURL(new Blob([response.data]))
-        const link = document.createElement('a')
-        link.href = url
-        
-        // 从响应头获取文件名，如果没有则使用默认名称
-        const contentDisposition = response.headers['content-disposition']
-        let fileName = '操作日志.xlsx'
-        if (contentDisposition) {
-          const fileNameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
-          if (fileNameMatch && fileNameMatch[1]) {
-            fileName = decodeURIComponent(fileNameMatch[1].replace(/['"]/g, ''))
-          }
-        }
-        
-        link.setAttribute('download', fileName)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        window.URL.revokeObjectURL(url)
-        
-        alert('导出成功')
-      } catch (error) {
-        console.error('导出操作日志失败:', error)
-        alert('导出失败: ' + (error.response?.data?.message || error.message))
       }
     }
   }
