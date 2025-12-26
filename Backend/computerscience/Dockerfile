@@ -6,9 +6,9 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline -B || true
 
-# 复制源代码并构建
+# 复制源代码并构建（移除 clean，使用增量编译以加快构建速度）
 COPY src ./src
-RUN mvn clean package -DskipTests
+RUN mvn package -DskipTests
 
 # 验证 JAR 文件是否存在
 RUN ls -la /app/target/*.jar || (echo "JAR file not found!" && exit 1)

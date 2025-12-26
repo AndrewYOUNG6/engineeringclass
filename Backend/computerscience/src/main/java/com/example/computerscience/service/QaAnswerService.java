@@ -26,6 +26,9 @@ public class QaAnswerService {
     @Autowired
     private UserRepository userRepository;
     
+    @Autowired
+    private NotificationTriggerService notificationTriggerService;
+    
     /**
      * 创建回答
      * @param questionId 问题ID
@@ -62,6 +65,9 @@ public class QaAnswerService {
         QaQuestion question = questionOpt.get();
         question.setAnswerCount(question.getAnswerCount() + 1);
         qaQuestionRepository.save(question);
+        
+        // 触发问答回复通知
+        notificationTriggerService.triggerQaReplyNotification(questionId, savedAnswer.getId(), userId);
         
         return savedAnswer;
     }

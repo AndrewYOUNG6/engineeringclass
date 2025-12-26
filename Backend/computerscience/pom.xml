@@ -56,6 +56,13 @@
       <version>${spring.boot.version}</version>
     </dependency>
     
+    <!-- Spring WebSocket - 用于实时通知推送 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-websocket</artifactId>
+      <version>${spring.boot.version}</version>
+    </dependency>
+    
     <!-- Spring Boot Actuator - 用于健康检查和监控 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

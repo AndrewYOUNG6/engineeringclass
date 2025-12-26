@@ -38,6 +38,9 @@ public class UserService {
 
     @Autowired
     private CacheService cacheService;
+    
+    @Autowired(required = false)
+    private com.example.computerscience.service.UserNotificationSettingsService userNotificationSettingsService;
 
     private static final Logger logger = LogUtils.getLogger(UserService.class);
 
@@ -77,7 +80,20 @@ public class UserService {
         user.setUpdatedAt(now);
 
         // 保存用户
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+        
+        // 创建默认通知设置（所有通知默认开启）
+        if (userNotificationSettingsService != null) {
+            try {
+                userNotificationSettingsService.getOrCreateSettings(savedUser.getId());
+                LogUtils.info(logger, "用户注册时创建默认通知设置成功: userId={}", savedUser.getId());
+            } catch (Exception e) {
+                LogUtils.error(logger, "用户注册时创建通知设置失败: userId={}", savedUser.getId(), e);
+                // 不影响注册流程，继续执行
+            }
+        }
+        
+        return savedUser;
     }
 
     /**

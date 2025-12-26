@@ -34,6 +34,9 @@ public class ResourceService {
     @Autowired
     private ViewCountService viewCountService;
     
+    @Autowired
+    private com.example.computerscience.service.NotificationTriggerService notificationTriggerService;
+    
     private static final Logger logger = LogUtils.getLogger(ResourceService.class);
 
     /**
@@ -308,6 +311,11 @@ public class ResourceService {
             }
             clearResourceCache();
             
+            // 如果资源状态为PUBLISHED，触发学习资源发布提醒
+            if ("PUBLISHED".equals(saved.getStatus())) {
+                notificationTriggerService.triggerLearningReminder(saved.getId());
+            }
+            
             LogUtils.info(logger, "资源创建成功: resourceId={}, title={}, createdById={}", 
                 saved.getId(), saved.getTitle(), createdById);
             
@@ -387,12 +395,21 @@ public class ResourceService {
             existing.setTags(updatedResource.getTags());
         }
         
+        // 检查状态是否从非PUBLISHED变为PUBLISHED
+        boolean statusChangedToPublished = !"PUBLISHED".equals(existing.getStatus()) 
+            && "PUBLISHED".equals(updatedResource.getStatus());
+        
         // 保存更新
         Resource saved = resourceRepository.save(existing);
         
         // 清除相关缓存
         clearResourceCacheForUpdate(id, oldSubject, oldChapter, 
             saved.getSubject(), saved.getChapter());
+        
+        // 如果状态变为PUBLISHED，触发学习资源发布提醒
+        if (statusChangedToPublished) {
+            notificationTriggerService.triggerLearningReminder(saved.getId());
+        }
         
         return saved;
     }

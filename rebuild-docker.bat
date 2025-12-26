@@ -80,11 +80,11 @@ if !errorlevel! neq 0 (
 )
 echo.
 
-REM Step 2: Recreate containers (rebuild only if needed)
+REM Step 2: Recreate containers (fast rebuild with cache)
 echo [2/3] Recreating containers...
-echo This will use existing images if available, or build if needed...
+echo This will rebuild only if source code changed (using Docker cache)...
 echo.
-!DC_CMD! -f !COMPOSE_FILE! up -d --force-recreate --build
+!DC_CMD! -f !COMPOSE_FILE! up -d --build
 if !errorlevel! neq 0 (
     echo.
     echo ========================================
@@ -95,6 +95,10 @@ if !errorlevel! neq 0 (
     echo   1. Check internet connection.
     echo   2. Ensure Docker Desktop is running.
     echo   3. Check disk space.
+    echo   4. Try cleaning Docker build cache:
+    echo      docker builder prune -af
+    echo      docker image prune -af
+    echo      Then run rebuild-docker-force.bat for a force rebuild.
     echo.
     pause
     exit /b 1

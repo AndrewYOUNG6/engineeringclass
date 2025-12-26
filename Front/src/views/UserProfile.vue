@@ -330,10 +330,20 @@
                   <div class="message-icon">
                     <i :class="message.icon || 'fas fa-bell'"></i>
                   </div>
-                  <div class="message-content">
+                  <div class="message-content" @click="handleMessageClick(message)" style="flex: 1; cursor: pointer;">
                     <h4 class="message-title">{{ message.title }}</h4>
                     <p class="message-text">{{ message.content }}</p>
                     <span class="message-time">{{ formatMessageTime(message.createdAt) }}</span>
+                  </div>
+                  <div class="message-actions">
+                    <div v-if="!message.read" class="message-unread-badge"></div>
+                    <button 
+                      class="message-delete-btn" 
+                      @click.stop="deleteMessage(message.id)"
+                      title="删除消息"
+                    >
+                      <i class="fas fa-trash"></i>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -371,8 +381,8 @@
 
               <div class="setting-item">
                 <div class="setting-info">
-                  <h4>问答通知</h4>
-                  <p>接收问题回答和评论通知</p>
+                  <h4>用户通知</h4>
+                  <p>接收问答回复、评论回复、点赞、删除通知以及资源评论通知</p>
                 </div>
                 <label class="switch">
                   <input type="checkbox" v-model="notificationSettings.qa" />
@@ -563,9 +573,80 @@ export default {
 
     // 加载消息
     const loadMessages = async () => {
-      // TODO: 实现消息加载API
-      messages.value = []
-      unreadCount.value = 0
+      try {
+        if (!userInfo.value?.id) {
+          console.warn('用户信息未加载，无法加载消息')
+          return
+        }
+        
+        // 调用后端API获取通知列表（X-User-Id由apiClient拦截器自动设置）
+        const response = await apiClient.get('/api/notifications', {
+          params: {
+            page: 0,
+            size: 100  // 获取前100条消息
+          }
+        })
+        
+        if (response.data.success) {
+          // 映射后端数据格式到前端格式
+          messages.value = (response.data.data || []).map(notification => ({
+            id: notification.id,
+            title: notification.title,
+            content: notification.content,
+            read: notification.isRead || false,
+            createdAt: notification.createdAt,
+            type: notification.type,
+            typeDescription: notification.typeDescription,
+            relatedId: notification.relatedId,
+            relatedType: notification.relatedType,
+            resourceId: notification.resourceId,  // 添加资源ID
+            icon: getNotificationIcon(notification.type)
+          }))
+        } else {
+          console.error('加载消息失败:', response.data.message)
+          messages.value = []
+        }
+        
+        // 获取未读数量
+        await loadUnreadCount()
+      } catch (error) {
+        console.error('加载消息失败:', error)
+        messages.value = []
+        unreadCount.value = 0
+      }
+    }
+    
+    // 加载未读数量
+    const loadUnreadCount = async () => {
+      try {
+        if (!userInfo.value?.id) {
+          return
+        }
+        
+        // X-User-Id由apiClient拦截器自动设置
+        const response = await apiClient.get('/api/notifications/unread-count')
+        
+        if (response.data.success) {
+          unreadCount.value = response.data.data || 0
+        }
+      } catch (error) {
+        console.error('加载未读数量失败:', error)
+        unreadCount.value = 0
+      }
+    }
+    
+    // 根据通知类型返回图标
+    const getNotificationIcon = (type) => {
+      const iconMap = {
+        'SYSTEM': 'fas fa-bullhorn',
+        'LEARNING_REMINDER': 'fas fa-book',
+        'QA_REPLY': 'fas fa-comments',
+        'COMMENT_REPLY': 'fas fa-reply',
+        'COMMENT_LIKE': 'fas fa-heart',
+        'COMMENT_DELETE': 'fas fa-trash',
+        'RESOURCE_COMMENT': 'fas fa-comment-dots'
+      }
+      return iconMap[type] || 'fas fa-bell'
     }
 
     // 获取头像URL
@@ -720,11 +801,70 @@ export default {
       }
     }
 
+    // 加载通知设置
+    const loadNotificationSettings = async () => {
+      try {
+        if (!userInfo.value?.id) {
+          return
+        }
+        
+        // 从后端加载通知设置
+        const response = await apiClient.get('/api/notifications/settings')
+        
+        if (response.data.success && response.data.data) {
+          const settings = response.data.data
+          // 映射后端字段到前端字段
+          // 使用 ?? 运算符：如果为 null/undefined 则默认为 true，否则使用实际值
+          const qaEnabled = settings.qaReplyEnabled ?? true
+          const commentReplyEnabled = settings.commentReplyEnabled ?? true
+          const commentLikeEnabled = settings.commentLikeEnabled ?? true
+          const commentDeleteEnabled = settings.commentDeleteEnabled ?? true
+          const resourceCommentEnabled = settings.resourceCommentEnabled ?? true
+          
+          notificationSettings.value = {
+            system: settings.systemNotificationEnabled ?? true,
+            learning: settings.learningReminderEnabled ?? true,
+            // 用户通知：只要有一个开启就显示开启，所有都关闭才显示关闭
+            qa: qaEnabled || commentReplyEnabled || commentLikeEnabled || commentDeleteEnabled || resourceCommentEnabled
+          }
+        }
+      } catch (error) {
+        console.error('加载通知设置失败:', error)
+        // 失败时使用默认值
+      }
+    }
+    
     // 保存通知设置
-    const saveNotificationSettings = () => {
-      // TODO: 实现通知设置保存API
-      localStorage.setItem('notificationSettings', JSON.stringify(notificationSettings.value))
-      alert('通知设置已保存')
+    const saveNotificationSettings = async () => {
+      try {
+        if (!userInfo.value?.id) {
+          alert('请先登录')
+          return
+        }
+        
+        // 映射前端字段到后端字段
+        // 用户通知统一控制所有用户相关通知类型
+        const qaEnabled = notificationSettings.value.qa
+        
+        const response = await apiClient.put('/api/notifications/settings', {
+          systemNotificationEnabled: notificationSettings.value.system,
+          learningReminderEnabled: notificationSettings.value.learning,
+          qaReplyEnabled: qaEnabled,
+          commentReplyEnabled: qaEnabled,
+          commentLikeEnabled: qaEnabled,
+          commentDeleteEnabled: qaEnabled,
+          resourceCommentEnabled: qaEnabled
+        })
+        
+        if (response.data.success) {
+          alert('通知设置已保存')
+        } else {
+          alert('保存失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('保存通知设置失败:', error)
+        alert('保存通知设置失败: ' + (error.response?.data?.message || error.message))
+      }
     }
 
     // 关闭密码修改对话框
@@ -907,19 +1047,120 @@ export default {
         return dateString
       }
     }
+    
+    // 标记消息为已读
+    const markMessageAsRead = async (messageId) => {
+      try {
+        if (!userInfo.value?.id) {
+          return
+        }
+        
+        // X-User-Id由apiClient拦截器自动设置
+        const response = await apiClient.put(`/api/notifications/${messageId}/read`)
+        
+        if (response.data.success) {
+          // 更新本地消息状态
+          const message = messages.value.find(m => m.id === messageId)
+          if (message) {
+            message.read = true
+          }
+          // 更新未读数量
+          await loadUnreadCount()
+        }
+      } catch (error) {
+        console.error('标记消息已读失败:', error)
+      }
+    }
+    
+    // 处理消息点击跳转
+    const handleMessageClick = (message) => {
+      // 标记为已读
+      markMessageAsRead(message.id)
+      
+      // 根据通知类型和关联信息跳转
+      const { type, relatedId, resourceId } = message
+      
+      if (!relatedId) {
+        // 没有关联信息，不跳转
+        return
+      }
+      
+      switch (type) {
+        case 'QA_REPLY':
+          // 跳转到问题详情页
+          router.push(`/question/${relatedId}`)
+          break
+          
+        case 'COMMENT_REPLY':
+        case 'COMMENT_LIKE':
+        case 'COMMENT_DELETE':
+          // 跳转到资源详情页的评论区域
+          if (resourceId) {
+            router.push(`/resource/${resourceId}#comment-${relatedId}`)
+          } else {
+            // 如果没有资源ID，只跳转到资源详情页
+            router.push(`/resource/${relatedId}`)
+          }
+          break
+          
+        case 'RESOURCE_COMMENT':
+          // 跳转到资源详情页的评论区域（资源发布者收到评论通知）
+          if (resourceId) {
+            router.push(`/resource/${resourceId}#comment-${relatedId}`)
+          } else if (relatedId) {
+            // 如果没有资源ID，尝试使用 relatedId 作为资源ID
+            router.push(`/resource/${relatedId}`)
+          }
+          break
+          
+        case 'LEARNING_REMINDER':
+          // 跳转到资源详情页
+          if (resourceId) {
+            router.push(`/resource/${resourceId}`)
+          } else if (relatedId) {
+            router.push(`/resource/${relatedId}`)
+          }
+          break
+          
+        case 'SYSTEM':
+          // 系统通知不跳转
+          break
+          
+        default:
+          console.warn('未知的通知类型:', type)
+      }
+    }
+    
+    // 删除消息
+    const deleteMessage = async (messageId) => {
+      if (!confirm('确定要删除这条消息吗？')) {
+        return
+      }
+      
+      try {
+        const response = await apiClient.delete(`/api/notifications/${messageId}`)
+        
+        if (response.data.success) {
+          // 从列表中移除
+          messages.value = messages.value.filter(m => m.id !== messageId)
+          // 更新未读数量
+          await loadUnreadCount()
+        } else {
+          alert('删除失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('删除消息失败:', error)
+        alert('删除消息失败: ' + (error.response?.data?.message || error.message))
+      }
+    }
 
     // 页面加载时获取用户信息
-    onMounted(() => {
-      loadUserProfile()
-      loadMessages()
-      // 加载通知设置
-      const savedSettings = localStorage.getItem('notificationSettings')
-      if (savedSettings) {
-        try {
-          notificationSettings.value = JSON.parse(savedSettings)
-        } catch (e) {
-          console.error('加载通知设置失败:', e)
-        }
+    onMounted(async () => {
+      await loadUserProfile()
+      // 等待用户信息加载完成后再加载消息和设置
+      if (userInfo.value?.id) {
+        await loadMessages()
+        await loadNotificationSettings()  // 从后端加载通知设置
       }
     })
 
@@ -956,7 +1197,13 @@ export default {
       formatRole,
       formatStatus,
       formatDate,
-      formatMessageTime
+      formatMessageTime,
+      loadMessages,
+      loadUnreadCount,
+      markMessageAsRead,
+      loadNotificationSettings,
+      handleMessageClick,
+      deleteMessage
     }
   }
 }
@@ -1758,6 +2005,46 @@ export default {
 .message-time::before {
   content: '🕐';
   font-size: 0.9rem;
+}
+
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.message-unread-badge {
+  width: 10px;
+  height: 10px;
+  background: var(--primary-color);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.message-delete-btn {
+  background: none;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 4px;
+  transition: all 0.2s;
+  opacity: 0.6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+}
+
+.message-delete-btn:hover {
+  color: #f56c6c;
+  opacity: 1;
+  background: rgba(245, 108, 108, 0.1);
+}
+
+.message-item:hover .message-delete-btn {
+  opacity: 1;
 }
 
 /* 通知设置 */

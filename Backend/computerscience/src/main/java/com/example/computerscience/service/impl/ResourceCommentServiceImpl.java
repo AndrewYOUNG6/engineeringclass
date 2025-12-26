@@ -55,6 +55,9 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
     @Autowired
     private KeywordFilterService keywordFilterService;
     
+    @Autowired
+    private com.example.computerscience.service.NotificationTriggerService notificationTriggerService;
+    
     @Override
     public Page<Map<String, Object>> getCommentsByResourceId(Long resourceId, Pageable pageable, Long userId) {
         Page<ResourceComment> commentPage = commentRepository.findByResourceIdOrderByPinnedAndTime(resourceId, pageable);
@@ -107,7 +110,17 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
         comment.setUser(userOpt.get());
         comment.setContent(sanitizedContent);
         
-        return commentRepository.save(comment);
+        ResourceComment savedComment = commentRepository.save(comment);
+        
+        // 触发资源评论通知（通知资源发布者）
+        try {
+            notificationTriggerService.triggerResourceCommentNotification(resourceId, savedComment.getId(), userId);
+        } catch (Exception e) {
+            logger.error("触发资源评论通知失败: resourceId={}, commentId={}, userId={}", resourceId, savedComment.getId(), userId, e);
+            // 通知失败不影响评论创建，继续执行
+        }
+        
+        return savedComment;
     }
     
     @Override
@@ -148,8 +161,18 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
             likeRepository.deleteByReplyId(reply.getId());
         }
         
+        // 获取评论用户ID、评论ID和资源ID（用于发送删除通知，必须在删除前获取）
+        Long commentUserId = comment.getUser().getId();
+        Long savedCommentId = comment.getId(); // 在删除前保存评论ID
+        Long resourceId = comment.getResource().getId(); // 获取资源ID
+        
         // 删除评论（级联删除会自动删除所有回复）
         commentRepository.deleteById(commentId);
+        
+        // 如果是管理员或资源发布者删除的（不是评论作者自己删除），发送删除通知
+        if (!commentUserId.equals(userId)) {
+            notificationTriggerService.triggerCommentDeleteNotification(savedCommentId, commentUserId, resourceId);
+        }
         
         logger.info("删除评论成功: commentId={}, userId={}, 同时删除了 {} 条回复", commentId, userId, replies.size());
         return true;
@@ -187,6 +210,9 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
             commentRepository.incrementLikeCount(commentId);
             comment.setLikeCount(comment.getLikeCount() + 1);
             result.put("isLiked", true);
+            
+            // 触发评论点赞通知
+            notificationTriggerService.triggerCommentLikeNotification(commentId, userId);
         }
         
         result.put("likeCount", comment.getLikeCount());
@@ -226,7 +252,12 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
         reply.setUser(userOpt.get());
         reply.setContent(sanitizedContent);
         
-        return replyRepository.save(reply);
+        ResourceCommentReply savedReply = replyRepository.save(reply);
+        
+        // 触发评论回复通知
+        notificationTriggerService.triggerCommentReplyNotification(commentId, savedReply.getId(), userId);
+        
+        return savedReply;
     }
     
     @Override
