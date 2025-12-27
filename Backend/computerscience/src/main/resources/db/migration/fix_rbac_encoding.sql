@@ -17,7 +17,8 @@ INSERT INTO permissions (name, code, description, created_at, updated_at) VALUES
 ('学习资源管理', 'RESOURCE_MANAGEMENT', '管理学习资源，包括上传、编辑、删除等', NOW(), NOW()),
 ('问题管理', 'QUESTION_MANAGEMENT', '管理考试题目，包括创建、编辑、删除等', NOW(), NOW()),
 ('考试管理', 'EXAM_MANAGEMENT', '管理考试试卷和考试安排', NOW(), NOW()),
-('轮播图管理', 'CAROUSEL_MANAGEMENT', '管理系统首页轮播图', NOW(), NOW());
+('轮播图管理', 'CAROUSEL_MANAGEMENT', '管理系统首页轮播图', NOW(), NOW()),
+('公告管理', 'ANNOUNCEMENT_MANAGEMENT', '管理系统公告，发布和删除系统通知', NOW(), NOW());
 
 -- 重新插入角色数据
 INSERT INTO roles (name, code, description, is_default, created_at, updated_at) VALUES

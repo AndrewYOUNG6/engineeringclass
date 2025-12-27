@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
     INDEX idx_permission_id (permission_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色权限关联表';
 
--- 插入7个权限（如果不存在）
+-- 插入8个权限（如果不存在）
 INSERT IGNORE INTO permissions (name, code, description, created_at, updated_at) VALUES
 ('用户管理', 'USER_MANAGEMENT', '管理系统用户，分配角色权限', NOW(), NOW()),
 ('日志监控', 'LOG_MONITORING', '查看用户登录日志和操作日志，监控系统使用情况', NOW(), NOW()),
@@ -43,7 +43,8 @@ INSERT IGNORE INTO permissions (name, code, description, created_at, updated_at)
 ('学习资源管理', 'RESOURCE_MANAGEMENT', '管理学习资源，包括上传、编辑、删除等', NOW(), NOW()),
 ('问题管理', 'QUESTION_MANAGEMENT', '管理考试题目，包括创建、编辑、删除等', NOW(), NOW()),
 ('考试管理', 'EXAM_MANAGEMENT', '管理考试试卷和考试安排', NOW(), NOW()),
-('轮播图管理', 'CAROUSEL_MANAGEMENT', '管理系统首页轮播图', NOW(), NOW());
+('轮播图管理', 'CAROUSEL_MANAGEMENT', '管理系统首页轮播图', NOW(), NOW()),
+('公告管理', 'ANNOUNCEMENT_MANAGEMENT', '管理系统公告，发布和删除系统通知', NOW(), NOW());
 
 -- 插入默认角色（如果不存在，使用INSERT IGNORE避免错误）
 INSERT IGNORE INTO roles (name, code, description, is_default, created_at, updated_at) VALUES

@@ -75,7 +75,7 @@ export default {
         { to: '/admin/questions', icon: '❓', text: '问题管理', permission: 'QUESTION_MANAGEMENT' },
         { to: '/admin/exams', icon: '📝', text: '考试管理', permission: 'EXAM_MANAGEMENT' },
         { to: '/admin/carousel', icon: '🖼️', text: '轮播图管理', permission: 'CAROUSEL_MANAGEMENT' },
-        { to: '/admin/announcements', icon: '📢', text: '公告管理', permission: null }, // 公告管理
+        { to: '/admin/announcements', icon: '📢', text: '公告管理', permission: 'ANNOUNCEMENT_MANAGEMENT' },
         { to: '/admin/roles', icon: '🔐', text: '权限管理', permission: 'USER_MANAGEMENT' }, // 权限管理需要用户管理权限
         { to: '/admin/settings', icon: '⚙️', text: '系统设置', permission: null } // 系统设置不需要特定权限
       ]
