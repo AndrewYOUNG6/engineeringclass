@@ -34,7 +34,7 @@ public class TiDBConfig {
         // TiDB Cloud specific settings
         dataSource.addDataSourceProperty("useSSL", "true");
         dataSource.addDataSourceProperty("requireSSL", "true");
-        dataSource.addDataSourceProperty("serverTimezone", "UTC");
+        dataSource.addDataSourceProperty("serverTimezone", "Asia/Shanghai");
 
         // Connection pool settings
         dataSource.setMaximumPoolSize(20);

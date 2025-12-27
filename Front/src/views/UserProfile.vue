@@ -320,6 +320,16 @@
           <div v-if="activeTab === 'messages'" class="content-section">
             <div class="section-header">
               <h2 class="section-title">我的消息</h2>
+              <button 
+                v-if="messages.length > 0 && unreadCount > 0" 
+                class="btn-mark-all-read" 
+                @click="markAllAsRead"
+                :disabled="markingAllAsRead"
+              >
+                <i v-if="markingAllAsRead" class="fas fa-spinner fa-spin"></i>
+                <i v-else class="fas fa-check-double"></i>
+                {{ markingAllAsRead ? '处理中...' : '全部已读' }}
+              </button>
             </div>
 
             <div class="messages-container">
@@ -408,7 +418,7 @@
               <div class="setting-item">
                 <div class="setting-info">
                   <h4>用户通知</h4>
-                  <p>接收问答回复、评论回复、点赞、删除通知以及资源评论通知</p>
+                  <p>接收问答回复、评论回复、点赞、删除通知</p>
                 </div>
                 <label class="switch">
                   <input type="checkbox" v-model="notificationSettings.qa" />
@@ -596,6 +606,7 @@ export default {
     const messagesHasMore = ref(true)
     const messagesLoading = ref(false)
     const messagesPageSize = 20 // 每页加载20条消息
+    const markingAllAsRead = ref(false)
     const notificationSettings = ref({
       system: true,
       learning: true,
@@ -770,7 +781,8 @@ export default {
         'QA_REPLY': 'fas fa-comments',
         'COMMENT_REPLY': 'fas fa-reply',
         'COMMENT_LIKE': 'fas fa-heart',
-        'COMMENT_DELETE': 'fas fa-trash'
+        'COMMENT_DELETE': 'fas fa-trash',
+        'REPLY_DELETE': 'fas fa-trash'
       }
       return iconMap[type] || 'fas fa-bell'
     }
@@ -1213,24 +1225,28 @@ export default {
       // 根据通知类型和关联信息跳转
       const { type, relatedId, resourceId } = message
       
-      if (!relatedId) {
-        // 没有关联信息，不跳转
-        return
-      }
-      
       switch (type) {
+        case 'SYSTEM':
+          // 系统通知以弹窗形式显示（无论是否有relatedId）
+          currentSystemNotification.value = message
+          showSystemNotificationModal.value = true
+          break
+          
         case 'QA_REPLY':
           // 跳转到问题详情页
-          router.push(`/question/${relatedId}`)
+          if (relatedId) {
+            router.push(`/question/${relatedId}`)
+          }
           break
           
         case 'COMMENT_REPLY':
         case 'COMMENT_LIKE':
         case 'COMMENT_DELETE':
+        case 'REPLY_DELETE':
           // 跳转到资源详情页的评论区域
           if (resourceId) {
-            router.push(`/resource/${resourceId}#comment-${relatedId}`)
-          } else {
+            router.push(`/resource/${resourceId}#comment-${relatedId || ''}`)
+          } else if (relatedId) {
             // 如果没有资源ID，只跳转到资源详情页
             router.push(`/resource/${relatedId}`)
           }
@@ -1243,12 +1259,6 @@ export default {
           } else if (relatedId) {
             router.push(`/resource/${relatedId}`)
           }
-          break
-          
-        case 'SYSTEM':
-          // 系统通知以弹窗形式显示
-          currentSystemNotification.value = message
-          showSystemNotificationModal.value = true
           break
           
         default:
@@ -1282,6 +1292,37 @@ export default {
       } catch (error) {
         console.error('删除消息失败:', error)
         alert('删除消息失败: ' + (error.response?.data?.message || error.message))
+      }
+    }
+    
+    // 全部已读
+    const markAllAsRead = async () => {
+      if (markingAllAsRead.value) return
+      
+      markingAllAsRead.value = true
+      try {
+        if (!userInfo.value?.id) {
+          return
+        }
+        
+        // X-User-Id由apiClient拦截器自动设置
+        const response = await apiClient.put('/api/notifications/read-all')
+        
+        if (response.data.success) {
+          // 更新所有消息为已读状态
+          messages.value.forEach(message => {
+            message.read = true
+          })
+          // 更新未读数量
+          await loadUnreadCount()
+        } else {
+          alert('全部已读失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('全部已读失败:', error)
+        alert('全部已读失败: ' + (error.response?.data?.message || error.message))
+      } finally {
+        markingAllAsRead.value = false
       }
     }
     
@@ -1438,13 +1479,18 @@ export default {
       loadMoreMessages,
       loadUnreadCount,
       markMessageAsRead,
+      markAllAsRead,
+      markingAllAsRead,
       loadNotificationSettings,
       handleMessageClick,
       deleteMessage,
       messagesLoading,
       messagesHasMore,
       isInstructor,
-      logout
+      logout,
+      showSystemNotificationModal,
+      currentSystemNotification,
+      closeSystemNotificationModal
     }
   }
 }
@@ -1914,6 +1960,40 @@ export default {
   font-size: 2rem;
   color: #1a1a1a;
   font-weight: 700;
+}
+
+.btn-mark-all-read {
+  padding: 0.75rem 1.5rem;
+  background: white;
+  border: 2px solid var(--primary-color);
+  color: var(--primary-color);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.15);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-mark-all-read:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--primary-color), #096dd9);
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+}
+
+.btn-mark-all-read:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-mark-all-read:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
   letter-spacing: -0.02em;
   display: flex;
   align-items: center;

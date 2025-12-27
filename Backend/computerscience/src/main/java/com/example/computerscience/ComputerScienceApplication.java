@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.ComponentScan;
 
 import java.io.File;
+import java.util.TimeZone;
 
 /**
  * Spring Boot应用启动类
@@ -17,6 +18,9 @@ import java.io.File;
 public class ComputerScienceApplication {
 
     public static void main(String[] args) {
+        // 设置JVM默认时区为中国时区
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Shanghai"));
+        System.out.println("JVM默认时区已设置为: " + TimeZone.getDefault().getID());
         // 加载.env文件（从项目根目录software/查找）
         try {
             // 尝试从多个位置查找.env文件

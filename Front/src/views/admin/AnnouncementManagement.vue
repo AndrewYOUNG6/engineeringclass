@@ -184,6 +184,8 @@ export default {
         const response = await apiClient.post('/api/admin/notifications', {
           title: announcementForm.value.title,
           content: announcementForm.value.content
+        }, {
+          timeout: 60000  // 60秒超时，公告发布可能需要较长时间处理
         })
         
         if (response.data.success) {

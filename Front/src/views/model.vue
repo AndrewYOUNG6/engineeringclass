@@ -3150,7 +3150,8 @@ export default {
             const fd = new FormData()
             fd.append('file', file)
             const upRes = await apiClient.post('/api/upload/file', fd, {
-              headers: { 'Content-Type': 'multipart/form-data' }
+              headers: { 'Content-Type': 'multipart/form-data' },
+              timeout: 60000  // 60秒超时，文件上传可能需要较长时间
             })
             if (!upRes.data.success) throw new Error(upRes.data.message || '上传失败')
             uploadedUrl = upRes.data.url
@@ -3179,11 +3180,13 @@ export default {
         let saveRes
         if (editingResourceId.value) {
           saveRes = await apiClient.put(`/api/resources/${editingResourceId.value}`, resourceData, {
-            headers: { 'X-User-Id': userInfo.value.id, 'X-User-Role': userInfo.value.role }
+            headers: { 'X-User-Id': userInfo.value.id, 'X-User-Role': userInfo.value.role },
+            timeout: 60000  // 60秒超时，资源发布可能需要较长时间处理
           })
         } else {
           saveRes = await apiClient.post('/api/resources', resourceData, {
-            headers: { 'X-User-Id': userInfo.value.id }
+            headers: { 'X-User-Id': userInfo.value.id },
+            timeout: 60000  // 60秒超时，资源发布可能需要较长时间处理
           })
         }
         
