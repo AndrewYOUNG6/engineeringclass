@@ -1,0 +1,6 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------< com.example:computerscience >---------------------
+[INFO] Building computerscience v1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
