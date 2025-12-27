@@ -14,6 +14,13 @@ export default defineConfig({
                 changeOrigin: true,
                 secure: false,
                 timeout: 60000  // 增加超时时间
+            },
+            '/ws': {
+                target: 'http://127.0.0.1:8081',  // WebSocket 后端服务端口（使用 http，Vite 会自动处理 ws）
+                ws: true,  // 启用 WebSocket 代理
+                changeOrigin: true,
+                secure: false,
+                rewrite: (path) => path  // 保持路径不变
             }
         }
     },

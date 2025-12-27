@@ -41,8 +41,8 @@ public class UserNotificationSettings {
     @Column(name = "comment_delete_enabled", nullable = false)
     private Boolean commentDeleteEnabled = true;
     
-    @Column(name = "resource_comment_enabled", nullable = false)
-    private Boolean resourceCommentEnabled = true;
+    @Column(name = "reply_delete_enabled", nullable = false)
+    private Boolean replyDeleteEnabled = true;
     
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -72,8 +72,8 @@ public class UserNotificationSettings {
         if (commentDeleteEnabled == null) {
             commentDeleteEnabled = true;
         }
-        if (resourceCommentEnabled == null) {
-            resourceCommentEnabled = true;
+        if (replyDeleteEnabled == null) {
+            replyDeleteEnabled = true;
         }
     }
     
@@ -153,12 +153,12 @@ public class UserNotificationSettings {
         this.commentDeleteEnabled = commentDeleteEnabled;
     }
     
-    public Boolean getResourceCommentEnabled() {
-        return resourceCommentEnabled;
+    public Boolean getReplyDeleteEnabled() {
+        return replyDeleteEnabled;
     }
     
-    public void setResourceCommentEnabled(Boolean resourceCommentEnabled) {
-        this.resourceCommentEnabled = resourceCommentEnabled;
+    public void setReplyDeleteEnabled(Boolean replyDeleteEnabled) {
+        this.replyDeleteEnabled = replyDeleteEnabled;
     }
     
     public LocalDateTime getCreatedAt() {
@@ -194,8 +194,8 @@ public class UserNotificationSettings {
                 return commentLikeEnabled != null && commentLikeEnabled;
             case COMMENT_DELETE:
                 return commentDeleteEnabled != null && commentDeleteEnabled;
-            case RESOURCE_COMMENT:
-                return resourceCommentEnabled != null && resourceCommentEnabled;
+            case REPLY_DELETE:
+                return replyDeleteEnabled != null && replyDeleteEnabled;
             default:
                 return true;
         }

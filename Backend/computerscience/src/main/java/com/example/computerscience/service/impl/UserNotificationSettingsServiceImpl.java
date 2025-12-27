@@ -53,7 +53,7 @@ public class UserNotificationSettingsServiceImpl implements UserNotificationSett
         settings.setCommentReplyEnabled(true);
         settings.setCommentLikeEnabled(true);
         settings.setCommentDeleteEnabled(true);
-        settings.setResourceCommentEnabled(true);
+        settings.setReplyDeleteEnabled(true);
         
         return settingsRepository.save(settings);
     }
@@ -84,8 +84,8 @@ public class UserNotificationSettingsServiceImpl implements UserNotificationSett
         if (settings.containsKey("commentDeleteEnabled")) {
             userSettings.setCommentDeleteEnabled(settings.get("commentDeleteEnabled"));
         }
-        if (settings.containsKey("resourceCommentEnabled")) {
-            userSettings.setResourceCommentEnabled(settings.get("resourceCommentEnabled"));
+        if (settings.containsKey("replyDeleteEnabled")) {
+            userSettings.setReplyDeleteEnabled(settings.get("replyDeleteEnabled"));
         }
         
         return settingsRepository.save(userSettings);

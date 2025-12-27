@@ -30,6 +30,13 @@ public interface NotificationTriggerService {
     void triggerCommentLikeNotification(Long commentId, Long likeUserId);
     
     /**
+     * 触发回复点赞通知
+     * @param replyId 回复ID
+     * @param likeUserId 点赞用户ID
+     */
+    void triggerReplyLikeNotification(Long replyId, Long likeUserId);
+    
+    /**
      * 触发评论删除通知
      * @param commentId 评论ID
      * @param commentUserId 评论用户ID
@@ -38,12 +45,12 @@ public interface NotificationTriggerService {
     void triggerCommentDeleteNotification(Long commentId, Long commentUserId, Long resourceId);
     
     /**
-     * 触发资源评论通知（通知资源发布者）
+     * 触发回复删除通知
+     * @param replyId 回复ID
+     * @param replyUserId 回复用户ID
      * @param resourceId 资源ID
-     * @param commentId 评论ID
-     * @param commentUserId 评论用户ID
      */
-    void triggerResourceCommentNotification(Long resourceId, Long commentId, Long commentUserId);
+    void triggerReplyDeleteNotification(Long replyId, Long replyUserId, Long resourceId);
     
     /**
      * 触发学习资源发布提醒

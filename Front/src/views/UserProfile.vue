@@ -19,8 +19,11 @@
         <!-- 导航链接 -->
         <ul class="nav-links">
           <li><router-link to="/model" class="nav-link">首页</router-link></li>
-          <li><router-link to="/model" class="nav-link">学习资源</router-link></li>
-          <li><router-link to="/model" class="nav-link">疑点解答</router-link></li>
+          <li><router-link to="/model?page=learning-resources" class="nav-link">学习资源</router-link></li>
+          <li><router-link to="/model?page=qa" class="nav-link">疑点解答</router-link></li>
+          <li><router-link to="/model?page=exam-simulation" class="nav-link">模拟考试</router-link></li>
+          <li><router-link to="/model?page=wrong-questions" class="nav-link">错题本</router-link></li>
+          <li v-if="isInstructor"><router-link to="/model?page=exam-paper-management" class="nav-link">试卷管理</router-link></li>
         </ul>
         
         <!-- 搜索和用户操作区 -->
@@ -35,6 +38,10 @@
             <div class="user-info">
               <img :src="getAvatarUrl()" :alt="userInfo.name" class="user-avatar" @error="handleAvatarError">
               <span class="user-name">{{ userInfo.name }}</span>
+              <button class="logout-btn" @click.stop="logout">
+                <i class="fas fa-sign-out-alt"></i>
+                退出
+              </button>
             </div>
           </div>
         </div>
@@ -536,14 +543,16 @@
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import apiClient from '@/api/request'
+import notificationWebSocket from '@/utils/websocket'
 
 export default {
   name: 'UserProfile',
   setup() {
     const router = useRouter()
+    const route = useRoute()
     const avatarInput = ref(null)
     const avatarPreview = ref(null)
     const saving = ref(false)
@@ -591,6 +600,13 @@ export default {
       system: true,
       learning: true,
       qa: true
+    })
+    
+    // 检查用户是否为指导者（教师）
+    const isInstructor = computed(() => {
+      if (!userInfo.value?.role) return false
+      const role = userInfo.value.role.toLowerCase()
+      return role === 'instructor' || role === 'teacher'
     })
 
     // 加载用户信息
@@ -754,8 +770,7 @@ export default {
         'QA_REPLY': 'fas fa-comments',
         'COMMENT_REPLY': 'fas fa-reply',
         'COMMENT_LIKE': 'fas fa-heart',
-        'COMMENT_DELETE': 'fas fa-trash',
-        'RESOURCE_COMMENT': 'fas fa-comment-dots'
+        'COMMENT_DELETE': 'fas fa-trash'
       }
       return iconMap[type] || 'fas fa-bell'
     }
@@ -930,7 +945,6 @@ export default {
           const commentReplyEnabled = settings.commentReplyEnabled ?? true
           const commentLikeEnabled = settings.commentLikeEnabled ?? true
           const commentDeleteEnabled = settings.commentDeleteEnabled ?? true
-          const resourceCommentEnabled = settings.resourceCommentEnabled ?? true
           
           // 构建通知设置对象
           notificationSettings.value = {
@@ -938,7 +952,7 @@ export default {
             // 学习提醒：只有后端返回该字段时才设置（学生用户）
             learning: settings.learningReminderEnabled !== undefined ? settings.learningReminderEnabled : true,
             // 用户通知：只要有一个开启就显示开启，所有都关闭才显示关闭
-            qa: qaEnabled || commentReplyEnabled || commentLikeEnabled || commentDeleteEnabled || resourceCommentEnabled
+            qa: qaEnabled || commentReplyEnabled || commentLikeEnabled || commentDeleteEnabled
           }
         }
       } catch (error) {
@@ -965,8 +979,7 @@ export default {
           qaReplyEnabled: qaEnabled,
           commentReplyEnabled: qaEnabled,
           commentLikeEnabled: qaEnabled,
-          commentDeleteEnabled: qaEnabled,
-          resourceCommentEnabled: qaEnabled
+          commentDeleteEnabled: qaEnabled
         }
         
         // 只有学生用户才发送学习提醒设置
@@ -1223,16 +1236,6 @@ export default {
           }
           break
           
-        case 'RESOURCE_COMMENT':
-          // 跳转到资源详情页的评论区域（资源发布者收到评论通知）
-          if (resourceId) {
-            router.push(`/resource/${resourceId}#comment-${relatedId}`)
-          } else if (relatedId) {
-            // 如果没有资源ID，尝试使用 relatedId 作为资源ID
-            router.push(`/resource/${relatedId}`)
-          }
-          break
-          
         case 'LEARNING_REMINDER':
           // 跳转到资源详情页
           if (resourceId) {
@@ -1281,15 +1284,120 @@ export default {
         alert('删除消息失败: ' + (error.response?.data?.message || error.message))
       }
     }
+    
+    // 初始化 WebSocket 连接
+    const initWebSocket = () => {
+      if (!userInfo.value?.id) {
+        return
+      }
+
+      const userId = userInfo.value.id
+
+      // 定义消息处理函数
+      const handleNotification = (notification) => {
+        console.log('收到实时通知:', notification)
+        
+        // 更新未读数量
+        loadUnreadCount()
+        
+        // 如果当前在消息列表页面，且是新消息，则添加到消息列表顶部
+        if (activeTab.value === 'messages') {
+          // 将新消息添加到列表顶部
+          const newMessage = {
+            id: notification.id,
+            title: notification.title,
+            content: notification.content,
+            read: notification.isRead || false,
+            createdAt: notification.createdAt,
+            type: notification.type,
+            typeDescription: notification.typeDescription,
+            relatedId: notification.relatedId,
+            relatedType: notification.relatedType,
+            resourceId: notification.resourceId,
+            icon: getNotificationIcon(notification.type)
+          }
+          messages.value = [newMessage, ...messages.value]
+        }
+
+        // 可以在这里显示新消息提示（可选）
+        // 例如：显示浏览器通知或页面内的 toast 提示
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(notification.title, {
+            body: notification.content,
+            icon: '/favicon.ico'
+          })
+        }
+      }
+
+      // 定义错误处理函数
+      const handleError = (error) => {
+        console.error('WebSocket错误:', error)
+      }
+
+      // 连接 WebSocket
+      notificationWebSocket.connect(userId, handleNotification, handleError)
+
+      // 监听连接事件
+      notificationWebSocket.on('open', () => {
+        console.log('WebSocket连接已建立')
+      })
+
+      notificationWebSocket.on('close', () => {
+        console.log('WebSocket连接已关闭')
+      })
+
+      notificationWebSocket.on('error', (error) => {
+        console.error('WebSocket发生错误:', error)
+      })
+    }
+
+    // 断开 WebSocket 连接
+    const disconnectWebSocket = () => {
+      notificationWebSocket.disconnect()
+    }
+
+    // 退出登录
+    const logout = () => {
+      // 断开 WebSocket 连接
+      disconnectWebSocket()
+      
+      // 清除localStorage中的用户信息
+      localStorage.removeItem('user')
+      localStorage.removeItem('userInfo')
+      
+      // 清空用户信息
+      userInfo.value = null
+      
+      // 跳转到登录页面
+      router.push('/login')
+    }
 
     // 页面加载时获取用户信息
     onMounted(async () => {
+      // 检查路由查询参数，设置对应的标签页
+      if (route.query.tab === 'messages') {
+        activeTab.value = 'messages'
+      } else if (route.query.tab === 'notifications') {
+        activeTab.value = 'notifications'
+      } else if (route.query.tab === 'account') {
+        activeTab.value = 'account'
+      } else if (route.query.tab === 'profile') {
+        activeTab.value = 'profile'
+      }
+      
       await loadUserProfile()
       // 等待用户信息加载完成后再加载消息和设置
       if (userInfo.value?.id) {
         await loadMessages()
         await loadNotificationSettings()  // 从后端加载通知设置
+        // 初始化 WebSocket 连接
+        initWebSocket()
       }
+    })
+
+    // 组件卸载时断开 WebSocket 连接
+    onUnmounted(() => {
+      disconnectWebSocket()
     })
 
     return {
@@ -1334,7 +1442,9 @@ export default {
       handleMessageClick,
       deleteMessage,
       messagesLoading,
-      messagesHasMore
+      messagesHasMore,
+      isInstructor,
+      logout
     }
   }
 }
@@ -1498,6 +1608,26 @@ export default {
   color: var(--text-dark);
   font-weight: 500;
   font-size: 1.4rem;
+}
+
+.logout-btn {
+  background: none;
+  border: none;
+  color: var(--text-light);
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.4rem;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+}
+
+.logout-btn:hover {
+  background-color: rgba(245, 34, 45, 0.1);
+  color: #f5222d;
 }
 
 /* 个人中心布局 */

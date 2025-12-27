@@ -70,9 +70,10 @@ public interface ResourceCommentService {
      * 删除回复
      * @param replyId 回复ID
      * @param userId 用户ID（用于权限验证）
+     * @param resourceCreatorId 资源发布者ID（用于权限验证）
      * @return 是否删除成功
      */
-    boolean deleteReply(Long replyId, Long userId);
+    boolean deleteReply(Long replyId, Long userId, Long resourceCreatorId);
     
     /**
      * 点赞/取消点赞回复

@@ -196,6 +196,54 @@ public class NotificationTriggerServiceImpl implements NotificationTriggerServic
     
     @Override
     @Transactional
+    public void triggerReplyLikeNotification(Long replyId, Long likeUserId) {
+        try {
+            Optional<ResourceCommentReply> replyOpt = resourceCommentReplyRepository.findById(replyId);
+            if (!replyOpt.isPresent()) {
+                logger.warn("回复不存在: {}", replyId);
+                return;
+            }
+            
+            ResourceCommentReply reply = replyOpt.get();
+            Long replyUserId = reply.getUser().getId();
+            ResourceComment comment = reply.getComment();
+            Long resourceId = comment.getResource().getId();  // 获取资源ID
+            
+            // 不给自己发通知
+            if (replyUserId.equals(likeUserId)) {
+                logger.debug("用户给自己回复点赞，不发送通知: replyId={}, likeUserId={}", replyId, likeUserId);
+                return;
+            }
+            
+            Optional<User> likeUserOpt = userRepository.findById(likeUserId);
+            String likeUserName = likeUserOpt.isPresent() ? likeUserOpt.get().getName() : "某用户";
+            
+            String title = "您的回复被点赞了";
+            String content = String.format("%s 点赞了您的回复", likeUserName);
+            
+            Notification notification = notificationService.createNotification(
+                replyUserId,
+                NotificationType.COMMENT_LIKE,  // 复用 COMMENT_LIKE 类型
+                title,
+                content,
+                replyId,  // 使用回复ID作为relatedId
+                "REPLY",  // 使用 REPLY 作为relatedType
+                resourceId  // 传递资源ID
+            );
+            if (notification != null) {
+                logger.info("回复点赞通知创建成功: replyId={}, replyUserId={}, likeUserId={}, notificationId={}", 
+                    replyId, replyUserId, likeUserId, notification.getId());
+            } else {
+                logger.warn("回复点赞通知创建失败或用户已关闭通知: replyId={}, replyUserId={}", 
+                    replyId, replyUserId);
+            }
+        } catch (Exception e) {
+            logger.error("触发回复点赞通知失败: replyId={}, likeUserId={}", replyId, likeUserId, e);
+        }
+    }
+    
+    @Override
+    @Transactional
     public void triggerCommentDeleteNotification(Long commentId, Long commentUserId, Long resourceId) {
         try {
             String title = "您的评论已被删除";
@@ -217,53 +265,29 @@ public class NotificationTriggerServiceImpl implements NotificationTriggerServic
     
     @Override
     @Transactional
-    public void triggerResourceCommentNotification(Long resourceId, Long commentId, Long commentUserId) {
+    public void triggerReplyDeleteNotification(Long replyId, Long replyUserId, Long resourceId) {
         try {
-            Optional<Resource> resourceOpt = resourceRepository.findById(resourceId);
-            if (!resourceOpt.isPresent()) {
-                logger.warn("资源不存在: {}", resourceId);
-                return;
-            }
-            
-            Resource resource = resourceOpt.get();
-            User resourceCreator = resource.getCreatedBy();
-            if (resourceCreator == null) {
-                logger.warn("资源发布者不存在: resourceId={}", resourceId);
-                return;
-            }
-            
-            Long resourceCreatorId = resourceCreator.getId();
-            
-            // 不给自己发通知（如果资源发布者自己评论，不发送通知）
-            if (resourceCreatorId.equals(commentUserId)) {
-                logger.debug("资源发布者自己评论，不发送通知: resourceId={}, commentUserId={}", resourceId, commentUserId);
-                return;
-            }
-            
-            Optional<User> commentUserOpt = userRepository.findById(commentUserId);
-            String commentUserName = commentUserOpt.isPresent() ? commentUserOpt.get().getName() : "某用户";
-            
-            String title = "您的资源有了新评论";
-            String content = String.format("%s 评论了您的资源《%s》", commentUserName, resource.getTitle());
+            String title = "您的回复已被删除";
+            String content = "您发布的回复因违反社区规范已被删除";
             
             Notification notification = notificationService.createNotification(
-                resourceCreatorId,
-                NotificationType.RESOURCE_COMMENT,
+                replyUserId,
+                NotificationType.REPLY_DELETE,
                 title,
                 content,
-                commentId,
-                "COMMENT",
+                replyId,
+                "REPLY",
                 resourceId  // 传递资源ID
             );
             if (notification != null) {
-                logger.info("资源评论通知创建成功: resourceId={}, resourceCreatorId={}, commentId={}, commentUserId={}, notificationId={}", 
-                    resourceId, resourceCreatorId, commentId, commentUserId, notification.getId());
+                logger.info("回复删除通知创建成功: replyId={}, replyUserId={}, notificationId={}", 
+                    replyId, replyUserId, notification.getId());
             } else {
-                logger.warn("资源评论通知创建失败或用户已关闭通知: resourceId={}, resourceCreatorId={}", 
-                    resourceId, resourceCreatorId);
+                logger.warn("回复删除通知创建失败或用户已关闭通知: replyId={}, replyUserId={}", 
+                    replyId, replyUserId);
             }
         } catch (Exception e) {
-            logger.error("触发资源评论通知失败: resourceId={}, commentId={}, commentUserId={}", resourceId, commentId, commentUserId, e);
+            logger.error("触发回复删除通知失败: replyId={}, replyUserId={}", replyId, replyUserId, e);
         }
     }
     

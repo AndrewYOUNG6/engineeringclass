@@ -39,6 +39,11 @@
           
           <!-- 用户面板 - 登录后显示 -->
           <div class="user-panel" v-if="userInfo && userInfo.name">
+            <!-- 通知铃铛图标 -->
+            <div class="notification-bell" @click="goToNotifications" title="我的通知">
+              <i class="fas fa-bell"></i>
+              <span v-if="unreadCount > 0" class="notification-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+            </div>
             <div class="user-info" @click="goToProfile" style="cursor: pointer;">
               <img :src="userInfo.avatar || '/default-avatar.svg'" :alt="userInfo.name" class="user-avatar">
               <span class="user-name">{{ userInfo.name }}</span>
@@ -1804,7 +1809,7 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
@@ -1855,6 +1860,7 @@ export default {
     const userRole = ref('') // 用户角色：'student', 'instructor', 'admin'
     const userInfo = ref(null) // 用户信息
     const showUserMenu = ref(false) // 是否显示用户菜单
+    const unreadCount = ref(0) // 未读消息数量
     const searchQuery = ref('')
     const selectedSubject = ref('data-structure')
     const selectedChapter = ref(null) // 选中的章节
@@ -2283,6 +2289,11 @@ export default {
             console.warn('用户角色更新后，没有权限访问学生管理页面，重置为首页')
             currentPage.value = 'home'
           }
+          
+          // 加载未读消息数量
+          await loadUnreadCount()
+          // 启动定期刷新
+          startUnreadCountRefresh()
         }
       } catch (e) {
         console.error('解析用户信息失败:', e)
@@ -5075,6 +5086,62 @@ export default {
     const goToProfile = () => {
       router.push('/profile')
     }
+    
+    // 跳转到个人中心的通知页面
+    const goToNotifications = () => {
+      router.push('/profile?tab=messages')
+    }
+    
+    // 加载未读消息数量
+    const loadUnreadCount = async () => {
+      try {
+        if (!userInfo.value?.id) {
+          unreadCount.value = 0
+          return
+        }
+        
+        const response = await apiClient.get('/api/notifications/unread-count')
+        
+        if (response.data.success) {
+          unreadCount.value = response.data.data || 0
+        } else {
+          unreadCount.value = 0
+        }
+      } catch (error) {
+        console.error('加载未读消息数量失败:', error)
+        unreadCount.value = 0
+      }
+    }
+    
+    // 定期刷新未读消息数量的定时器
+    let unreadCountTimer = null
+    
+    // 启动定期刷新未读消息数量
+    const startUnreadCountRefresh = () => {
+      // 清除已有定时器
+      if (unreadCountTimer) {
+        clearInterval(unreadCountTimer)
+      }
+      // 每30秒刷新一次未读消息数量
+      unreadCountTimer = setInterval(() => {
+        if (userInfo.value?.id) {
+          loadUnreadCount()
+        }
+      }, 30000)
+    }
+    
+    // 停止定期刷新
+    const stopUnreadCountRefresh = () => {
+      if (unreadCountTimer) {
+        clearInterval(unreadCountTimer)
+        unreadCountTimer = null
+      }
+    }
+    
+    // 组件卸载时清理定时器
+    onUnmounted(() => {
+      stopUnreadCountRefresh()
+    })
 
     // Initialize score trend chart
     const initScoreTrendChart = async () => {
@@ -5300,6 +5367,9 @@ export default {
       submitAnswer,
       logout,
       goToProfile,
+      goToNotifications,
+      loadUnreadCount,
+      unreadCount,
       closeAskModal,
       closeQuestionDetailModal,
       addTag,
@@ -5548,6 +5618,62 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 1rem;
+}
+
+.notification-bell {
+  position: relative;
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+
+.notification-bell:hover {
+  background-color: rgba(10, 132, 255, 0.1);
+}
+
+.notification-bell i {
+  font-size: 1.6rem;
+  color: var(--text-medium);
+  transition: color 0.3s ease;
+}
+
+.notification-bell:hover i {
+  color: var(--primary-color);
+}
+
+.notification-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: linear-gradient(135deg, #ff4d4f, #ff7875);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.4rem;
+  border-radius: 10px;
+  min-width: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(255, 77, 79, 0.4);
+  border: 2px solid white;
+  line-height: 1.2;
+  transform: translate(25%, -25%);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: translate(25%, -25%) scale(1);
+  }
+  50% {
+    transform: translate(25%, -25%) scale(1.1);
+  }
 }
 
 .user-info {

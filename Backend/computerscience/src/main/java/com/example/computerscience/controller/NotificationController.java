@@ -250,7 +250,7 @@ public class NotificationController {
             settingsMap.put("commentReplyEnabled", settings.getCommentReplyEnabled());
             settingsMap.put("commentLikeEnabled", settings.getCommentLikeEnabled());
             settingsMap.put("commentDeleteEnabled", settings.getCommentDeleteEnabled());
-            settingsMap.put("resourceCommentEnabled", settings.getResourceCommentEnabled());
+            settingsMap.put("replyDeleteEnabled", settings.getReplyDeleteEnabled());
             
             response.put("success", true);
             response.put("message", "获取通知设置成功");
@@ -311,7 +311,7 @@ public class NotificationController {
             settingsMap.put("commentReplyEnabled", updated.getCommentReplyEnabled());
             settingsMap.put("commentLikeEnabled", updated.getCommentLikeEnabled());
             settingsMap.put("commentDeleteEnabled", updated.getCommentDeleteEnabled());
-            settingsMap.put("resourceCommentEnabled", updated.getResourceCommentEnabled());
+            settingsMap.put("replyDeleteEnabled", updated.getReplyDeleteEnabled());
             
             response.put("success", true);
             response.put("message", "更新通知设置成功");

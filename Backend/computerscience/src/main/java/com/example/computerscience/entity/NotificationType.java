@@ -10,7 +10,7 @@ public enum NotificationType {
     COMMENT_REPLY("用户通知"),  // 评论回复属于用户通知
     COMMENT_LIKE("用户通知"),  // 评论点赞属于用户通知
     COMMENT_DELETE("用户通知"),  // 评论删除属于用户通知
-    RESOURCE_COMMENT("用户通知");  // 资源评论属于用户通知
+    REPLY_DELETE("用户通知");  // 回复删除属于用户通知
     
     private final String description;
     

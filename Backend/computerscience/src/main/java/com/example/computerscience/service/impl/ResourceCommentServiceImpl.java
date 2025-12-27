@@ -112,14 +112,6 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
         
         ResourceComment savedComment = commentRepository.save(comment);
         
-        // 触发资源评论通知（通知资源发布者）
-        try {
-            notificationTriggerService.triggerResourceCommentNotification(resourceId, savedComment.getId(), userId);
-        } catch (Exception e) {
-            logger.error("触发资源评论通知失败: resourceId={}, commentId={}, userId={}", resourceId, savedComment.getId(), userId, e);
-            // 通知失败不影响评论创建，继续执行
-        }
-        
         return savedComment;
     }
     
@@ -143,10 +135,9 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
             }
         }
         
-        // 权限验证：评论作者可以删除自己的评论，或资源发布者可以删除任意评论，或管理员可以删除任意评论
+        // 权限验证：评论作者可以删除自己的评论，或资源发布者可以删除任意评论
         boolean canDelete = comment.getUser().getId().equals(userId) ||
-                           (resourceCreatorId != null && resourceCreatorId.equals(userId)) ||
-                           (userRole != null && ("ADMIN".equalsIgnoreCase(userRole) || "ROLE_ADMIN".equalsIgnoreCase(userRole)));
+                           (resourceCreatorId != null && resourceCreatorId.equals(userId));
         
         if (!canDelete) {
             throw new RuntimeException("没有权限删除此评论");
@@ -261,7 +252,7 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
     }
     
     @Override
-    public boolean deleteReply(Long replyId, Long userId) {
+    public boolean deleteReply(Long replyId, Long userId, Long resourceCreatorId) {
         Optional<ResourceCommentReply> replyOpt = replyRepository.findById(replyId);
         if (!replyOpt.isPresent()) {
             return false;
@@ -269,9 +260,34 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
         
         ResourceCommentReply reply = replyOpt.get();
         
-        // 权限验证：只能删除自己的回复
-        if (!reply.getUser().getId().equals(userId)) {
+        // 如果未提供资源创建者ID，从回复关联的评论中获取资源信息
+        if (resourceCreatorId == null && reply.getComment() != null) {
+            ResourceComment comment = reply.getComment();
+            if (comment.getResource() != null) {
+                Resource resource = comment.getResource();
+                if (resource.getCreatedBy() != null) {
+                    resourceCreatorId = resource.getCreatedBy().getId();
+                } else {
+                    // 使用getCreatedById方法获取
+                    resourceCreatorId = resource.getCreatedById();
+                }
+            }
+        }
+        
+        // 权限验证：回复作者可以删除自己的回复，或资源发布者可以删除任意回复
+        boolean canDelete = reply.getUser().getId().equals(userId) ||
+                           (resourceCreatorId != null && resourceCreatorId.equals(userId));
+        
+        if (!canDelete) {
             throw new RuntimeException("没有权限删除此回复");
+        }
+        
+        // 获取回复用户ID、回复ID和资源ID（用于发送删除通知，必须在删除前获取）
+        Long replyUserId = reply.getUser().getId();
+        Long savedReplyId = reply.getId(); // 在删除前保存回复ID
+        Long resourceId = null;
+        if (reply.getComment() != null && reply.getComment().getResource() != null) {
+            resourceId = reply.getComment().getResource().getId(); // 获取资源ID
         }
         
         // 先删除该回复的所有点赞记录
@@ -279,6 +295,16 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
         
         // 删除回复
         replyRepository.deleteById(replyId);
+        
+        // 如果是资源发布者删除的（不是回复作者自己删除），发送删除通知
+        if (!replyUserId.equals(userId) && resourceId != null) {
+            try {
+                notificationTriggerService.triggerReplyDeleteNotification(savedReplyId, replyUserId, resourceId);
+            } catch (Exception e) {
+                logger.error("触发回复删除通知失败: replyId={}, userId={}", savedReplyId, replyUserId, e);
+                // 通知失败不影响删除操作，继续执行
+            }
+        }
         
         logger.info("删除回复成功: replyId={}, userId={}", replyId, userId);
         return true;
@@ -316,6 +342,14 @@ public class ResourceCommentServiceImpl implements ResourceCommentService {
             replyRepository.incrementLikeCount(replyId);
             reply.setLikeCount(reply.getLikeCount() + 1);
             result.put("isLiked", true);
+            
+            // 触发回复点赞通知
+            try {
+                notificationTriggerService.triggerReplyLikeNotification(replyId, userId);
+            } catch (Exception e) {
+                logger.error("触发回复点赞通知失败: replyId={}, userId={}", replyId, userId, e);
+                // 通知失败不影响点赞操作，继续执行
+            }
         }
         
         result.put("likeCount", reply.getLikeCount());

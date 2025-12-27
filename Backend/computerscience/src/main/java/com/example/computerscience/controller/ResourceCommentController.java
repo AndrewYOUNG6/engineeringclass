@@ -363,8 +363,8 @@ public class ResourceCommentController {
             
             Long userId = Long.parseLong(userIdStr);
             
-            // 删除回复
-            boolean deleted = commentService.deleteReply(replyId, userId);
+            // 删除回复（在Service中自动获取资源创建者ID）
+            boolean deleted = commentService.deleteReply(replyId, userId, null);
             
             if (deleted) {
                 response.put("success", true);
