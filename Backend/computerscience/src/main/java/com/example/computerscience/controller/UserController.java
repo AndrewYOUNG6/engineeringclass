@@ -6,6 +6,7 @@ import com.example.computerscience.entity.UserRole;
 import com.example.computerscience.entity.UserStatus;
 import com.example.computerscience.service.UserService;
 import com.example.computerscience.service.CloudStorageService;
+import com.example.computerscience.service.RoleService;
 import com.example.computerscience.config.FileUploadConfig;
 import com.example.computerscience.log.LogUtils;
 import com.example.computerscience.util.XssSanitizer;
@@ -29,6 +30,7 @@ import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -46,6 +48,9 @@ public class UserController {
 
     @Autowired
     private FileUploadConfig fileUploadConfig;
+
+    @Autowired
+    private RoleService roleService;
 
     @Autowired
     private com.example.computerscience.service.LoginLogService loginLogService;
@@ -180,20 +185,71 @@ public class UserController {
             response.put("message", "登录成功");
             response.put("user", user);
 
-            // 根据角色确定跳转页面
+            // 根据角色确定跳转页面 - 简化逻辑，直接根据角色代码判断
             String redirectPage = "/model";
-            switch (user.getRole()) {
-                case STUDENT:
+            UserRole userRole = user.getRole();
+            Set<String> permissionCodes = new java.util.HashSet<>();
+            
+            // 优先使用User实体中保存的原始角色代码
+            String roleCode = user.getRoleCode();
+            logger.info("用户 {} 登录，UserRole: {}, roleCode: {}", user.getEmail(), userRole, roleCode);
+            
+            if (roleCode == null || roleCode.isEmpty()) {
+                // 如果没有保存原始角色代码，使用UserRole枚举值
+                roleCode = userRole.name();
+                logger.info("用户 {} 没有保存roleCode，使用UserRole枚举值: {}", user.getEmail(), roleCode);
+            }
+            
+            // 查找对应的Role实体
+            java.util.Optional<com.example.computerscience.entity.Role> roleOpt = roleService.getRoleByCode(roleCode);
+            
+            if (roleOpt.isPresent()) {
+                com.example.computerscience.entity.Role roleEntity = roleOpt.get();
+                // 获取权限（已通过 @EntityGraph 预加载）
+                Set<com.example.computerscience.entity.PermissionEntity> permissions = roleEntity.getPermissions();
+                if (permissions != null && !permissions.isEmpty()) {
+                    permissionCodes = permissions.stream()
+                            .map(com.example.computerscience.entity.PermissionEntity::getCode)
+                            .collect(java.util.stream.Collectors.toSet());
+                    logger.info("用户 {} 使用角色 {} 登录，找到权限: {}", user.getEmail(), roleCode, permissionCodes);
+                } else {
+                    logger.info("用户 {} 使用角色 {} 登录，但该角色没有权限", user.getEmail(), roleCode);
+                }
+            } else {
+                logger.warn("用户 {} 使用角色代码 {} 登录，但在数据库中找不到该角色", user.getEmail(), roleCode);
+            }
+            
+            // 根据角色代码直接判断跳转页面
+            switch (roleCode) {
+                case "STUDENT":
                     redirectPage = "/model";
                     break;
-                case TEACHER:
+                case "TEACHER":
                     redirectPage = "/instructor";
                     break;
-                case ADMIN:
+                case "ADMIN":
                     redirectPage = "/admin";
                     break;
+                default:
+                    // 自定义角色：如果有权限，跳转到管理页面；否则跳转到学生页面
+                    if (!permissionCodes.isEmpty()) {
+                        redirectPage = "/admin";
+                        logger.info("用户 {} 是自定义角色 {}，有权限，跳转到管理页面", user.getEmail(), roleCode);
+                    } else {
+                        redirectPage = "/model";
+                        logger.info("用户 {} 是自定义角色 {}，无权限，跳转到学生页面", user.getEmail(), roleCode);
+                    }
+                    break;
             }
+            
             response.put("redirectPage", redirectPage);
+            
+            // 返回用户权限列表（用于前端菜单过滤）
+            // 将Set转换为List，确保前端能正确解析
+            List<String> permissionList = new java.util.ArrayList<>(permissionCodes);
+            response.put("permissions", permissionList);
+            logger.info("返回用户权限列表: {}", permissionList);
+            
             return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
@@ -367,26 +423,92 @@ public class UserController {
             user.setName(name);
             user.setUsername(email); // 使用邮箱作为用户名
 
-            // 设置角色
+            // 设置角色 - 支持动态角色
+            String roleUpper = role.trim().toUpperCase();
             try {
-                // 将前端传来的角色名称映射到对应的枚举值
-                String roleUpper = role.trim().toUpperCase();
-                switch (roleUpper) {
-                    case "LEARNER":
-                        user.setRole(UserRole.STUDENT); // learner映射到STUDENT
-                        break;
-                    case "INSTRUCTOR":
-                        user.setRole(UserRole.TEACHER); // instructor映射到TEACHER
-                        break;
-                    case "ADMIN":
-                        user.setRole(UserRole.ADMIN); // admin映射到ADMIN
-                        break;
-                    default:
-                        user.setRole(UserRole.valueOf(roleUpper));
+                
+                // 首先尝试从数据库查找角色
+                java.util.Optional<com.example.computerscience.entity.Role> dbRole = roleService.getRoleByCode(roleUpper);
+                
+                if (dbRole.isPresent()) {
+                    // 如果找到数据库中的角色，映射到UserRole枚举
+                    String roleCode = dbRole.get().getCode();
+                    com.example.computerscience.entity.Role dbRoleEntity = dbRole.get();
+                    
+                    // 检查该角色是否有任何管理权限
+                    // 强制触发懒加载：调用 size() 会触发数据库查询
+                    Set<com.example.computerscience.entity.PermissionEntity> permissions = dbRoleEntity.getPermissions();
+                    boolean hasPermission = false;
+                    if (permissions != null) {
+                        // 强制触发懒加载：调用 size() 会触发数据库查询
+                        int permissionCount = permissions.size();
+                        hasPermission = permissionCount > 0;
+                        logger.info("角色 {} 的权限数量: {}", roleCode, permissionCount);
+                        if (permissionCount > 0) {
+                            // 打印权限列表用于调试
+                            permissions.forEach(p -> logger.info("  - 权限: {} ({})", p.getCode(), p.getName()));
+                        }
+                    } else {
+                        logger.warn("角色 {} 的权限集合为 null", roleCode);
+                    }
+                    
+                    boolean isDefaultRole = dbRoleEntity.getIsDefault() != null && dbRoleEntity.getIsDefault();
+                    
+                    switch (roleCode) {
+                        case "STUDENT":
+                            user.setRole(UserRole.STUDENT);
+                            break;
+                        case "TEACHER":
+                            user.setRole(UserRole.TEACHER);
+                            break;
+                        case "ADMIN":
+                            user.setRole(UserRole.ADMIN);
+                            break;
+                        default:
+                            // 对于自定义角色，如果有管理权限，映射到ADMIN；否则映射到STUDENT
+                            if (hasPermission) {
+                                logger.info("自定义角色: {} 有管理权限, 映射到ADMIN", roleCode);
+                                user.setRole(UserRole.ADMIN);
+                            } else {
+                                logger.info("自定义角色: {} 无管理权限, 映射到STUDENT", roleCode);
+                                user.setRole(UserRole.STUDENT);
+                            }
+                    }
+                    
+                    // 保存原始角色代码到User实体和响应中，用于登录时判断
+                    // 无论是否默认角色，都保存角色代码
+                    user.setRoleCode(roleCode);
+                    logger.info("用户 {} 注册，保存角色代码: {}, UserRole: {}", email, roleCode, user.getRole());
+                    if (!isDefaultRole) {
+                        // 自定义角色，也在响应中返回原始角色代码
+                        response.put("originalRoleCode", roleCode);
+                    }
+                } else {
+                    // 如果数据库中没有找到，使用旧的映射逻辑（向后兼容）
+                    // 但仍然保存原始角色代码
+                    user.setRoleCode(roleUpper);
+                    switch (roleUpper) {
+                        case "LEARNER":
+                            user.setRole(UserRole.STUDENT);
+                            break;
+                        case "INSTRUCTOR":
+                            user.setRole(UserRole.TEACHER);
+                            break;
+                        case "ADMIN":
+                            user.setRole(UserRole.ADMIN);
+                            break;
+                        default:
+                            try {
+                                user.setRole(UserRole.valueOf(roleUpper));
+                            } catch (IllegalArgumentException e) {
+                                logger.warn("无效的角色: {}, 默认为STUDENT", role);
+                                user.setRole(UserRole.STUDENT);
+                            }
+                    }
                 }
-            } catch (IllegalArgumentException e) {
-                logger.warn("无效的角色: {}, 默认为STUDENT", role);
-                user.setRole(UserRole.STUDENT); // 默认角色
+            } catch (Exception e) {
+                logger.warn("设置角色失败: {}, 默认为STUDENT, 错误: {}", role, e.getMessage());
+                user.setRole(UserRole.STUDENT);
             }
 
             userService.registerUser(user);
@@ -394,6 +516,8 @@ public class UserController {
 
             response.put("success", true);
             response.put("message", "注册成功");
+            // 返回原始角色代码，用于登录时判断
+            response.put("originalRoleCode", roleUpper);
             return ResponseEntity.ok(response);
 
         } catch (ResourceConflictException e) {

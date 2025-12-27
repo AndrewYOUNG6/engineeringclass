@@ -25,8 +25,9 @@
           <h3 class="side-nav-title">管理功能</h3>
         </div>
         <ul class="side-nav-menu">
-          <li v-for="item in filteredMenuItems" :key="item.to" class="side-nav-item">
+          <li v-for="item in menuItems" :key="item.to" class="side-nav-item">
             <router-link 
+              v-if="hasPermission(item)"
               :to="item.to" 
               class="side-nav-link"
               active-class="active"
@@ -35,6 +36,15 @@
               <span class="nav-icon">{{ item.icon }}</span>
               {{ item.text }}
             </router-link>
+            <div 
+              v-else
+              class="side-nav-link disabled"
+              :title="'没有权限访问'"
+            >
+              <span class="nav-icon">{{ item.icon }}</span>
+              {{ item.text }}
+              <span class="no-permission-badge">无权限</span>
+            </div>
           </li>
         </ul>
       </aside>
@@ -55,34 +65,69 @@ export default {
   data() {
     return {
       userRole: '',
+      userPermissions: [],
       menuItems: [
-        { to: '/admin/overview', icon: '📊', text: '系统概览', roles: ['ADMIN'] },
-        { to: '/admin/users', icon: '👥', text: '用户管理', roles: ['ADMIN'] },
-        { to: '/admin/logs', icon: '📋', text: '日志监控', roles: ['ADMIN'] },
-        { to: '/admin/feedbacks', icon: '💬', text: '意见反馈管理', roles: ['ADMIN'] },
-        { to: '/admin/resources', icon: '📚', text: '学习资源管理', roles: ['ADMIN'] },
-        { to: '/admin/questions', icon: '❓', text: '问题管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
-        { to: '/admin/exams', icon: '📝', text: '考试管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
-        { to: '/admin/carousel', icon: '🖼️', text: '轮播图管理', roles: ['ADMIN'] },
-        { to: '/admin/announcements', icon: '📢', text: '公告管理', roles: ['ADMIN'] },
-        { to: '/admin/settings', icon: '⚙️', text: '系统设置', roles: ['ADMIN'] }
+        { to: '/admin/overview', icon: '📊', text: '系统概览', permission: null }, // 系统概览不需要特定权限，有管理权限即可
+        { to: '/admin/users', icon: '👥', text: '用户管理', permission: 'USER_MANAGEMENT' },
+        { to: '/admin/logs', icon: '📋', text: '日志监控', permission: 'LOG_MONITORING' },
+        { to: '/admin/feedbacks', icon: '💬', text: '意见反馈管理', permission: 'FEEDBACK_MANAGEMENT' },
+        { to: '/admin/resources', icon: '📚', text: '学习资源管理', permission: 'RESOURCE_MANAGEMENT' },
+        { to: '/admin/questions', icon: '❓', text: '问题管理', permission: 'QUESTION_MANAGEMENT' },
+        { to: '/admin/exams', icon: '📝', text: '考试管理', permission: 'EXAM_MANAGEMENT' },
+        { to: '/admin/carousel', icon: '🖼️', text: '轮播图管理', permission: 'CAROUSEL_MANAGEMENT' },
+        { to: '/admin/announcements', icon: '📢', text: '公告管理', permission: null }, // 公告管理
+        { to: '/admin/roles', icon: '🔐', text: '权限管理', permission: 'USER_MANAGEMENT' }, // 权限管理需要用户管理权限
+        { to: '/admin/settings', icon: '⚙️', text: '系统设置', permission: null } // 系统设置不需要特定权限
       ]
-    }
-  },
-  computed: {
-    filteredMenuItems() {
-      return this.menuItems.filter(item => item.roles.includes(this.userRole));
     }
   },
   created() {
     const userInfo = JSON.parse(localStorage.getItem('userInfo') || localStorage.getItem('user') || '{}');
     this.userRole = userInfo.role?.toUpperCase() || 'GUEST';
+    
+    // 从用户信息中获取权限列表
+    // 权限可能在登录响应中，需要从localStorage获取
+    // 如果登录时保存了permissions，则使用；否则尝试从userInfo中获取
+    if (userInfo.permissions) {
+      this.userPermissions = Array.isArray(userInfo.permissions) ? userInfo.permissions : [];
+      console.log('从userInfo获取权限列表:', this.userPermissions);
+    } else {
+      // 如果没有权限信息，尝试从localStorage的permissions键获取
+      try {
+        const permissionsStr = localStorage.getItem('permissions');
+        if (permissionsStr) {
+          const parsed = JSON.parse(permissionsStr);
+          this.userPermissions = Array.isArray(parsed) ? parsed : [];
+          console.log('从localStorage获取权限列表:', this.userPermissions);
+        }
+      } catch (e) {
+        console.error('解析权限信息失败:', e);
+        this.userPermissions = [];
+      }
+    }
+    
+    // 调试：打印所有菜单项和权限检查结果
+    console.log('用户权限列表:', this.userPermissions);
+    console.log('菜单项:', this.menuItems);
   },
   methods: {
+    hasPermission(item) {
+      // 如果菜单项不需要特定权限（permission为null），则允许访问
+      if (item.permission === null) {
+        return true;
+      }
+      // 如果用户没有任何权限，不允许访问需要权限的菜单
+      if (!this.userPermissions || this.userPermissions.length === 0) {
+        return false;
+      }
+      // 检查用户是否有该权限
+      return this.userPermissions.includes(item.permission);
+    },
     logout() {
       // 清除本地存储的用户信息
       localStorage.removeItem('user');
       localStorage.removeItem('userInfo');
+      localStorage.removeItem('permissions');
       
       // 跳转到登录页面
       window.location.href = '/login';
@@ -276,6 +321,29 @@ export default {
 
 .side-nav-link:hover .nav-icon {
   transform: scale(1.1);
+}
+
+.side-nav-link.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background-color: #f5f5f5;
+  color: #999;
+  position: relative;
+}
+
+.side-nav-link.disabled:hover {
+  background-color: #f5f5f5;
+  color: #999;
+}
+
+.no-permission-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  background-color: #ff4d4f;
+  color: white;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: normal;
 }
 
 /* 主内容区域 */

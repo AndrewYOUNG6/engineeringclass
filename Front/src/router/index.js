@@ -139,6 +139,11 @@ const routes = [
                 path: 'settings',
                 name: 'SystemSettings',
                 component: SystemSettings
+            },
+            {
+                path: 'roles',
+                name: 'RoleManagement',
+                component: () => import('../views/admin/RoleManagement.vue')
             }
         ]
     },
@@ -229,12 +234,18 @@ router.beforeEach((to, from, next) => {
             return;
         }
 
-        // 检查是否为管理员或教师（更严格的检查）
-        const allowedRoles = ['ADMIN', 'TEACHER', 'INSTRUCTOR', 'ROLE_ADMIN', 'ROLE_TEACHER', 'ROLE_INSTRUCTOR'];
-        if (!allowedRoles.includes(userRole)) {
-            alert('需要管理员或教师权限');
-            next('/');
-            return;
+        // 检查用户是否有权限（通过permissions字段）
+        const userPermissions = userInfo.permissions || [];
+        const hasPermission = userPermissions.length > 0;
+        
+        // 如果没有权限，检查是否是默认的管理员或教师角色
+        if (!hasPermission) {
+            const allowedRoles = ['ADMIN', 'TEACHER', 'INSTRUCTOR', 'ROLE_ADMIN', 'ROLE_TEACHER', 'ROLE_INSTRUCTOR'];
+            if (!allowedRoles.includes(userRole)) {
+                alert('需要管理员或教师权限');
+                next('/');
+                return;
+            }
         }
     }
 

@@ -154,7 +154,14 @@ export default {
 
           if (data.success) {
             // 登录成功，保存用户信息到localStorage
-            localStorage.setItem('userInfo', JSON.stringify(data.user));
+            const userInfo = { ...data.user };
+            // 如果响应中包含权限信息，也保存到userInfo中
+            if (data.permissions) {
+              userInfo.permissions = data.permissions;
+              // 同时单独保存权限列表，方便其他地方使用
+              localStorage.setItem('permissions', JSON.stringify(data.permissions));
+            }
+            localStorage.setItem('userInfo', JSON.stringify(userInfo));
             
             // 根据角色跳转到相应页面
             window.location.href = data.redirectPage;

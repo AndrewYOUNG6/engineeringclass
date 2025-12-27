@@ -59,9 +59,10 @@
             <div class="input-with-icon">
               <i class="fas fa-user-tag input-icon"></i>
               <select id="role" class="form-input" v-model="form.role" required>
-                <option value="learner">学习者</option>
-                <option value="instructor">教师</option>
-                <option value="admin">管理员</option>
+                <option value="">请选择角色</option>
+                <option v-for="role in availableRoles" :key="role.id" :value="role.code">
+                  {{ role.name }}
+                </option>
               </select>
             </div>
             <div class="error-message" v-if="errors.role">{{ errors.role }}</div>
@@ -125,9 +126,10 @@ export default {
         email: '',
         password: '',
         confirmPassword: '',
-        role: 'learner', // 默认角色为学习者
+        role: '', // 角色代码
         agreeTerms: false
       },
+      availableRoles: [], // 可用的角色列表
       showPasswords: {
         password: false,
         confirmPassword: false
@@ -147,7 +149,36 @@ export default {
       isLoading: false
     }
   },
+  mounted() {
+    this.loadAvailableRoles()
+  },
   methods: {
+    async loadAvailableRoles() {
+      try {
+        const response = await fetch('/api/admin/roles/registerable')
+        if (response.ok) {
+          const data = await response.json()
+          if (data.success) {
+            this.availableRoles = data.data
+            // 如果没有选择角色，默认选择第一个
+            if (this.availableRoles.length > 0 && !this.form.role) {
+              this.form.role = this.availableRoles[0].code
+            }
+          }
+        }
+      } catch (error) {
+        console.error('加载角色列表失败:', error)
+        // 如果加载失败，使用默认角色
+        this.availableRoles = [
+          { id: 1, name: '学生', code: 'STUDENT' },
+          { id: 2, name: '教师', code: 'TEACHER' },
+          { id: 3, name: '管理员', code: 'ADMIN' }
+        ]
+        if (!this.form.role) {
+          this.form.role = 'STUDENT'
+        }
+      }
+    },
     async handleRegister() {
       // 重置错误信息
       this.errors = {
