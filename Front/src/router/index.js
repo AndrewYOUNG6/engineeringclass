@@ -13,6 +13,7 @@ import QuestionManagement from '../views/admin/QuestionManagement.vue'
 import ExamManagement from '../views/admin/ExamManagement.vue'
 import ExamPaperManagement from '../views/admin/ExamPaperManagement.vue'
 import CarouselManagement from '../views/admin/CarouselManagement.vue'
+import AnnouncementManagement from '../views/admin/AnnouncementManagement.vue'
 import SystemSettings from '../views/admin/SystemSettings.vue'
 import AboutIndex from '../views/AboutIndex.vue'
 import AboutPlatform from '../views/about/Platform.vue'
@@ -123,6 +124,11 @@ const routes = [
                 path: 'carousel',
                 name: 'CarouselManagement',
                 component: CarouselManagement
+            },
+            {
+                path: 'announcements',
+                name: 'AnnouncementManagement',
+                component: AnnouncementManagement
             },
             {
                 path: 'logs',

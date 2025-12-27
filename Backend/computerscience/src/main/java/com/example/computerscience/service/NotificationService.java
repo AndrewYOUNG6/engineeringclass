@@ -32,6 +32,13 @@ public interface NotificationService {
                                  Long relatedId, String relatedType);
     
     /**
+     * 批量创建通知（优化版本：批量插入，不检查用户设置，假设传入的userIds都是需要通知的用户）
+     * 用于学习提醒等场景，在调用此方法前已通过Repository查询过滤出开启通知的用户
+     */
+    int batchCreateNotificationsOptimized(List<Long> userIds, NotificationType type, String title, String content,
+                                          Long relatedId, String relatedType, Long resourceId);
+    
+    /**
      * 获取用户通知列表（分页）
      */
     Page<Map<String, Object>> getUserNotifications(Long userId, Pageable pageable);

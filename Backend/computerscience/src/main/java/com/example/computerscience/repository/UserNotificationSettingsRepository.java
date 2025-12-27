@@ -2,11 +2,13 @@ package com.example.computerscience.repository;
 
 import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserNotificationSettings;
+import com.example.computerscience.entity.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -33,5 +35,26 @@ public interface UserNotificationSettingsRepository extends JpaRepository<UserNo
      */
     @Query("SELECT COUNT(s) > 0 FROM UserNotificationSettings s WHERE s.user.id = :userId")
     boolean existsByUserId(@Param("userId") Long userId);
+    
+    /**
+     * 批量查询开启学习提醒的学生用户ID
+     * 在数据库层面过滤，只返回开启学习提醒且角色为学生的用户ID
+     */
+    @Query("SELECT s.user.id FROM UserNotificationSettings s " +
+           "WHERE s.user.id IN :userIds " +
+           "AND s.user.role = :role " +
+           "AND s.learningReminderEnabled = true")
+    List<Long> findEnabledStudentIdsForLearningReminder(
+            @Param("userIds") List<Long> userIds,
+            @Param("role") UserRole role);
+    
+    /**
+     * 批量查询开启系统通知的用户ID
+     * 在数据库层面过滤，只返回开启系统通知的用户ID（包括教师和学生）
+     */
+    @Query("SELECT s.user.id FROM UserNotificationSettings s " +
+           "WHERE s.user.id IN :userIds " +
+           "AND s.systemNotificationEnabled = true")
+    List<Long> findEnabledUserIdsForSystemNotification(@Param("userIds") List<Long> userIds);
 }
 

@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 管理员通知控制器
- * 处理管理员端的通知管理请求
+ * 管理员公告控制器
+ * 处理管理员端的公告管理请求（系统通知）
  */
 @RestController
 @RequestMapping("/api/admin/notifications")
@@ -30,7 +30,8 @@ public class AdminNotificationController {
     private SystemNotificationService systemNotificationService;
     
     /**
-     * 发布系统通知
+     * 发布系统通知（公告）
+     * 发送给所有开启系统通知的用户（包括教师和学生）
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> publishNotification(
@@ -42,53 +43,26 @@ public class AdminNotificationController {
         try {
             String title = (String) request.get("title");
             String content = (String) request.get("content");
-            String targetTypeStr = (String) request.get("targetType");
-            @SuppressWarnings("unchecked")
-            List<Long> targetUserIds = (List<Long>) request.get("targetUserIds");
             
             // 验证必填字段
             if (title == null || title.trim().isEmpty()) {
                 response.put("success", false);
-                response.put("message", "通知标题不能为空");
+                response.put("message", "公告标题不能为空");
                 return ResponseEntity.badRequest().body(response);
             }
             
             if (content == null || content.trim().isEmpty()) {
                 response.put("success", false);
-                response.put("message", "通知内容不能为空");
+                response.put("message", "公告内容不能为空");
                 return ResponseEntity.badRequest().body(response);
-            }
-            
-            if (targetTypeStr == null) {
-                response.put("success", false);
-                response.put("message", "目标类型不能为空");
-                return ResponseEntity.badRequest().body(response);
-            }
-            
-            SystemNotification.TargetType targetType;
-            try {
-                targetType = SystemNotification.TargetType.valueOf(targetTypeStr.toUpperCase());
-            } catch (IllegalArgumentException e) {
-                response.put("success", false);
-                response.put("message", "无效的目标类型: " + targetTypeStr);
-                return ResponseEntity.badRequest().body(response);
-            }
-            
-            // 如果是指定用户，必须提供用户ID列表
-            if (targetType == SystemNotification.TargetType.SPECIFIC_USER) {
-                if (targetUserIds == null || targetUserIds.isEmpty()) {
-                    response.put("success", false);
-                    response.put("message", "指定用户类型必须提供用户ID列表");
-                    return ResponseEntity.badRequest().body(response);
-                }
             }
             
             SystemNotification notification = systemNotificationService.publishNotification(
-                adminId, title, content, targetType, targetUserIds);
+                adminId, title, content);
             
             if (notification == null) {
                 response.put("success", false);
-                response.put("message", "发布通知失败");
+                response.put("message", "发布公告失败");
                 return ResponseEntity.status(500).body(response);
             }
             
@@ -102,14 +76,42 @@ public class AdminNotificationController {
             notificationMap.put("createdAt", notification.getCreatedAt());
             
             response.put("success", true);
-            response.put("message", "发布通知成功");
+            response.put("message", "发布公告成功");
             response.put("data", notificationMap);
             
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            logger.error("发布通知失败", e);
+            logger.error("发布公告失败", e);
             response.put("success", false);
-            response.put("message", "发布通知失败: " + e.getMessage());
+            response.put("message", "发布公告失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+    
+    /**
+     * 删除系统通知（公告）
+     * 同时删除所有用户接收到的该通知
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> deleteAnnouncement(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            boolean success = systemNotificationService.deleteAnnouncement(id);
+            
+            if (success) {
+                response.put("success", true);
+                response.put("message", "删除公告成功");
+            } else {
+                response.put("success", false);
+                response.put("message", "删除公告失败，公告不存在");
+            }
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("删除公告失败", e);
+            response.put("success", false);
+            response.put("message", "删除公告失败: " + e.getMessage());
             return ResponseEntity.status(500).body(response);
         }
     }

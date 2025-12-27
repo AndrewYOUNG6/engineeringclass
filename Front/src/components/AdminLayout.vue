@@ -64,6 +64,7 @@ export default {
         { to: '/admin/questions', icon: '❓', text: '问题管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
         { to: '/admin/exams', icon: '📝', text: '考试管理', roles: ['ADMIN', 'TEACHER', 'INSTRUCTOR'] },
         { to: '/admin/carousel', icon: '🖼️', text: '轮播图管理', roles: ['ADMIN'] },
+        { to: '/admin/announcements', icon: '📢', text: '公告管理', roles: ['ADMIN'] },
         { to: '/admin/settings', icon: '⚙️', text: '系统设置', roles: ['ADMIN'] }
       ]
     }

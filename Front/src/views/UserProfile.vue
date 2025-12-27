@@ -346,6 +346,24 @@
                     </button>
                   </div>
                 </div>
+                
+                <!-- 加载更多按钮 -->
+                <div v-if="messagesHasMore" class="load-more-container">
+                  <button 
+                    class="load-more-btn" 
+                    @click="loadMoreMessages"
+                    :disabled="messagesLoading"
+                  >
+                    <i v-if="messagesLoading" class="fas fa-spinner fa-spin"></i>
+                    <i v-else class="fas fa-chevron-down"></i>
+                    {{ messagesLoading ? '加载中...' : '加载更多' }}
+                  </button>
+                </div>
+                
+                <!-- 没有更多消息提示 -->
+                <div v-else-if="messages.length > 0" class="no-more-messages">
+                  <p>没有更多消息了</p>
+                </div>
               </div>
             </div>
           </div>
@@ -368,10 +386,11 @@
                 </label>
               </div>
 
-              <div class="setting-item">
+              <!-- 学习提醒：只对学生显示 -->
+              <div class="setting-item" v-if="userInfo?.role === 'STUDENT'">
                 <div class="setting-info">
                   <h4>学习提醒</h4>
-                  <p>接收学习进度和课程提醒</p>
+                  <p>接收新资源发布提醒</p>
                 </div>
                 <label class="switch">
                   <input type="checkbox" v-model="notificationSettings.learning" />
@@ -398,6 +417,33 @@
             </div>
           </div>
         </main>
+      </div>
+    </div>
+
+    <!-- 系统通知弹窗 -->
+    <div v-if="showSystemNotificationModal && currentSystemNotification" class="modal-overlay" @click.self="closeSystemNotificationModal">
+      <div class="modal-content system-notification-modal">
+        <div class="modal-header">
+          <h2>{{ currentSystemNotification.title }}</h2>
+          <button class="modal-close" @click="closeSystemNotificationModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="system-notification-content">
+            <p class="notification-text">{{ currentSystemNotification.content }}</p>
+            <div class="notification-footer">
+              <span class="notification-date">
+                <i class="fas fa-calendar"></i> {{ formatMessageTime(currentSystemNotification.createdAt) }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-primary" @click="closeSystemNotificationModal">
+            关闭
+          </button>
+        </div>
       </div>
     </div>
 
@@ -506,6 +552,8 @@ export default {
     const showPasswordDialog = ref(false)
     const activeTab = ref('account')
     const unreadCount = ref(0)
+    const showSystemNotificationModal = ref(false)
+    const currentSystemNotification = ref(null)
     
     const userInfo = ref(null)
     const formData = ref({
@@ -535,6 +583,10 @@ export default {
     const avatarError = ref(false)
     
     const messages = ref([])
+    const messagesCurrentPage = ref(0)
+    const messagesHasMore = ref(true)
+    const messagesLoading = ref(false)
+    const messagesPageSize = 20 // 每页加载20条消息
     const notificationSettings = ref({
       system: true,
       learning: true,
@@ -571,8 +623,14 @@ export default {
       }
     }
 
-    // 加载消息
+    // 加载消息（首次加载或重置）
     const loadMessages = async () => {
+      if (messagesLoading.value) return
+      
+      messagesLoading.value = true
+      messagesCurrentPage.value = 0
+      messagesHasMore.value = true
+      
       try {
         if (!userInfo.value?.id) {
           console.warn('用户信息未加载，无法加载消息')
@@ -583,7 +641,7 @@ export default {
         const response = await apiClient.get('/api/notifications', {
           params: {
             page: 0,
-            size: 100  // 获取前100条消息
+            size: messagesPageSize
           }
         })
         
@@ -599,12 +657,17 @@ export default {
             typeDescription: notification.typeDescription,
             relatedId: notification.relatedId,
             relatedType: notification.relatedType,
-            resourceId: notification.resourceId,  // 添加资源ID
+            resourceId: notification.resourceId,
             icon: getNotificationIcon(notification.type)
           }))
+          
+          // 判断是否还有更多数据
+          const totalPages = response.data.totalPages || 1
+          messagesHasMore.value = messagesCurrentPage.value < totalPages - 1
         } else {
           console.error('加载消息失败:', response.data.message)
           messages.value = []
+          messagesHasMore.value = false
         }
         
         // 获取未读数量
@@ -612,7 +675,55 @@ export default {
       } catch (error) {
         console.error('加载消息失败:', error)
         messages.value = []
+        messagesHasMore.value = false
         unreadCount.value = 0
+      } finally {
+        messagesLoading.value = false
+      }
+    }
+    
+    // 加载更多消息
+    const loadMoreMessages = async () => {
+      if (messagesLoading.value || !messagesHasMore.value) return
+      
+      messagesLoading.value = true
+      const nextPage = messagesCurrentPage.value + 1
+      
+      try {
+        const response = await apiClient.get('/api/notifications', {
+          params: {
+            page: nextPage,
+            size: messagesPageSize
+          }
+        })
+        
+        if (response.data.success) {
+          const newMessages = (response.data.data || []).map(notification => ({
+            id: notification.id,
+            title: notification.title,
+            content: notification.content,
+            read: notification.isRead || false,
+            createdAt: notification.createdAt,
+            type: notification.type,
+            typeDescription: notification.typeDescription,
+            relatedId: notification.relatedId,
+            relatedType: notification.relatedType,
+            resourceId: notification.resourceId,
+            icon: getNotificationIcon(notification.type)
+          }))
+          
+          // 追加到现有消息列表
+          messages.value = [...messages.value, ...newMessages]
+          messagesCurrentPage.value = nextPage
+          
+          // 判断是否还有更多数据
+          const totalPages = response.data.totalPages || 1
+          messagesHasMore.value = nextPage < totalPages - 1
+        }
+      } catch (error) {
+        console.error('加载更多消息失败:', error)
+      } finally {
+        messagesLoading.value = false
       }
     }
     
@@ -821,9 +932,11 @@ export default {
           const commentDeleteEnabled = settings.commentDeleteEnabled ?? true
           const resourceCommentEnabled = settings.resourceCommentEnabled ?? true
           
+          // 构建通知设置对象
           notificationSettings.value = {
             system: settings.systemNotificationEnabled ?? true,
-            learning: settings.learningReminderEnabled ?? true,
+            // 学习提醒：只有后端返回该字段时才设置（学生用户）
+            learning: settings.learningReminderEnabled !== undefined ? settings.learningReminderEnabled : true,
             // 用户通知：只要有一个开启就显示开启，所有都关闭才显示关闭
             qa: qaEnabled || commentReplyEnabled || commentLikeEnabled || commentDeleteEnabled || resourceCommentEnabled
           }
@@ -846,15 +959,22 @@ export default {
         // 用户通知统一控制所有用户相关通知类型
         const qaEnabled = notificationSettings.value.qa
         
-        const response = await apiClient.put('/api/notifications/settings', {
+        // 构建请求体，只有学生用户才包含学习提醒设置
+        const requestBody = {
           systemNotificationEnabled: notificationSettings.value.system,
-          learningReminderEnabled: notificationSettings.value.learning,
           qaReplyEnabled: qaEnabled,
           commentReplyEnabled: qaEnabled,
           commentLikeEnabled: qaEnabled,
           commentDeleteEnabled: qaEnabled,
           resourceCommentEnabled: qaEnabled
-        })
+        }
+        
+        // 只有学生用户才发送学习提醒设置
+        if (userInfo.value?.role === 'STUDENT') {
+          requestBody.learningReminderEnabled = notificationSettings.value.learning
+        }
+        
+        const response = await apiClient.put('/api/notifications/settings', requestBody)
         
         if (response.data.success) {
           alert('通知设置已保存')
@@ -1123,12 +1243,20 @@ export default {
           break
           
         case 'SYSTEM':
-          // 系统通知不跳转
+          // 系统通知以弹窗形式显示
+          currentSystemNotification.value = message
+          showSystemNotificationModal.value = true
           break
           
         default:
           console.warn('未知的通知类型:', type)
       }
+    }
+    
+    // 关闭系统通知弹窗
+    const closeSystemNotificationModal = () => {
+      showSystemNotificationModal.value = false
+      currentSystemNotification.value = null
     }
     
     // 删除消息
@@ -1199,11 +1327,14 @@ export default {
       formatDate,
       formatMessageTime,
       loadMessages,
+      loadMoreMessages,
       loadUnreadCount,
       markMessageAsRead,
       loadNotificationSettings,
       handleMessageClick,
-      deleteMessage
+      deleteMessage,
+      messagesLoading,
+      messagesHasMore
     }
   }
 }
@@ -2047,6 +2178,52 @@ export default {
   opacity: 1;
 }
 
+/* 加载更多按钮 */
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+  margin-top: 1rem;
+}
+
+.load-more-btn {
+  padding: 0.75rem 2rem;
+  background: linear-gradient(135deg, var(--primary-color), #096dd9);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-shadow: 0 2px 8px rgba(10, 132, 255, 0.2);
+}
+
+.load-more-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #096dd9, #0050b3);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+}
+
+.load-more-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.no-more-messages {
+  text-align: center;
+  padding: 2rem 0;
+  color: #999;
+  font-size: 0.9rem;
+}
+
+.no-more-messages p {
+  margin: 0;
+}
+
 /* 通知设置 */
 .notification-settings {
   max-width: 600px;
@@ -2433,5 +2610,51 @@ export default {
   .section-title {
     font-size: 1.4rem;
   }
+}
+
+/* 系统通知弹窗样式 */
+.system-notification-modal {
+  max-width: 600px;
+}
+
+.system-notification-content {
+  padding: 10px 0;
+}
+
+.notification-text {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #333;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 20px 0;
+}
+
+.notification-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e0e0e0;
+}
+
+.notification-date {
+  font-size: 13px;
+  color: #999;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #333;
+  font-size: 1.3rem;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e0e0e0;
 }
 </style>

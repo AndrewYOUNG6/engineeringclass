@@ -38,15 +38,40 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
     @Autowired
     private NotificationService notificationService;
     
+    @Autowired
+    private UserNotificationSettingsRepository userNotificationSettingsRepository;
+    
+    @Autowired
+    private NotificationRepository notificationRepository;
+    
     private final ObjectMapper objectMapper = new ObjectMapper();
     
     @Override
     @Transactional
-    public SystemNotification publishNotification(Long adminId, String title, String content,
-                                                   SystemNotification.TargetType targetType, List<Long> targetUserIds) {
+    public SystemNotification publishNotification(Long adminId, String title, String content) {
         Optional<User> adminOpt = userRepository.findById(adminId);
         if (!adminOpt.isPresent()) {
             logger.warn("管理员不存在: {}", adminId);
+            return null;
+        }
+        
+        // 获取所有用户ID
+        List<User> allUsers = userRepository.findAll();
+        if (allUsers.isEmpty()) {
+            logger.warn("系统中没有用户");
+            return null;
+        }
+        
+        List<Long> allUserIds = allUsers.stream()
+            .map(User::getId)
+            .collect(Collectors.toList());
+        
+        // 在数据库层面过滤出开启系统通知的用户ID（方案四优化）
+        List<Long> enabledUserIds = userNotificationSettingsRepository
+            .findEnabledUserIdsForSystemNotification(allUserIds);
+        
+        if (enabledUserIds.isEmpty()) {
+            logger.warn("没有开启系统通知的用户");
             return null;
         }
         
@@ -54,40 +79,61 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
         systemNotification.setAdmin(adminOpt.get());
         systemNotification.setTitle(title);
         systemNotification.setContent(content);
-        systemNotification.setTargetType(targetType);
-        
-        // 获取目标用户列表
-        List<Long> userIds = getTargetUserIds(targetType, targetUserIds);
-        
-        // 序列化用户ID列表
-        if (targetType == SystemNotification.TargetType.SPECIFIC_USER && targetUserIds != null) {
-            try {
-                systemNotification.setTargetUserIds(objectMapper.writeValueAsString(targetUserIds));
-            } catch (JsonProcessingException e) {
-                logger.error("序列化用户ID列表失败", e);
-            }
-        }
+        systemNotification.setTargetType(SystemNotification.TargetType.ALL); // 固定为ALL
         
         // 保存系统通知记录
         SystemNotification saved = systemNotificationRepository.save(systemNotification);
         
-        // 批量创建通知
-        int sentCount = notificationService.batchCreateNotifications(
-            userIds,
+        // 使用优化后的批量创建通知方法（批量插入）
+        int sentCount = notificationService.batchCreateNotificationsOptimized(
+            enabledUserIds,
             NotificationType.SYSTEM,
             title,
             content,
             saved.getId(),
-            "SYSTEM_NOTIFICATION"
+            "SYSTEM_NOTIFICATION",
+            null // 系统通知不需要resourceId
         );
         
         // 更新发送数量
         saved.setSentCount(sentCount);
         saved = systemNotificationRepository.save(saved);
         
-        logger.info("系统通知已发送给 {} 个用户", sentCount);
+        logger.info("系统通知（公告）已发送给 {} 个用户，总用户数: {}", sentCount, allUserIds.size());
         
         return saved;
+    }
+    
+    @Override
+    @Transactional
+    public boolean deleteAnnouncement(Long notificationId) {
+        try {
+            Optional<SystemNotification> notificationOpt = systemNotificationRepository.findById(notificationId);
+            if (!notificationOpt.isPresent()) {
+                logger.warn("系统通知不存在: {}", notificationId);
+                return false;
+            }
+            
+            SystemNotification notification = notificationOpt.get();
+            
+            // 删除所有用户接收到的该通知（级联删除）
+            int deletedCount = notificationRepository.deleteByRelatedIdAndRelatedTypeAndType(
+                notification.getId(),
+                "SYSTEM_NOTIFICATION",
+                NotificationType.SYSTEM
+            );
+            
+            // 删除系统通知记录
+            systemNotificationRepository.deleteById(notificationId);
+            
+            logger.info("系统通知（公告）已删除: notificationId={}, 同时删除了 {} 条用户通知", 
+                notificationId, deletedCount);
+            
+            return true;
+        } catch (Exception e) {
+            logger.error("删除系统通知（公告）失败: notificationId={}", notificationId, e);
+            return false;
+        }
     }
     
     @Override
@@ -119,37 +165,5 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
         return stats;
     }
     
-    /**
-     * 根据目标类型获取用户ID列表
-     */
-    private List<Long> getTargetUserIds(SystemNotification.TargetType targetType, List<Long> specificUserIds) {
-        List<Long> userIds = new ArrayList<>();
-        
-        switch (targetType) {
-            case ALL:
-                // 获取所有用户
-                List<User> allUsers = userRepository.findAll();
-                userIds = allUsers.stream().map(User::getId).collect(Collectors.toList());
-                break;
-            case ALL_TEACHERS:
-                // 获取所有教师
-                List<User> teachers = userRepository.findByRole(UserRole.TEACHER);
-                userIds = teachers.stream().map(User::getId).collect(Collectors.toList());
-                break;
-            case ALL_STUDENTS:
-                // 获取所有学生
-                List<User> students = userRepository.findByRole(UserRole.STUDENT);
-                userIds = students.stream().map(User::getId).collect(Collectors.toList());
-                break;
-            case SPECIFIC_USER:
-                // 指定用户
-                if (specificUserIds != null) {
-                    userIds = specificUserIds;
-                }
-                break;
-        }
-        
-        return userIds;
-    }
 }
 

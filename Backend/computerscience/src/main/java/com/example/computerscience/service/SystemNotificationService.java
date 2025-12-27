@@ -4,7 +4,6 @@ import com.example.computerscience.entity.SystemNotification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -13,16 +12,22 @@ import java.util.Map;
 public interface SystemNotificationService {
     
     /**
-     * 发布系统通知
+     * 发布系统通知（公告）
+     * 发送给所有开启系统通知的用户（包括教师和学生）
      * @param adminId 管理员ID
      * @param title 通知标题
      * @param content 通知内容
-     * @param targetType 目标类型
-     * @param targetUserIds 目标用户ID列表（当targetType为SPECIFIC_USER时使用）
      * @return 系统通知记录
      */
-    SystemNotification publishNotification(Long adminId, String title, String content,
-                                          SystemNotification.TargetType targetType, List<Long> targetUserIds);
+    SystemNotification publishNotification(Long adminId, String title, String content);
+    
+    /**
+     * 删除系统通知（公告）
+     * 同时删除所有用户接收到的该通知
+     * @param notificationId 系统通知ID
+     * @return 是否删除成功
+     */
+    boolean deleteAnnouncement(Long notificationId);
     
     /**
      * 获取系统通知发布记录（分页）

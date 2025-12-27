@@ -32,7 +32,7 @@ spring:
   
   # 默认使用 TiDB Cloud 数据库
   datasource:
-    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&connectTimeout=30000&socketTimeout=60000&autoReconnect=true
+    url: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/test?useSSL=true&requireSSL=true&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&connectTimeout=30000&socketTimeout=60000&autoReconnect=true&rewriteBatchedStatements=true
     username: 3idqV6EkMzFU5KX.root
     password: ypLMSQl9cpyFlTQe
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -40,11 +40,15 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+      show-sql: true
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQL8Dialect
         format_sql: true
+        jdbc:
+          batch_size: 50  # 批量插入大小
+        order_inserts: true  # 对INSERT排序，提高批量插入效率
+        order_updates: true
 
 # Spring Boot Actuator配置
 management:

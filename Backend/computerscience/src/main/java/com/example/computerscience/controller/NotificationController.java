@@ -1,9 +1,12 @@
 package com.example.computerscience.controller;
 
 import com.example.computerscience.entity.NotificationType;
+import com.example.computerscience.entity.User;
 import com.example.computerscience.entity.UserNotificationSettings;
+import com.example.computerscience.entity.UserRole;
 import com.example.computerscience.service.NotificationService;
 import com.example.computerscience.service.UserNotificationSettingsService;
+import com.example.computerscience.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 通知控制器
@@ -32,6 +36,9 @@ public class NotificationController {
     
     @Autowired
     private UserNotificationSettingsService settingsService;
+    
+    @Autowired
+    private UserService userService;
     
     /**
      * 获取用户通知列表（分页）
@@ -222,9 +229,23 @@ public class NotificationController {
                 return ResponseEntity.status(500).body(response);
             }
             
+            // 获取用户信息，判断用户角色
+            Optional<User> userOpt = userService.findById(userId);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.status(404).body(response);
+            }
+            
+            User user = userOpt.get();
+            boolean isStudent = user.getRole() == UserRole.STUDENT;
+            
             Map<String, Object> settingsMap = new HashMap<>();
             settingsMap.put("systemNotificationEnabled", settings.getSystemNotificationEnabled());
-            settingsMap.put("learningReminderEnabled", settings.getLearningReminderEnabled());
+            // 只有学生才返回学习提醒设置（方案B：后端根据角色过滤）
+            if (isStudent) {
+                settingsMap.put("learningReminderEnabled", settings.getLearningReminderEnabled());
+            }
             settingsMap.put("qaReplyEnabled", settings.getQaReplyEnabled());
             settingsMap.put("commentReplyEnabled", settings.getCommentReplyEnabled());
             settingsMap.put("commentLikeEnabled", settings.getCommentLikeEnabled());
@@ -255,6 +276,23 @@ public class NotificationController {
         Map<String, Object> response = new HashMap<>();
         
         try {
+            // 获取用户信息，判断用户角色
+            Optional<User> userOpt = userService.findById(userId);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.status(404).body(response);
+            }
+            
+            User user = userOpt.get();
+            boolean isStudent = user.getRole() == UserRole.STUDENT;
+            
+            // 如果用户不是学生，移除学习提醒设置（方案B：后端根据角色过滤）
+            if (!isStudent && settings.containsKey("learningReminderEnabled")) {
+                settings.remove("learningReminderEnabled");
+                logger.debug("非学生用户尝试更新学习提醒设置，已自动移除: userId={}, role={}", userId, user.getRole());
+            }
+            
             UserNotificationSettings updated = settingsService.updateSettings(userId, settings);
             
             if (updated == null) {
@@ -265,7 +303,10 @@ public class NotificationController {
             
             Map<String, Object> settingsMap = new HashMap<>();
             settingsMap.put("systemNotificationEnabled", updated.getSystemNotificationEnabled());
-            settingsMap.put("learningReminderEnabled", updated.getLearningReminderEnabled());
+            // 只有学生才返回学习提醒设置
+            if (isStudent) {
+                settingsMap.put("learningReminderEnabled", updated.getLearningReminderEnabled());
+            }
             settingsMap.put("qaReplyEnabled", updated.getQaReplyEnabled());
             settingsMap.put("commentReplyEnabled", updated.getCommentReplyEnabled());
             settingsMap.put("commentLikeEnabled", updated.getCommentLikeEnabled());

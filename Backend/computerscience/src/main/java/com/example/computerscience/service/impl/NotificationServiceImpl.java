@@ -18,6 +18,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +105,66 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
         return count;
+    }
+    
+    @Override
+    @Transactional
+    public int batchCreateNotificationsOptimized(List<Long> userIds, NotificationType type, String title, String content,
+                                                 Long relatedId, String relatedType, Long resourceId) {
+        if (userIds == null || userIds.isEmpty()) {
+            logger.debug("用户ID列表为空，跳过批量创建通知");
+            return 0;
+        }
+        
+        try {
+            // 批量查询所有用户，减少数据库查询次数
+            List<User> users = userRepository.findAllById(userIds);
+            if (users.isEmpty()) {
+                logger.warn("批量创建通知：未找到任何用户，userIds={}", userIds);
+                return 0;
+            }
+            
+            // 构建要插入的通知列表
+            LocalDateTime now = LocalDateTime.now();
+            List<Notification> notifications = new ArrayList<>();
+            
+            for (User user : users) {
+                Notification notification = new Notification();
+                notification.setUser(user);
+                notification.setType(type);
+                notification.setTitle(title);
+                notification.setContent(content);
+                notification.setRelatedId(relatedId);
+                notification.setRelatedType(relatedType);
+                notification.setResourceId(resourceId);
+                notification.setIsRead(Boolean.FALSE);
+                notification.setCreatedAt(now);
+                notification.setUpdatedAt(now);
+                
+                notifications.add(notification);
+            }
+            
+            if (notifications.isEmpty()) {
+                logger.warn("批量创建通知：通知列表为空");
+                return 0;
+            }
+            
+            // 批量保存（JPA会使用批量插入，根据batch_size配置）
+            List<Notification> savedNotifications = notificationRepository.saveAll(notifications);
+            
+            // 批量推送WebSocket通知（异步执行，不阻塞）
+            savedNotifications.forEach(notification -> 
+                pushNotificationToUser(notification.getUser().getId(), notification));
+            
+            logger.info("批量创建通知成功: type={}, count={}, totalUserIds={}, resourceId={}", 
+                type, savedNotifications.size(), userIds.size(), resourceId);
+            
+            return savedNotifications.size();
+        } catch (Exception e) {
+            logger.error("批量创建通知失败: type={}, userIds.size={}, resourceId={}", 
+                type, userIds.size(), resourceId, e);
+            throw e;
+        }
     }
     
     @Override

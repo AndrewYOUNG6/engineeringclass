@@ -8,3 +8,4 @@ ADD COLUMN resource_id BIGINT COMMENT '资源ID（用于评论相关通知的跳
 -- 添加索引以提升查询性能
 CREATE INDEX idx_resource_id ON notifications(resource_id);
 
+

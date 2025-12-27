@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * 通知触发服务实现类
@@ -41,6 +42,9 @@ public class NotificationTriggerServiceImpl implements NotificationTriggerServic
     
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private UserNotificationSettingsRepository userNotificationSettingsRepository;
     
     @Override
     @Transactional
@@ -274,30 +278,54 @@ public class NotificationTriggerServiceImpl implements NotificationTriggerServic
             }
             
             Resource resource = resourceOpt.get();
+            Long resourceCreatorId = resource.getCreatedBy() != null ? 
+                resource.getCreatedBy().getId() : null;
             
             // 获取所有学生用户
-            List<User> students = userRepository.findByRole(UserRole.STUDENT);
+            List<User> allStudents = userRepository.findByRole(UserRole.STUDENT);
+            if (allStudents.isEmpty()) {
+                logger.info("没有学生用户需要通知");
+                return;
+            }
+            
+            // 获取所有学生ID（排除发布者）
+            List<Long> allStudentIds = allStudents.stream()
+                .map(User::getId)
+                .filter(id -> !id.equals(resourceCreatorId)) // 排除发布者
+                .collect(Collectors.toList());
+            
+            if (allStudentIds.isEmpty()) {
+                logger.info("没有需要通知的学生用户（可能只有发布者本人）");
+                return;
+            }
+            
+            // 在数据库层面过滤出开启学习提醒的学生ID（方案四优化）
+            List<Long> enabledStudentIds = userNotificationSettingsRepository
+                .findEnabledStudentIdsForLearningReminder(allStudentIds, UserRole.STUDENT);
+            
+            if (enabledStudentIds.isEmpty()) {
+                logger.info("没有开启学习提醒的学生用户");
+                return;
+            }
             
             String title = "新资源发布";
             String content = String.format("新资源《%s》已发布，快来学习吧！", resource.getTitle());
             
-            // 批量创建通知
-            List<Long> studentIds = students.stream()
-                .map(User::getId)
-                .collect(java.util.stream.Collectors.toList());
-            
-            notificationService.batchCreateNotifications(
-                studentIds,
+            // 使用优化后的批量创建通知方法（批量插入优化）
+            notificationService.batchCreateNotificationsOptimized(
+                enabledStudentIds,
                 NotificationType.LEARNING_REMINDER,
                 title,
                 content,
                 resourceId,
-                "RESOURCE"
+                "RESOURCE",
+                resourceId
             );
             
-            logger.info("学习资源发布提醒已发送给 {} 个学生", studentIds.size());
+            logger.info("学习资源发布提醒已触发: resourceId={}, enabledStudents={}, totalStudents={}, resourceCreatorId={}", 
+                resourceId, enabledStudentIds.size(), allStudentIds.size(), resourceCreatorId);
         } catch (Exception e) {
-            logger.error("触发学习资源发布提醒失败", e);
+            logger.error("触发学习资源发布提醒失败: resourceId={}", resourceId, e);
         }
     }
 }

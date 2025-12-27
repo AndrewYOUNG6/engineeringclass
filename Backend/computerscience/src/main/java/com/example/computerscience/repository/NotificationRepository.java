@@ -89,5 +89,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
      * 根据关联ID和类型查找通知
      */
     List<Notification> findByRelatedIdAndRelatedTypeAndType(Long relatedId, String relatedType, NotificationType type);
+    
+    /**
+     * 根据关联ID、关联类型和通知类型批量删除通知（用于删除系统公告时级联删除用户通知）
+     */
+    @Modifying
+    @Query("DELETE FROM Notification n WHERE n.relatedId = :relatedId AND n.relatedType = :relatedType AND n.type = :type")
+    int deleteByRelatedIdAndRelatedTypeAndType(@Param("relatedId") Long relatedId, 
+                                                @Param("relatedType") String relatedType,
+                                                @Param("type") NotificationType type);
 }
 
