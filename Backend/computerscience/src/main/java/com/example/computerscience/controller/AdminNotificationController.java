@@ -2,6 +2,7 @@ package com.example.computerscience.controller;
 
 import com.example.computerscience.entity.SystemNotification;
 import com.example.computerscience.service.SystemNotificationService;
+import com.example.computerscience.util.NotificationDataCleanupUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ public class AdminNotificationController {
     
     @Autowired
     private SystemNotificationService systemNotificationService;
+    
+    @Autowired
+    private NotificationDataCleanupUtil notificationDataCleanupUtil;
     
     /**
      * 发布系统通知（公告）
@@ -187,6 +191,55 @@ public class AdminNotificationController {
             logger.error("获取统计信息失败", e);
             response.put("success", false);
             response.put("message", "获取统计信息失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+    
+    /**
+     * 检查无效的通知类型（数据清理工具）
+     */
+    @GetMapping("/cleanup/check")
+    public ResponseEntity<Map<String, Object>> checkInvalidNotificationTypes() {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            int invalidCount = notificationDataCleanupUtil.checkInvalidNotificationTypes();
+            String details = notificationDataCleanupUtil.getInvalidNotificationDetails();
+            
+            response.put("success", true);
+            response.put("message", "检查完成");
+            response.put("invalidCount", invalidCount);
+            response.put("details", details);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("检查无效通知类型失败", e);
+            response.put("success", false);
+            response.put("message", "检查失败: " + e.getMessage());
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+    
+    /**
+     * 清理无效的通知类型（数据清理工具）
+     * 将 RESOURCE_COMMENT 更新为 COMMENT_REPLY
+     */
+    @PostMapping("/cleanup/execute")
+    public ResponseEntity<Map<String, Object>> cleanupInvalidNotificationTypes() {
+        Map<String, Object> response = new HashMap<>();
+        
+        try {
+            int cleanedCount = notificationDataCleanupUtil.cleanupInvalidNotificationTypes();
+            
+            response.put("success", true);
+            response.put("message", "清理完成");
+            response.put("cleanedCount", cleanedCount);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("清理无效通知类型失败", e);
+            response.put("success", false);
+            response.put("message", "清理失败: " + e.getMessage());
             return ResponseEntity.status(500).body(response);
         }
     }

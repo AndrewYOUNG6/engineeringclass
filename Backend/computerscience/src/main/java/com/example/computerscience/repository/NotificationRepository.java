@@ -98,5 +98,33 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int deleteByRelatedIdAndRelatedTypeAndType(@Param("relatedId") Long relatedId, 
                                                 @Param("relatedType") String relatedType,
                                                 @Param("type") NotificationType type);
+    
+    /**
+     * 使用原生SQL查询用户通知（容错处理无效枚举值）
+     */
+    @Query(value = "SELECT * FROM notifications WHERE user_id = :userId ORDER BY created_at DESC", 
+           nativeQuery = true)
+    List<Object[]> findUserNotificationsNative(@Param("userId") Long userId);
+    
+    /**
+     * 统计用户通知总数（原生查询）
+     */
+    @Query(value = "SELECT COUNT(*) FROM notifications WHERE user_id = :userId", 
+           nativeQuery = true)
+    long countUserNotificationsNative(@Param("userId") Long userId);
+    
+    /**
+     * 使用原生SQL查询用户未读通知（容错处理无效枚举值）
+     */
+    @Query(value = "SELECT * FROM notifications WHERE user_id = :userId AND (is_read = false OR is_read IS NULL) ORDER BY created_at DESC", 
+           nativeQuery = true)
+    List<Object[]> findUnreadUserNotificationsNative(@Param("userId") Long userId);
+    
+    /**
+     * 统计用户未读通知数量（原生查询）
+     */
+    @Query(value = "SELECT COUNT(*) FROM notifications WHERE user_id = :userId AND (is_read = false OR is_read IS NULL)", 
+           nativeQuery = true)
+    long countUnreadUserNotificationsNative(@Param("userId") Long userId);
 }
 

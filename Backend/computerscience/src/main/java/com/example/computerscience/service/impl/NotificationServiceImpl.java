@@ -174,14 +174,34 @@ public class NotificationServiceImpl implements NotificationService {
             return Page.empty(pageable);
         }
         
-        Page<Notification> notifications = notificationRepository.findByUserOrderByCreatedAtDesc(
-            userOpt.get(), pageable);
-        
-        List<Map<String, Object>> content = notifications.getContent().stream()
-            .map(this::convertToMap)
-            .collect(Collectors.toList());
-        
-        return new PageImpl<>(content, pageable, notifications.getTotalElements());
+        try {
+            // 先尝试使用标准查询
+            Page<Notification> notifications = notificationRepository.findByUserOrderByCreatedAtDesc(
+                userOpt.get(), pageable);
+            
+            List<Map<String, Object>> content = notifications.getContent().stream()
+                .map(this::convertToMap)
+                .collect(Collectors.toList());
+            
+            return new PageImpl<>(content, pageable, notifications.getTotalElements());
+        } catch (IllegalArgumentException e) {
+            // 如果因为枚举值问题失败，使用原生查询
+            if (e.getMessage() != null && e.getMessage().contains("No enum constant")) {
+                logger.warn("标准查询失败（包含无效枚举值），使用原生查询，用户ID: {}, 错误: {}", userId, e.getMessage());
+                return getUserNotificationsWithNativeQuery(userId, pageable);
+            }
+            throw e;
+        } catch (Exception e) {
+            // 检查是否是枚举转换异常
+            Throwable cause = e.getCause();
+            if (cause instanceof IllegalArgumentException && 
+                cause.getMessage() != null && cause.getMessage().contains("No enum constant")) {
+                logger.warn("标准查询失败（包含无效枚举值），使用原生查询，用户ID: {}, 错误: {}", userId, cause.getMessage());
+                return getUserNotificationsWithNativeQuery(userId, pageable);
+            }
+            logger.error("获取用户通知列表失败，用户ID: {}", userId, e);
+            return Page.empty(pageable);
+        }
     }
     
     @Override
@@ -191,15 +211,34 @@ public class NotificationServiceImpl implements NotificationService {
             return Page.empty(pageable);
         }
         
-        // 使用明确处理NULL值的查询方法
-        Page<Notification> notifications = notificationRepository.findUnreadByUserOrderByCreatedAtDesc(
-            userOpt.get(), pageable);
-        
-        List<Map<String, Object>> content = notifications.getContent().stream()
-            .map(this::convertToMap)
-            .collect(Collectors.toList());
-        
-        return new PageImpl<>(content, pageable, notifications.getTotalElements());
+        try {
+            // 使用明确处理NULL值的查询方法
+            Page<Notification> notifications = notificationRepository.findUnreadByUserOrderByCreatedAtDesc(
+                userOpt.get(), pageable);
+            
+            List<Map<String, Object>> content = notifications.getContent().stream()
+                .map(this::convertToMap)
+                .collect(Collectors.toList());
+            
+            return new PageImpl<>(content, pageable, notifications.getTotalElements());
+        } catch (IllegalArgumentException e) {
+            // 如果因为枚举值问题失败，使用原生查询
+            if (e.getMessage() != null && e.getMessage().contains("No enum constant")) {
+                logger.warn("标准查询失败（包含无效枚举值），使用原生查询，用户ID: {}, 错误: {}", userId, e.getMessage());
+                return getUnreadNotificationsWithNativeQuery(userId, pageable);
+            }
+            throw e;
+        } catch (Exception e) {
+            // 检查是否是枚举转换异常
+            Throwable cause = e.getCause();
+            if (cause instanceof IllegalArgumentException && 
+                cause.getMessage() != null && cause.getMessage().contains("No enum constant")) {
+                logger.warn("标准查询失败（包含无效枚举值），使用原生查询，用户ID: {}, 错误: {}", userId, cause.getMessage());
+                return getUnreadNotificationsWithNativeQuery(userId, pageable);
+            }
+            logger.error("获取用户未读通知列表失败，用户ID: {}", userId, e);
+            return Page.empty(pageable);
+        }
     }
     
     @Override
@@ -284,6 +323,102 @@ public class NotificationServiceImpl implements NotificationService {
                 logger.error("推送通知到用户 {} 失败", userId, e);
             }
         }
+    }
+    
+    /**
+     * 使用原生SQL查询获取通知列表（容错处理无效枚举值）
+     */
+    private Page<Map<String, Object>> getUserNotificationsWithNativeQuery(Long userId, Pageable pageable) {
+        try {
+            // 查询所有通知
+            List<Object[]> results = notificationRepository.findUserNotificationsNative(userId);
+            long total = notificationRepository.countUserNotificationsNative(userId);
+            
+            // 手动分页
+            int offset = (int) pageable.getOffset();
+            int limit = pageable.getPageSize();
+            List<Object[]> pagedResults = results.stream()
+                .skip(offset)
+                .limit(limit)
+                .collect(Collectors.toList());
+            
+            // 转换为Map，处理无效的枚举值
+            List<Map<String, Object>> content = convertNativeQueryResultsToMap(pagedResults);
+            
+            return new PageImpl<>(content, pageable, total);
+        } catch (Exception e) {
+            logger.error("使用原生查询获取通知列表也失败，用户ID: {}", userId, e);
+            return Page.empty(pageable);
+        }
+    }
+    
+    /**
+     * 使用原生SQL查询获取未读通知列表（容错处理无效枚举值）
+     */
+    private Page<Map<String, Object>> getUnreadNotificationsWithNativeQuery(Long userId, Pageable pageable) {
+        try {
+            // 查询所有未读通知
+            List<Object[]> results = notificationRepository.findUnreadUserNotificationsNative(userId);
+            long total = notificationRepository.countUnreadUserNotificationsNative(userId);
+            
+            // 手动分页
+            int offset = (int) pageable.getOffset();
+            int limit = pageable.getPageSize();
+            List<Object[]> pagedResults = results.stream()
+                .skip(offset)
+                .limit(limit)
+                .collect(Collectors.toList());
+            
+            // 转换为Map，处理无效的枚举值
+            List<Map<String, Object>> content = convertNativeQueryResultsToMap(pagedResults);
+            
+            return new PageImpl<>(content, pageable, total);
+        } catch (Exception e) {
+            logger.error("使用原生查询获取未读通知列表也失败，用户ID: {}", userId, e);
+            return Page.empty(pageable);
+        }
+    }
+    
+    /**
+     * 将原生查询结果转换为Map（处理无效枚举值）
+     */
+    private List<Map<String, Object>> convertNativeQueryResultsToMap(List<Object[]> results) {
+        List<Map<String, Object>> content = new ArrayList<>();
+        for (Object[] row : results) {
+            try {
+                Map<String, Object> map = new HashMap<>();
+                // 列顺序：id, user_id, type, title, content, related_id, related_type, resource_id, is_read, created_at, updated_at
+                map.put("id", ((Number) row[0]).longValue());
+                map.put("userId", ((Number) row[1]).longValue());
+                
+                // 处理type字段
+                String typeStr = (String) row[2];
+                try {
+                    NotificationType type = NotificationType.valueOf(typeStr);
+                    map.put("type", type.name());
+                    map.put("typeDescription", type.getDescription());
+                } catch (IllegalArgumentException e) {
+                    // 无效的枚举值，映射为COMMENT_REPLY（最接近的类型）
+                    logger.warn("发现无效的通知类型: {}, 映射为 COMMENT_REPLY, 通知ID: {}", typeStr, row[0]);
+                    map.put("type", "COMMENT_REPLY");
+                    map.put("typeDescription", "用户通知");
+                }
+                
+                map.put("title", row[3]);
+                map.put("content", row[4]);
+                map.put("relatedId", row[5] != null ? ((Number) row[5]).longValue() : null);
+                map.put("relatedType", row[6]);
+                map.put("resourceId", row[7] != null ? ((Number) row[7]).longValue() : null);
+                map.put("isRead", row[8] != null ? (Boolean) row[8] : false);
+                map.put("createdAt", row[9]);
+                map.put("updatedAt", row[10]);
+                
+                content.add(map);
+            } catch (Exception e) {
+                logger.warn("转换通知数据失败，跳过该通知: {}", e.getMessage());
+            }
+        }
+        return content;
     }
     
     /**

@@ -1116,13 +1116,7 @@
           
           <!-- 右侧辅助信息 -->
           <div class="side-panel">
-            <!-- 只在学生界面显示"我的学习进度" -->
-            <div v-if="!isInstructor">
-              <h3 class="side-header">我的学习进度</h3>
-              <div class="chart-container" id="learning-progress-chart"></div>
-            </div>
-            
-            <div style="margin-top: 3rem" v-if="recommendedResources.length > 0">
+            <div v-if="recommendedResources.length > 0">
               <h3 class="side-header">推荐资源</h3>
               <ul class="resource-list-side">
                 <li 
@@ -1544,7 +1538,7 @@
         </div>
         
         <!-- 试卷管理页面 -->
-        <div v-show="currentPage === 'exam-paper-management' && isInstructor" class="page-container">
+        <div v-if="currentPage === 'exam-paper-management' && isInstructor" class="page-container">
           <ExamPaperManagement />
         </div>
         
@@ -1887,7 +1881,8 @@ export default {
     const myResourceSubFilter = ref('published') // "我的发布"模式下的子筛选：'published'（已发布）或 'draft'（草稿箱）
     const qaFilter = ref('newest')
     const qaSortBy = ref('comprehensive')
-    const resources = ref([]) // 学习资源列表
+    const resources = ref([]) // 学习资源列表（用于显示，会根据筛选条件过滤）
+    const allResources = ref([]) // 所有资源列表（用于统计，不进行过滤）
     const resourcesLoading = ref(false) // 资源加载状态
     const videoThumbnails = ref({}) // 视频缩略图缓存
     
@@ -2295,6 +2290,12 @@ export default {
 
     // 在组件挂载时获取用户信息并验证页面状态
     onMounted(async () => {
+      // 从路由 query 参数中读取页面参数，确保与路由同步
+      const pageFromRoute = resolvePage(route.query.page)
+      if (pageFromRoute !== currentPage.value) {
+        currentPage.value = pageFromRoute
+      }
+      
       // 验证初始页面状态，如果无效则重置为首页
       if (!validPages.includes(currentPage.value)) {
         console.warn('初始页面状态无效，自动重置为首页')
@@ -2343,6 +2344,13 @@ export default {
         console.error('解析用户信息失败:', e)
       }
       
+      // 如果当前是学习资源页面，加载所有资源用于统计
+      if (currentPage.value === 'learning-resources') {
+        loadAllResourcesForStats().catch(err => {
+          console.warn('加载所有资源用于统计失败:', err)
+        })
+      }
+      
       // 为了调试，打印用户信息
       console.log('当前用户信息:', userInfo.value)
       console.log('当前用户角色:', userRole.value)
@@ -2375,49 +2383,7 @@ export default {
       // 使用nextTick确保DOM完全渲染后再初始化图表
       nextTick(() => {
         // 确保DOM元素存在后再初始化图表
-        const progressChartElement = document.getElementById('learning-progress-chart');
         const qaChartElement = document.getElementById('qa-stats-chart');
-        
-        if (progressChartElement) {
-          // 初始化学习进度图表
-          const progressChart = echarts.init(progressChartElement)
-          progressChart.setOption({
-            tooltip: {
-              trigger: 'item'
-            },
-            series: [{
-              name: '学习进度',
-              type: 'pie',
-              radius: ['40%', '70%'],
-              avoidLabelOverlap: false,
-              itemStyle: {
-                borderColor: '#fff',
-                borderWidth: 2
-              },
-              label: {
-                show: false,
-                position: 'center'
-              },
-              emphasis: {
-                label: {
-                  show: true,
-                  fontSize: 18,
-                  fontWeight: 'bold'
-                }
-              },
-              labelLine: {
-                show: false
-              },
-              data: [
-                { value: 45, name: '数据结构' },
-                { value: 25, name: '操作系统' },
-                { value: 15, name: '计算机网络' },
-                { value: 10, name: '组成原理' },
-                { value: 5, name: '算法' }
-              ]
-            }]
-          })
-        }
 
 
       })
@@ -2436,11 +2402,12 @@ export default {
         currentPage.value = 'home'
       }
 
+      // 如果不在 /model 路径，先跳转到 /model，并设置正确的 page 参数
+      // currentPage 的 watch 会自动同步 URL，但为了确保立即生效，这里也处理一下
       if (route.path !== '/model') {
         router.push({
           path: '/model',
           query: {
-            ...route.query,
             page: currentPage.value
           }
         })
@@ -2454,15 +2421,46 @@ export default {
         if (currentPage.value !== normalizedPage) {
           currentPage.value = normalizedPage
         }
-      }
+      },
+      { immediate: true } // 确保组件挂载时立即执行，处理从其他页面跳转过来的情况
+    )
+    
+    // 监听路由路径变化，确保从详情页跳转回来时能正确同步
+    watch(
+      () => route.path,
+      (path) => {
+        // 当路径变为 /model 时，确保 currentPage 与 query.page 同步
+        if (path === '/model') {
+          const pageFromRoute = resolvePage(route.query.page)
+          if (currentPage.value !== pageFromRoute) {
+            currentPage.value = pageFromRoute
+          }
+        }
+      },
+      { immediate: true }
     )
 
     watch(
       currentPage,
       (page) => {
+        // 只有在 /model 路径下才更新 query 参数
+        if (route.path !== '/model') {
+          // 如果不在 /model 路径，先跳转到 /model
+          router.push({
+            path: '/model',
+            query: {
+              page
+            }
+          })
+          return
+        }
+        
+        // 如果 query.page 已经和当前页面一致，不需要更新
         if (route.query.page === page) return
+        
+        // 更新 query 参数
         router.replace({
-          path: route.path,
+          path: '/model',
           query: { 
             ...route.query,
             page
@@ -2532,8 +2530,8 @@ export default {
     
     // 获取章节资源数量
     const getChapterCount = (subject, chapter) => {
-      if (!resources.value || resources.value.length === 0) return 0
-      return resources.value.filter(r => r.subject === subject && r.chapter === chapter).length
+      if (!allResources.value || allResources.value.length === 0) return 0
+      return allResources.value.filter(r => r.subject === subject && r.chapter === chapter).length
     }
 
     const selectSubject = (subject) => {
@@ -3004,6 +3002,64 @@ export default {
       }
     }
 
+    // 加载所有资源用于统计（不进行筛选和分页）
+    const loadAllResourcesForStats = async () => {
+      try {
+        // 先获取第一页，了解总页数
+        const firstPageResponse = await apiClient.get('/api/resources/page', { 
+          params: {
+            page: 0,
+            size: 1000 // 每页1000条，减少请求次数
+          }
+        })
+        
+        if (firstPageResponse.data.success) {
+          const pageData = firstPageResponse.data.data || {}
+          const totalPages = pageData.totalPages || 1
+          const allResourcesList = [...(pageData.content || [])]
+          
+          // 如果有多页，需要获取所有页
+          if (totalPages > 1) {
+            // 创建所有剩余页的请求
+            const promises = []
+            for (let page = 1; page < totalPages; page++) {
+              promises.push(
+                apiClient.get('/api/resources/page', {
+                  params: {
+                    page: page,
+                    size: 1000
+                  }
+                }).then(res => {
+                  if (res.data.success && res.data.data) {
+                    return res.data.data.content || []
+                  }
+                  return []
+                }).catch(err => {
+                  console.warn(`加载第${page + 1}页资源失败:`, err)
+                  return []
+                })
+              )
+            }
+            
+            // 并发请求所有剩余页
+            const results = await Promise.all(promises)
+            results.forEach(pageResources => {
+              allResourcesList.push(...pageResources)
+            })
+          }
+          
+          allResources.value = allResourcesList
+          console.log('加载所有资源用于统计成功，共', allResources.value.length, '条')
+        }
+      } catch (error) {
+        console.error('加载所有资源用于统计失败:', error)
+        // 失败时使用当前 resources.value 作为后备（如果存在）
+        if (resources.value.length > 0) {
+          allResources.value = resources.value
+        }
+      }
+    }
+
     // 资源发布相关状态
     const showPublishSection = ref(false) // 控制"发布新资源"区域的显示
     // publishMode 已废弃（历史上区分纯文本/文件资源），现在只有单一发布表单
@@ -3116,6 +3172,10 @@ export default {
             if (isInstructor.value) {
               await loadMyResources()
             }
+            // 更新所有资源用于统计
+            loadAllResourcesForStats().catch(err => {
+              console.warn('更新所有资源用于统计失败:', err)
+            })
             showPublishSection.value = false
           } else {
             alert('更新失败: ' + response.data.message)
@@ -3245,6 +3305,10 @@ export default {
         resetFileForm()
         await loadResources()
         if (isInstructor.value) await loadMyResources()
+        // 更新所有资源用于统计
+        loadAllResourcesForStats().catch(err => {
+          console.warn('更新所有资源用于统计失败:', err)
+        })
         showPublishSection.value = false
       } catch (error) {
         console.error('发布失败:', error)
@@ -3844,6 +3908,10 @@ export default {
           if (currentFilter.value === 'my' && isInstructor.value) {
             await loadMyResources()
           }
+          // 更新所有资源用于统计
+          loadAllResourcesForStats().catch(err => {
+            console.warn('更新所有资源用于统计失败:', err)
+          })
         } else {
           alert('删除失败: ' + response.data.message)
         }
@@ -4229,7 +4297,8 @@ export default {
     
     // 获取学科资源数量
     const getSubjectCount = (subjectName) => {
-      return resources.value.filter(r => r.subject === subjectName).length
+      if (!allResources.value || allResources.value.length === 0) return 0
+      return allResources.value.filter(r => r.subject === subjectName).length
     }
     
     // 查看资源
@@ -4726,6 +4795,13 @@ export default {
         // 如果是学习资源页面，也清空资源搜索关键词
         if (newPage === 'learning-resources') {
           resourceSearchQuery.value = ''
+          
+          // 如果 allResources 为空，加载所有资源用于统计
+          if (allResources.value.length === 0) {
+            loadAllResourcesForStats().catch(err => {
+              console.warn('加载所有资源用于统计失败:', err)
+            })
+          }
           
           // 确保加载推荐资源和热门标签（不阻塞主流程）
           fetchRecommendedResources().catch(err => {

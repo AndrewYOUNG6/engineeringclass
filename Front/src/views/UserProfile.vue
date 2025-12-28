@@ -673,26 +673,38 @@ export default {
         })
         
         if (response.data.success) {
-          // 映射后端数据格式到前端格式
-          messages.value = (response.data.data || []).map(notification => ({
-            id: notification.id,
-            title: notification.title,
-            content: notification.content,
-            read: notification.isRead || false,
-            createdAt: notification.createdAt,
-            type: notification.type,
-            typeDescription: notification.typeDescription,
-            relatedId: notification.relatedId,
-            relatedType: notification.relatedType,
-            resourceId: notification.resourceId,
-            icon: getNotificationIcon(notification.type)
-          }))
-          
-          // 判断是否还有更多数据
-          const totalPages = response.data.totalPages || 1
-          messagesHasMore.value = messagesCurrentPage.value < totalPages - 1
+          // 检查 data 字段是否存在且为数组
+          const notifications = response.data.data
+          if (!notifications) {
+            console.warn('API返回的data字段为空或undefined，用户ID:', userInfo.value.id)
+            messages.value = []
+            messagesHasMore.value = false
+          } else if (!Array.isArray(notifications)) {
+            console.error('API返回的data字段不是数组，类型:', typeof notifications, '值:', notifications, '用户ID:', userInfo.value.id)
+            messages.value = []
+            messagesHasMore.value = false
+          } else {
+            // 映射后端数据格式到前端格式
+            messages.value = notifications.map(notification => ({
+              id: notification.id,
+              title: notification.title,
+              content: notification.content,
+              read: notification.isRead || false,
+              createdAt: notification.createdAt,
+              type: notification.type,
+              typeDescription: notification.typeDescription,
+              relatedId: notification.relatedId,
+              relatedType: notification.relatedType,
+              resourceId: notification.resourceId,
+              icon: getNotificationIcon(notification.type)
+            }))
+            
+            // 判断是否还有更多数据
+            const totalPages = response.data.totalPages || 1
+            messagesHasMore.value = messagesCurrentPage.value < totalPages - 1
+          }
         } else {
-          console.error('加载消息失败:', response.data.message)
+          console.error('加载消息失败:', response.data.message, '用户ID:', userInfo.value.id)
           messages.value = []
           messagesHasMore.value = false
         }
@@ -701,6 +713,12 @@ export default {
         await loadUnreadCount()
       } catch (error) {
         console.error('加载消息失败:', error)
+        console.error('错误详情:', {
+          message: error.message,
+          response: error.response?.data,
+          status: error.response?.status,
+          userId: userInfo.value?.id
+        })
         messages.value = []
         messagesHasMore.value = false
         unreadCount.value = 0

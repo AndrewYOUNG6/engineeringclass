@@ -16,7 +16,7 @@
       
       <!-- 导航链接 -->
       <ul class="nav-links">
-        <li><router-link to="/model?page=home" class="nav-link">首页</router-link></li>
+        <li><router-link to="/model" class="nav-link">首页</router-link></li>
         <li><router-link to="/model?page=learning-resources" class="nav-link">学习资源</router-link></li>
         <li><router-link to="/model?page=qa" class="nav-link">疑点解答</router-link></li>
         <li><router-link to="/model?page=exam-simulation" class="nav-link">模拟考试</router-link></li>
