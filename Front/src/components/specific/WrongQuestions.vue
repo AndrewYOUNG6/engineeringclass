@@ -205,9 +205,28 @@
             >
               {{ showAnalysis[question.id] ? '隐藏解析' : '查看解析' }}
             </button>
+            <button 
+              class="btn btn-ai-analyze" 
+              @click="analyzeQuestion(question)"
+              :disabled="analyzingQuestions[question.id]"
+            >
+              <i class="fas" :class="analyzingQuestions[question.id] ? 'fa-spinner fa-spin' : 'fa-robot'"></i>
+              {{ analyzingQuestions[question.id] ? 'AI 思考中...' : 'AI 指津' }}
+            </button>
             <button class="btn btn-primary" @click="retestQuestion(question.id)">
               重新测试
             </button>
+          </div>
+          
+          <!-- AI Analysis Result Section -->
+          <div v-if="aiAnalyses[question.id]" class="ai-analysis-container">
+            <div class="ai-header">
+              <i class="fas fa-magic"></i> AI 深度解析
+              <button class="close-ai-btn" @click="aiAnalyses[question.id] = null">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+            <div class="ai-content" v-html="renderSimpleMarkdown(aiAnalyses[question.id])"></div>
           </div>
         </div>
       </div>
@@ -326,6 +345,8 @@ export default {
     const currentPage = ref(1)
     const pageSize = ref(10)
     const showAnalysis = reactive({})
+    const analyzingQuestions = reactive({})
+    const aiAnalyses = reactive({})
 
     // Review Taking State
     const isTakingReview = ref(false)
@@ -362,7 +383,8 @@ export default {
                     id: mr.question.id,
                     reviewId: mr.id, // MistakeReview ID
                     subject: mr.question.knowledgePoint || '未分类',
-                    type: mr.question.questionType || 'SINGLE_CHOICE', // 保持原始枚举值
+                    subjectKey: mapSubjectToKey(mr.question.knowledgePoint), // 添加 filtering key
+                    type: mapTypeToKey(mr.question.questionType), // Normalize type
                     difficulty: mapDifficulty(mr.question.difficultyLevel),
                     content: mr.question.content,
                     options: mr.question.options,
@@ -370,10 +392,34 @@ export default {
                     userAnswer: '', 
                     explanation: mr.question.explanation,
                     addTime: new Date(mr.createdAt).toLocaleDateString(),
+                    rawTime: new Date(mr.createdAt).getTime(), // Store raw timestamp for sorting
                     favorite: favoriteMistakes.includes(mr.id) // 从 localStorage 同步收藏状态
                 }))
             }
         } catch(e) { console.error('Fetch mistakes failed', e) }
+    }
+    
+    // Helper to map backend subject text to filter keys
+    const mapSubjectToKey = (kp) => {
+       if(!kp) return 'other';
+       if(kp.includes('数据结构')) return 'data-structure';
+       if(kp.includes('操作系统')) return 'operating-system';
+       if(kp.includes('网络')) return 'computer-network';
+       if(kp.includes('数据库')) return 'database';
+       if(kp.includes('算法')) return 'algorithm';
+       return 'other';
+    }
+
+    // Helper to map backend generic types to filter keys
+    const mapTypeToKey = (type) => {
+        if(!type) return 'other';
+        const t = type.toUpperCase();
+        if(t.includes('SINGLE')) return 'single';
+        if(t.includes('MULTIPLE')) return 'multiple';
+        if(t.includes('TRUE') || t.includes('JUDGE')) return 'judge';
+        if(t.includes('FILL')) return 'fill';
+        if(t.includes('PROGRAM')) return 'program';
+        return 'other';
     }
     
     const mapDifficulty = (level) => {
@@ -385,7 +431,7 @@ export default {
 
     const filteredQuestions = computed(() => {
       let result = mockQuestions.value.filter(question => {
-        const matchesSubject = selectedSubject.value ? question.subject === selectedSubject.value : true
+        const matchesSubject = selectedSubject.value ? question.subjectKey === selectedSubject.value : true
         const matchesType = selectedType.value ? question.type === selectedType.value : true
         const matchesSearch = searchQuery.value ? 
           question.content.toLowerCase().includes(searchQuery.value.toLowerCase()) : true
@@ -394,7 +440,7 @@ export default {
       
       // 排序
       if (sortBy.value === 'time') {
-        result.sort((a, b) => new Date(b.addTime) - new Date(a.addTime))
+        result.sort((a, b) => b.rawTime - a.rawTime)
       } else if (sortBy.value === 'difficulty') {
         const difficultyOrder = { easy: 1, medium: 2, hard: 3 }
         result.sort((a, b) => difficultyOrder[b.difficulty] - difficultyOrder[a.difficulty])
@@ -408,7 +454,7 @@ export default {
 
     const totalPages = computed(() => {
       const total = mockQuestions.value.filter(question => {
-        const matchesSubject = selectedSubject.value ? question.subject === selectedSubject.value : true
+        const matchesSubject = selectedSubject.value ? question.subjectKey === selectedSubject.value : true
         const matchesType = selectedType.value ? question.type === selectedType.value : true
         const matchesSearch = searchQuery.value ? 
           question.content.toLowerCase().includes(searchQuery.value.toLowerCase()) : true
@@ -656,6 +702,55 @@ export default {
       }
     }
 
+    // AI Analysis Function
+    const analyzeQuestion = async (question) => {
+      // Get the correct reviewId/mistakeId context if needed
+      if (analyzingQuestions[question.id]) return
+
+      analyzingQuestions[question.id] = true
+      aiAnalyses[question.id] = null // Clear previous result
+
+      try {
+        const response = await apiClient.post('/api/ai/analyze', {
+          questionContent: question.content,
+          options: question.options ? Object.values(question.options).join(', ') : '',
+          userAnswer: question.userAnswer || '未作答',
+          correctAnswer: question.correctAnswer
+        })
+
+        if (response.data.success) {
+          aiAnalyses[question.id] = response.data.data
+        } else {
+          alert('AI 分析失败: ' + response.data.message)
+        }
+      } catch (error) {
+        console.error('AI Request Error:', error)
+        alert('请求 AI 分析服务时发生错误，请稍后重试。')
+      } finally {
+        analyzingQuestions[question.id] = false
+      }
+    }
+
+    // Simple Markdown Renderer
+    const renderSimpleMarkdown = (text) => {
+      if (!text) return ''
+      let html = text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") // Basic sanitize
+        
+        // Headers (### )
+        .replace(/^### (.*$)/gim, '<h3><i class="fas fa-bookmark" style="margin-right:8px;font-size:0.8em;"></i>$1</h3>')
+        // Bold (**text**)
+        .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
+        // List items (- text)
+        .replace(/^\s*-\s+(.*$)/gim, '<li>$1</li>')
+        // New lines to <br>
+        .replace(/\n/gim, '<br>')
+      
+      // Wrap lists
+      // Note: This simple regex specific to our AI prompt format
+      return html
+    }
+
 
     onMounted(() => {
       fetchMistakes();
@@ -670,6 +765,8 @@ export default {
       currentPage,
       pageSize,
       showAnalysis,
+      analyzingQuestions,
+      aiAnalyses,
       tabs,
       mockQuestions,
       filteredQuestions,
@@ -687,24 +784,115 @@ export default {
       exportQuestions,
       clearAllQuestions,
       prevPage,
-      prevPage,
-       nextPage,
-       startReview,
-       isTakingReview,
-       currentQuestions,
-       currentQuestionIndex,
-       userAnswers,
-       showAnswer,
-       toggleShowAnswer,
-       finishReview,
-       prevQuestion,
-       nextQuestion
+      nextPage,
+      startReview,
+      isTakingReview,
+      currentQuestions,
+      currentQuestionIndex,
+      userAnswers,
+      showAnswer,
+      toggleShowAnswer,
+      finishReview,
+      prevQuestion,
+      nextQuestion,
+      analyzeQuestion,
+      renderSimpleMarkdown
     }
   }
 }
 </script>
 
 <style scoped>
+/* AI Analysis Button & Container Styles */
+.btn-ai-analyze {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.6rem;
+  background: linear-gradient(135deg, #722ed1 0%, #b37feb 100%);
+  color: white;
+  border: none;
+  border-radius: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 6px rgba(114, 46, 209, 0.25);
+}
+
+.btn-ai-analyze:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(114, 46, 209, 0.4);
+}
+
+.btn-ai-analyze:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.ai-analysis-container {
+  margin: 1.5rem 0 0;
+  padding: 1.5rem;
+  background-color: #f9f0ff;
+  border: 1px solid #d3adf7;
+  border-radius: 1rem;
+  position: relative;
+  animation: fadeIn 0.5s ease;
+}
+
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  color: #722ed1;
+  font-weight: bold;
+  font-size: 1.5rem;
+  border-bottom: 1px dashed #d3adf7;
+  padding-bottom: 0.8rem;
+}
+
+.close-ai-btn {
+  background: none;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: 0.2rem;
+}
+
+.close-ai-btn:hover {
+  color: #ff4d4f;
+}
+
+.ai-content {
+  color: #1a1a1a;
+  line-height: 1.7;
+  font-size: 1.5rem;
+}
+
+/* Markdown Styles Shim */
+.ai-content :deep(h3) {
+  font-size: 1.6rem;
+  color: #531dab;
+  margin: 1.5rem 0 0.8rem;
+}
+
+.ai-content :deep(strong) {
+  color: #722ed1;
+  font-weight: 600;
+}
+
+.ai-content :deep(li) {
+  list-style-type: disc;
+  margin-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .wrong-questions-container {
   padding: 2rem;
 }
