@@ -782,7 +782,8 @@ export default {
         'COMMENT_REPLY': 'fas fa-reply',
         'COMMENT_LIKE': 'fas fa-heart',
         'COMMENT_DELETE': 'fas fa-trash',
-        'REPLY_DELETE': 'fas fa-trash'
+        'REPLY_DELETE': 'fas fa-trash',
+        'FEEDBACK_REPLY': 'fas fa-comment-dots'
       }
       return iconMap[type] || 'fas fa-bell'
     }
@@ -1227,7 +1228,8 @@ export default {
       
       switch (type) {
         case 'SYSTEM':
-          // 系统通知以弹窗形式显示（无论是否有relatedId）
+        case 'FEEDBACK_REPLY':
+          // 系统通知和反馈回复以弹窗形式显示
           currentSystemNotification.value = message
           showSystemNotificationModal.value = true
           break

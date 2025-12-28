@@ -1,8 +1,16 @@
 <template>
   <div class="system-overview">
     <div class="page-header">
-      <h2>系统概览</h2>
-      <p>查看系统整体运行状态和关键指标</p>
+      <div class="header-content">
+        <h2>系统概览</h2>
+        <p>查看系统整体运行状态和关键指标</p>
+      </div>
+      <button @click="refreshAllStats" class="btn-refresh-stats">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+          <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+        </svg>
+        刷新统计
+      </button>
     </div>
 
     <div class="overview-content">
@@ -74,19 +82,60 @@
           </div>
           <div class="chart-content">
             <div class="chart-placeholder">
-              <div class="chart-bars">
-                <div 
+              <svg class="chart-svg" viewBox="0 0 600 250" preserveAspectRatio="none">
+                <!-- Grid Lines (Optional but helpful) -->
+                <line x1="0" y1="250" x2="600" y2="250" stroke="#E4E7ED" stroke-width="1" />
+                
+                <!-- Bars -->
+                <g class="bars">
+                  <rect 
+                    v-for="(item, index) in userGrowthData" 
+                    :key="'bar-' + index"
+                    :x="index * (600 / userGrowthData.length) + (600 / userGrowthData.length) * 0.1"
+                    :y="250 - (item.height * 2.5)"
+                    :width="(600 / userGrowthData.length) * 0.8"
+                    :height="item.height * 2.5"
+                    class="chart-bar-rect"
+                  >
+                    <title>{{ item.label }}: {{ item.value }}</title>
+                  </rect>
+                </g>
+                <!-- Line -->
+                <polyline 
+                  v-if="userGrowthData.length > 0" 
+                  :points="linePoints"
+                  class="chart-line"
+                  fill="none"
+                />
+                <!-- Dots -->
+                <circle 
+                  v-for="(item, index) in userGrowthData" 
+                  :key="'dot-' + index"
+                  :cx="index * (600 / userGrowthData.length) + (600 / userGrowthData.length) / 2"
+                  :cy="250 - (item.height * 2.5)"
+                  r="4"
+                  class="chart-dot"
+                />
+                <!-- Values (Only show if few data points or specific pattern) -->
+                <text 
+                  v-for="(item, index) in userGrowthData" 
+                  v-if="userGrowthData.length <= 15 || index % Math.ceil(userGrowthData.length / 10) === 0"
+                  :key="'val-' + index"
+                  :x="index * (600 / userGrowthData.length) + (600 / userGrowthData.length) / 2"
+                  :y="250 - (item.height * 2.5) - 10"
+                  class="bar-value-text"
+                  text-anchor="middle"
+                >
+                  {{ item.value }}
+                </text>
+              </svg>
+              <div class="chart-labels">
+                <span 
                   v-for="(item, index) in userGrowthData" 
                   :key="index"
-                  class="chart-bar"
-                  :style="{ height: item.height + '%' }"
+                  v-if="userGrowthData.length <= 10 || index % Math.ceil(userGrowthData.length / 7) === 0"
                 >
-                  <span class="bar-value">{{ item.value }}</span>
-                </div>
-              </div>
-              <div class="chart-labels">
-                <span v-for="(item, index) in userGrowthData" :key="index">
-                  {{ item.label }}
+                  {{ formatLabel(item.label) }}
                 </span>
               </div>
             </div>
@@ -217,6 +266,7 @@ export default {
       systemStatus: 'online',
       userGrowthPeriod: '7d',
       userGrowthData: [],
+      feedbackTypeData: [],
       recentActivities: []
     }
   },
@@ -231,6 +281,15 @@ export default {
         currentTotal = nextTotal;
       });
       return `conic-gradient(${gradientParts.join(', ')})`;
+    },
+    // Calculate line points for the trend line
+    linePoints() {
+      if (this.userGrowthData.length === 0) return '';
+      return this.userGrowthData.map((item, index) => {
+        const x = index * (600 / this.userGrowthData.length) + (600 / this.userGrowthData.length) / 2;
+        const y = 250 - (item.height * 2.5);
+        return `${x},${y}`;
+      }).join(' ');
     }
   },
   mounted() {
@@ -409,6 +468,46 @@ export default {
       } else {
         return `${days}天前`
       }
+    },
+
+    // 格式化日期标签
+    formatLabel(label) {
+      if (!label) return '';
+      // 如果长度较长（yyyy-MM-dd），只显示 MM-dd
+      if (label.length > 5) {
+        return label.substring(5);
+      }
+      return label;
+    },
+
+    // 刷新所有统计数据
+    async refreshAllStats() {
+      try {
+        // 显示加载提示
+        if (this.$message && typeof this.$message.info === 'function') {
+          this.$message.info('正在刷新统计数据...')
+        }
+
+        // 调用刷新端点
+        await Promise.all([
+          apiClient.post('/api/auth/users/stats/refresh'),
+          apiClient.post('/api/feedback/stats/refresh')
+        ])
+
+        // 重新加载数据
+        await this.loadSystemStats()
+        await this.loadUserGrowthData()
+        await this.loadFeedbackTypeData()
+
+        if (this.$message && typeof this.$message.success === 'function') {
+          this.$message.success('统计数据已更新')
+        }
+      } catch (error) {
+        console.error('刷新统计数据失败:', error)
+        if (this.$message && typeof this.$message.error === 'function') {
+          this.$message.error('刷新失败: ' + (error.message || '未知错误'))
+        }
+      }
     }
   },
 
@@ -431,9 +530,12 @@ export default {
   margin-bottom: 30px;
   padding-bottom: 20px;
   border-bottom: 2px solid #e4e7ed;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-.page-header h2 {
+.header-content h2 {
   margin: 0 0 10px 0;
   color: #303133;
   font-size: 24px;
@@ -602,6 +704,68 @@ export default {
   justify-content: space-around;
   height: 250px;
   margin-bottom: 20px;
+}
+
+/* SVG Chart styles */
+.chart-svg {
+  width: 100%;
+  height: 250px;
+  margin-bottom: 20px;
+}
+
+.chart-bar-rect {
+  fill: url(#barGradient);
+  fill: #409eff;
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+}
+
+.chart-bar-rect:hover {
+  opacity: 1;
+}
+
+.chart-line {
+  stroke: #67c23a;
+  stroke-width: 3;
+  fill: none;
+}
+
+.chart-dot {
+  fill: #67c23a;
+  stroke: white;
+  stroke-width: 2;
+}
+
+.bar-value-text {
+  font-size: 12px;
+  fill: #303133;
+  font-weight: 500;
+}
+
+.btn-refresh-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #409eff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+.btn-refresh-stats:hover {
+  background: #66b1ff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+}
+
+.btn-refresh-stats svg {
+  flex-shrink: 0;
 }
 
 .chart-bar {

@@ -19,7 +19,19 @@
           </div>
           
           <div class="module-content">
-            <form @submit.prevent="submitFeedback" class="feedback-form">
+            <!-- 登录校验：仅限学生和教师 -->
+            <div v-if="!isLoggedIn" class="login-required-notice">
+              <i class="fas fa-lock notice-icon"></i>
+              <h3>需要登录</h3>
+              <p>为了更好地处理您的反馈并能及时通知您，请先登录系统。</p>
+              <router-link to="/login" class="login-link-btn">立即登录</router-link>
+            </div>
+            <div v-else-if="!canSubmit" class="login-required-notice">
+              <i class="fas fa-user-shield notice-icon"></i>
+              <h3>权限受限</h3>
+              <p>抱歉，目前仅限学生和教师用户通过此渠道提交反馈。</p>
+            </div>
+            <form v-else @submit.prevent="submitFeedback" class="feedback-form">
               <div class="form-group">
                 <label for="feedbackType" class="form-label">反馈类型</label>
                 <select id="feedbackType" v-model="feedback.type" required class="form-select">
@@ -48,6 +60,7 @@
               </div>
 
               <button type="submit" class="submit-btn" :disabled="isSubmitting">
+                <i v-if="isSubmitting" class="fas fa-spinner fa-spin"></i>
                 {{ isSubmitting ? '提交中...' : '提交反馈' }}
               </button>
             </form>
@@ -109,11 +122,46 @@ export default {
         content: '',
         contact: ''
       },
-      isSubmitting: false
+      isSubmitting: false,
+      userInfo: null
     }
   },
+  computed: {
+    isLoggedIn() {
+      return !!this.userInfo
+    },
+    canSubmit() {
+      if (!this.userInfo || !this.userInfo.role) return false
+      const role = this.userInfo.role.toUpperCase()
+      return role === 'STUDENT' || role === 'INSTRUCTOR' || role === 'TEACHER'
+    }
+  },
+  created() {
+    this.loadUserInfo()
+  },
   methods: {
+    loadUserInfo() {
+      const userJson = localStorage.getItem('user') || localStorage.getItem('userInfo')
+      if (userJson) {
+        try {
+          this.userInfo = JSON.parse(userJson)
+        } catch (e) {
+          console.error('解析用户信息失败', e)
+        }
+      }
+    },
     async submitFeedback() {
+      // 权限再次校验（物理防抖已在按钮级别实现，此处为逻辑拦截）
+      if (!this.isLoggedIn) {
+        alert('请先登录')
+        this.$router.push('/login')
+        return
+      }
+      if (!this.canSubmit) {
+        alert('您的角色暂无权限提交反馈')
+        return
+      }
+
   // 验证表单
   if (!this.feedback.type) {
     alert('请选择反馈类型')
@@ -149,7 +197,10 @@ export default {
     const errorMsg = error.response?.data?.message || '提交失败，请检查网络连接后重试。'
     alert(errorMsg)
   } finally {
-    this.isSubmitting = false
+    // 逻辑防抖：提交完成后 1.5 秒才允许再次点击，防止暴力提交
+    setTimeout(() => {
+      this.isSubmitting = false
+    }, 1500)
   }
 },
     resetForm() {
@@ -175,24 +226,25 @@ export default {
 
 .hero-section {
   text-align: center;
+  padding: 80px 20px;
+  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
   margin-bottom: 3rem;
   position: relative;
   z-index: 2;
+  border-radius: 0 0 40px 40px;
 }
 
 .hero-section h1 {
-  font-size: 3rem;
+  font-size: 3.5rem;
   font-weight: 800;
-  background: linear-gradient(120deg, #1e3a8a, #3b82f6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #ffffff;
   margin-bottom: 1rem;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .hero-section p {
   font-size: 1.2rem;
-  color: #666;
+  color: rgba(255, 255, 255, 0.9);
   max-width: 600px;
   margin: 0 auto;
 }
@@ -245,6 +297,48 @@ export default {
 
 .module-content {
   padding: 1rem 0;
+}
+
+.login-required-notice {
+  text-align: center;
+  padding: 3rem 1rem;
+  background: #f8fafc;
+  border-radius: 1rem;
+  border: 1px dashed #cbd5e1;
+}
+
+.notice-icon {
+  font-size: 3rem;
+  color: #64748b;
+  margin-bottom: 1rem;
+}
+
+.login-required-notice h3 {
+  font-size: 1.8rem;
+  color: #1e293b;
+  margin-bottom: 0.5rem;
+}
+
+.login-required-notice p {
+  color: #64748b;
+  margin-bottom: 2rem;
+}
+
+.login-link-btn {
+  display: inline-block;
+  padding: 1rem 3rem;
+  background: #1e3a8a;
+  color: white;
+  border-radius: 2rem;
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.login-link-btn:hover {
+  background: #3b82f6;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
 }
 
 .feedback-form {

@@ -55,6 +55,9 @@ public class UserController {
     @Autowired
     private com.example.computerscience.service.LoginLogService loginLogService;
 
+    @Autowired(required = false)
+    private com.example.computerscience.service.CacheService cacheService;
+
     private static final Logger logger = LogUtils.getLogger(UserController.class);
 
     /**
@@ -189,20 +192,20 @@ public class UserController {
             String redirectPage = "/model";
             UserRole userRole = user.getRole();
             Set<String> permissionCodes = new java.util.HashSet<>();
-            
+
             // 优先使用User实体中保存的原始角色代码
             String roleCode = user.getRoleCode();
             logger.info("用户 {} 登录，UserRole: {}, roleCode: {}", user.getEmail(), userRole, roleCode);
-            
+
             if (roleCode == null || roleCode.isEmpty()) {
                 // 如果没有保存原始角色代码，使用UserRole枚举值
                 roleCode = userRole.name();
                 logger.info("用户 {} 没有保存roleCode，使用UserRole枚举值: {}", user.getEmail(), roleCode);
             }
-            
+
             // 查找对应的Role实体
             java.util.Optional<com.example.computerscience.entity.Role> roleOpt = roleService.getRoleByCode(roleCode);
-            
+
             if (roleOpt.isPresent()) {
                 com.example.computerscience.entity.Role roleEntity = roleOpt.get();
                 // 获取权限（已通过 @EntityGraph 预加载）
@@ -218,7 +221,7 @@ public class UserController {
             } else {
                 logger.warn("用户 {} 使用角色代码 {} 登录，但在数据库中找不到该角色", user.getEmail(), roleCode);
             }
-            
+
             // 根据角色代码直接判断跳转页面
             switch (roleCode) {
                 case "STUDENT":
@@ -241,15 +244,15 @@ public class UserController {
                     }
                     break;
             }
-            
+
             response.put("redirectPage", redirectPage);
-            
+
             // 返回用户权限列表（用于前端菜单过滤）
             // 将Set转换为List，确保前端能正确解析
             List<String> permissionList = new java.util.ArrayList<>(permissionCodes);
             response.put("permissions", permissionList);
             logger.info("返回用户权限列表: {}", permissionList);
-            
+
             return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
@@ -426,18 +429,20 @@ public class UserController {
             // 设置角色 - 支持动态角色
             String roleUpper = role.trim().toUpperCase();
             try {
-                
+
                 // 首先尝试从数据库查找角色
-                java.util.Optional<com.example.computerscience.entity.Role> dbRole = roleService.getRoleByCode(roleUpper);
-                
+                java.util.Optional<com.example.computerscience.entity.Role> dbRole = roleService
+                        .getRoleByCode(roleUpper);
+
                 if (dbRole.isPresent()) {
                     // 如果找到数据库中的角色，映射到UserRole枚举
                     String roleCode = dbRole.get().getCode();
                     com.example.computerscience.entity.Role dbRoleEntity = dbRole.get();
-                    
+
                     // 检查该角色是否有任何管理权限
                     // 强制触发懒加载：调用 size() 会触发数据库查询
-                    Set<com.example.computerscience.entity.PermissionEntity> permissions = dbRoleEntity.getPermissions();
+                    Set<com.example.computerscience.entity.PermissionEntity> permissions = dbRoleEntity
+                            .getPermissions();
                     boolean hasPermission = false;
                     if (permissions != null) {
                         // 强制触发懒加载：调用 size() 会触发数据库查询
@@ -451,9 +456,9 @@ public class UserController {
                     } else {
                         logger.warn("角色 {} 的权限集合为 null", roleCode);
                     }
-                    
+
                     boolean isDefaultRole = dbRoleEntity.getIsDefault() != null && dbRoleEntity.getIsDefault();
-                    
+
                     switch (roleCode) {
                         case "STUDENT":
                             user.setRole(UserRole.STUDENT);
@@ -474,7 +479,7 @@ public class UserController {
                                 user.setRole(UserRole.STUDENT);
                             }
                     }
-                    
+
                     // 保存原始角色代码到User实体和响应中，用于登录时判断
                     // 无论是否默认角色，都保存角色代码
                     user.setRoleCode(roleCode);
@@ -769,14 +774,30 @@ public class UserController {
     }
 
     /**
-     * 获取用户统计信息
+     * 获取用户统计信息（使用Redis缓存）
      */
     @GetMapping("/users/stats")
     @RequiresPermission(resource = "/api/auth/users/stats", action = "READ")
     public ResponseEntity<Map<String, Object>> getUserStats() {
         Map<String, Object> response = new HashMap<>();
+        String cacheKey = "system:stats:users";
 
         try {
+            // 先尝试从Redis缓存获取
+            Map<String, Object> cachedStats = null;
+            if (cacheService != null) {
+                cachedStats = (Map<String, Object>) cacheService.get(cacheKey);
+            }
+
+            if (cachedStats != null) {
+                logger.info("从Redis缓存获取用户统计数据");
+                response.put("success", true);
+                response.put("data", cachedStats);
+                return ResponseEntity.ok(response);
+            }
+
+            // 缓存不存在，重新计算
+            logger.info("缓存不存在，重新计算用户统计数据");
             Map<String, Long> usersByRole = userService.countUsersByRole();
             Map<String, Object> stats = new HashMap<>();
             stats.put("total", userService.countUsers());
@@ -784,12 +805,56 @@ public class UserController {
             stats.put("studentUsers", usersByRole.getOrDefault("STUDENT", 0L));
             stats.put("teacherUsers", usersByRole.getOrDefault("TEACHER", 0L));
 
+            // 存入Redis缓存（不设置过期时间）
+            if (cacheService != null) {
+                cacheService.set(cacheKey, stats);
+                logger.info("用户统计数据已缓存到Redis");
+            }
+
             response.put("success", true);
             response.put("data", stats);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
+            logger.error("获取用户统计失败", e);
             response.put("success", false);
             response.put("message", "获取用户统计失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * 刷新用户统计信息（管理员手动触发）
+     */
+    @PostMapping("/users/stats/refresh")
+    @RequiresPermission(resource = "/api/auth/users/stats", action = "UPDATE")
+    public ResponseEntity<Map<String, Object>> refreshUserStats() {
+        Map<String, Object> response = new HashMap<>();
+        String cacheKey = "system:stats:users";
+
+        try {
+            logger.info("手动刷新用户统计数据");
+            // 重新计算统计数据
+            Map<String, Long> usersByRole = userService.countUsersByRole();
+            Map<String, Object> stats = new HashMap<>();
+            stats.put("total", userService.countUsers());
+            stats.put("active", userService.countActiveUsers());
+            stats.put("studentUsers", usersByRole.getOrDefault("STUDENT", 0L));
+            stats.put("teacherUsers", usersByRole.getOrDefault("TEACHER", 0L));
+
+            // 更新Redis缓存
+            if (cacheService != null) {
+                cacheService.set(cacheKey, stats);
+                logger.info("用户统计数据已刷新并更新到Redis");
+            }
+
+            response.put("success", true);
+            response.put("message", "统计数据已刷新");
+            response.put("data", stats);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("刷新用户统计失败", e);
+            response.put("success", false);
+            response.put("message", "刷新统计数据失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
@@ -883,6 +948,111 @@ public class UserController {
         }
 
         return response;
+    }
+
+    /**
+     * 编辑用户信息（管理员功能）
+     */
+    @PutMapping("/users/{userId}")
+    @RequiresPermission(resource = "/api/auth/users", action = "UPDATE")
+    public ResponseEntity<Map<String, Object>> updateUser(
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> updateRequest) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            // 验证用户是否存在
+            java.util.Optional<User> userOpt = userService.findById(userId);
+            if (!userOpt.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+
+            User user = userOpt.get();
+
+            // 更新字段
+            if (updateRequest.containsKey("name")) {
+                String name = (String) updateRequest.get("name");
+                if (name == null || name.trim().isEmpty()) {
+                    response.put("success", false);
+                    response.put("message", "姓名不能为空");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                user.setName(name.trim());
+            }
+
+            if (updateRequest.containsKey("email")) {
+                String email = (String) updateRequest.get("email");
+                if (email == null || email.trim().isEmpty()) {
+                    response.put("success", false);
+                    response.put("message", "邮箱不能为空");
+                    return ResponseEntity.badRequest().body(response);
+                }
+
+                email = email.trim();
+
+                // 验证邮箱格式
+                String emailRegex = "^[A-Za-z0-9+_.-]+@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})$";
+                if (!email.matches(emailRegex)) {
+                    response.put("success", false);
+                    response.put("message", "邮箱格式无效");
+                    return ResponseEntity.badRequest().body(response);
+                }
+
+                // 检查邮箱唯一性（排除当前用户）
+                java.util.Optional<User> existingUser = userService.findByEmail(email);
+                if (existingUser.isPresent() && !existingUser.get().getId().equals(userId)) {
+                    response.put("success", false);
+                    response.put("message", "该邮箱已被其他用户使用");
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+                }
+
+                user.setEmail(email);
+                user.setUsername(email); // 同步更新username
+            }
+
+            if (updateRequest.containsKey("phoneNumber")) {
+                String phoneNumber = (String) updateRequest.get("phoneNumber");
+                user.setPhoneNumber(phoneNumber != null ? phoneNumber.trim() : null);
+            }
+
+            if (updateRequest.containsKey("role")) {
+                String roleStr = (String) updateRequest.get("role");
+                if (roleStr != null && !roleStr.trim().isEmpty()) {
+                    try {
+                        UserRole role = UserRole.valueOf(roleStr.trim().toUpperCase());
+                        user.setRole(role);
+                    } catch (IllegalArgumentException e) {
+                        response.put("success", false);
+                        response.put("message", "无效的角色值");
+                        return ResponseEntity.badRequest().body(response);
+                    }
+                }
+            }
+
+            // 保存更新
+            userService.updateUser(userId, user);
+
+            // 清除相关缓存
+            if (cacheService != null) {
+                cacheService.delete("system:stats:users");
+                logger.info("用户信息已更新，清除统计缓存");
+            }
+
+            logger.info("用户信息已更新: userId={}", userId);
+
+            response.put("success", true);
+            response.put("message", "用户信息更新成功");
+            response.put("data", user);
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("更新用户信息失败: userId={}", userId, e);
+            response.put("success", false);
+            response.put("message", "更新用户信息失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 
     /**

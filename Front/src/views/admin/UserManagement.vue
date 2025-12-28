@@ -132,6 +132,65 @@
         </button>
       </div>
     </div>
+
+    <!-- 编辑用户对话框 -->
+    <div v-if="showEditDialog" class="modal-overlay" @click="closeEditDialog">
+      <div class="modal-dialog" @click.stop>
+        <div class="modal-header">
+          <h3>编辑用户信息</h3>
+          <button @click="closeEditDialog" class="btn-close">×</button>
+        </div>
+        <div class="modal-body">
+          <form @submit.prevent="saveUser">
+            <div class="form-group">
+              <label>用户名</label>
+              <input type="text" v-model="editForm.username" disabled class="form-input disabled" />
+            </div>
+            <div class="form-group">
+              <label>真实姓名 *</label>
+              <input 
+                type="text" 
+                v-model="editForm.name" 
+                class="form-input" 
+                required
+                placeholder="请输入真实姓名"
+              />
+            </div>
+            <div class="form-group">
+              <label>邮箱 *</label>
+              <input 
+                type="email" 
+                v-model="editForm.email" 
+                class="form-input" 
+                required
+                placeholder="请输入邮箱"
+              />
+            </div>
+            <div class="form-group">
+              <label>手机号</label>
+              <input 
+                type="text" 
+                v-model="editForm.phoneNumber" 
+                class="form-input"
+                placeholder="请输入手机号"
+              />
+            </div>
+            <div class="form-group">
+              <label>角色 *</label>
+              <select v-model=" editForm.role" class="form-select" required>
+                <option value="STUDENT">学生</option>
+                <option value="TEACHER">教师</option>
+                <option value="ADMIN">管理员</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button @click="closeEditDialog" class="btn-cancel">取消</button>
+          <button @click="saveUser" class="btn-save">保存</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -159,7 +218,17 @@ export default {
       currentPage: 1,
       pageSize: 10,
       totalPages: 1,
-      totalItems: 0
+      totalItems: 0,
+      // 编辑对话框
+      showEditDialog: false,
+      editForm: {
+        id: null,
+        username: '',
+        name: '',
+        email: '',
+        phoneNumber: '',
+        role: 'STUDENT'
+      }
     }
   },
   mounted() {
@@ -287,8 +356,75 @@ export default {
 
     // 编辑用户
     editUser(user) {
-      this.$message.info(`编辑用户: ${user.username}`)
-      // 这里可以跳转到编辑页面或打开编辑对话框
+      this.editForm = {
+        id: user.id,
+        username: user.username,
+        name: user.profile?.name || user.name || '',
+        email: user.email,
+        phoneNumber: user.profile?.phoneNumber || user.phoneNumber || '',
+        role: user.role
+      }
+      this.showEditDialog = true
+    },
+
+    // 关闭编辑对话框
+    closeEditDialog() {
+      this.showEditDialog = false
+      this.editForm = {
+        id: null,
+        username: '',
+        name: '',
+        email: '',
+        phoneNumber: '',
+        role: 'STUDENT'
+      }
+    },
+
+    // 保存用户
+    async saveUser() {
+      // 表单验证
+      if (!this.editForm.name || !this.editForm.name.trim()) {
+        alert('请输入真实姓名')
+        return
+      }
+      
+      if (!this.editForm.email || !this.editForm.email.trim()) {
+        alert('请输入邮箱')
+        return
+      }
+
+      // 验证邮箱格式
+      const emailRegex = /^[A-Za-z0-9+_.-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})$/
+      if (!emailRegex.test(this.editForm.email)) {
+        alert('邮箱格式无效')
+        return
+      }
+
+      try {
+        const updateData = {
+          name: this.editForm.name.trim(),
+          email: this.editForm.email.trim(),
+          phoneNumber: this.editForm.phoneNumber ? this.editForm.phoneNumber.trim() : null,
+          role: this.editForm.role
+        }
+
+        const response = await apiClient.put(`/api/auth/users/${this.editForm.id}`, updateData)
+        const result = response.data
+
+        if (result.success) {
+          alert('用户信息更新成功')
+          this.closeEditDialog()
+          // 刷新列表
+          await this.loadUsers()
+          await this.loadUserStats()
+        } else {
+          alert(result.message || '更新用户信息失败')
+        }
+      } catch (error) {
+        console.error('更新用户失败:', error)
+        const errorMsg = error.response?.data?.message || error.message || '更新用户时发生错误'
+        alert(errorMsg)
+      }
     },
 
     // 切换用户状态
@@ -779,6 +915,140 @@ export default {
   .action-buttons {
     flex-direction: column;
   }
+}
+
+/* 模态对话框样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-dialog {
+  background: white;
+  border-radius: 12px;
+  padding: 0;
+  max-width: 500px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #333;
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.btn-close:hover {
+  background: #f5f5f5;
+  color: #333;
+}
+
+.modal-body {
+  padding: 24px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #333;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: border-color 0.3s ease;
+}
+
+.form-input:focus,
+.form-select:focus {
+  outline: none;
+  border-color: #1976d2;
+}
+
+.form-input.disabled {
+  background: #f5f5f5;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-cancel,
+.btn-save {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-cancel {
+  background: #f5f5f5;
+  color: #666;
+}
+
+.btn-cancel:hover {
+  background: #e0e0e0;
+}
+
+.btn-save {
+  background: #1976d2;
+  color: white;
+}
+
+.btn-save:hover {
+  background: #1565c0;
 }
 
 @media (max-width: 480px) {

@@ -25,6 +25,9 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Autowired
     private FeedbackRepository feedbackRepository;
 
+    @Autowired
+    private com.example.computerscience.service.NotificationService notificationService;
+
     @Override
     public Feedback submitFeedback(Feedback feedback) {
         return feedbackRepository.save(feedback);
@@ -59,7 +62,28 @@ public class FeedbackServiceImpl implements FeedbackService {
             feedback.setProcessingResult(processingResult);
             feedback.setProcessedBy(processedBy);
             feedback.setProcessedAt(new Date());
-            return feedbackRepository.save(feedback);
+            Feedback savedFeedback = feedbackRepository.save(feedback);
+
+            // 如果反馈关联了用户，则发送通知
+            if (savedFeedback.getUserId() != null && "RESOLVED".equals(status)) {
+                String title = "您的反馈已有回复";
+                String content = "您提交的反馈【" + savedFeedback.getTitle() + "】已被处理。\n\n管理员回复：" + processingResult;
+
+                try {
+                    notificationService.createNotification(
+                            savedFeedback.getUserId(),
+                            com.example.computerscience.entity.NotificationType.FEEDBACK_REPLY,
+                            title,
+                            content,
+                            savedFeedback.getId(),
+                            "FEEDBACK");
+                } catch (Exception e) {
+                    // 通知发送失败不应影响反馈状态更新，仅记录日志
+                    org.slf4j.LoggerFactory.getLogger(FeedbackServiceImpl.class).error("发送反馈回复通知失败: " + e.getMessage());
+                }
+            }
+
+            return savedFeedback;
         }
         throw new RuntimeException("Feedback not found with id: " + id);
     }

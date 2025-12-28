@@ -23,17 +23,59 @@ public class FeedbackController {
     @Autowired
     private FeedbackService feedbackService;
 
+    @Autowired
+    private com.example.computerscience.service.UserService userService;
+
+    @Autowired(required = false)
+    private com.example.computerscience.service.CacheService cacheService;
+
     /**
-     * 提交新反馈
+     * 提交新反馈（仅限登录的学生和教师）
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> submitFeedback(@RequestBody Feedback feedback) {
+    public ResponseEntity<Map<String, Object>> submitFeedback(
+            @RequestBody Feedback feedback,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdStr) {
         Map<String, Object> response = new HashMap<>();
         try {
+            // 1. 检查登录状态
+            if (userIdStr == null || userIdStr.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "请先登录后再提交反馈");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+
+            Long userId = Long.parseLong(userIdStr.trim());
+            java.util.Optional<com.example.computerscience.entity.User> userOptional = userService.findById(userId);
+
+            if (!userOptional.isPresent()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+
+            com.example.computerscience.entity.User user = userOptional.get();
+            String role = user.getRole().toString().toUpperCase();
+
+            // 2. 检查权限：仅允许学生和教师提交
+            if (!"STUDENT".equals(role) && !"INSTRUCTOR".equals(role) && !"TEACHER".equals(role)) {
+                response.put("success", false);
+                response.put("message", "仅限学生和教师提交反馈");
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            }
+
+            // 3. 关联用户信息
+            feedback.setUserId(user.getId());
+            feedback.setUserName(user.getName() != null ? user.getName() : user.getUsername());
+
             Feedback savedFeedback = feedbackService.submitFeedback(feedback);
             response.put("success", true);
             response.put("data", savedFeedback);
             return new ResponseEntity<>(response, HttpStatus.CREATED);
+        } catch (NumberFormatException e) {
+            response.put("success", false);
+            response.put("message", "无效的用户ID格式");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "提交反馈失败: " + e.getMessage());
@@ -187,18 +229,38 @@ public class FeedbackController {
     }
 
     /**
-     * 获取反馈总数统计
+     * 获取反馈总数统计（使用Redis缓存）
      */
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Object>> getFeedbackStats() {
         Map<String, Object> response = new HashMap<>();
+        String cacheKey = "system:stats:feedbacks";
+
         try {
+            // 先尝试从Redis缓存获取
+            Map<String, Object> cachedStats = null;
+            if (cacheService != null) {
+                cachedStats = (Map<String, Object>) cacheService.get(cacheKey);
+            }
+
+            if (cachedStats != null) {
+                response.put("success", true);
+                response.put("data", cachedStats);
+                return ResponseEntity.ok(response);
+            }
+
+            // 缓存不存在，重新计算
             long totalCount = feedbackService.countFeedbacks();
             Map<String, Long> dailyStats = feedbackService.countFeedbacksByDay(7);
 
             Map<String, Object> stats = new HashMap<>();
             stats.put("total", (int) totalCount);
             stats.put("dailyStats", dailyStats);
+
+            // 存入Redis缓存（不设置过期时间）
+            if (cacheService != null) {
+                cacheService.set(cacheKey, stats);
+            }
 
             response.put("success", true);
             response.put("data", stats);
@@ -207,6 +269,39 @@ public class FeedbackController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "获取反馈统计失败: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * 刷新反馈统计信息（管理员手动触发）
+     */
+    @PostMapping("/stats/refresh")
+    public ResponseEntity<Map<String, Object>> refreshFeedbackStats() {
+        Map<String, Object> response = new HashMap<>();
+        String cacheKey = "system:stats:feedbacks";
+
+        try {
+            // 重新计算统计数据
+            long totalCount = feedbackService.countFeedbacks();
+            Map<String, Long> dailyStats = feedbackService.countFeedbacksByDay(7);
+
+            Map<String, Object> stats = new HashMap<>();
+            stats.put("total", (int) totalCount);
+            stats.put("dailyStats", dailyStats);
+
+            // 更新Redis缓存
+            if (cacheService != null) {
+                cacheService.set(cacheKey, stats);
+            }
+
+            response.put("success", true);
+            response.put("message", "统计数据已刷新");
+            response.put("data", stats);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "刷新统计数据失败: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }

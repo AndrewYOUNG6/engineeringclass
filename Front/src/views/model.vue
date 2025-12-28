@@ -377,6 +377,23 @@
                 <div class="countdown-mini">
                     <span>距离初试还有 <strong>{{ daysUntilExam }}</strong> 天</span>
                 </div>
+
+                <!-- Selected Date Detail Display -->
+                <transition name="fade">
+                  <div v-if="selectedDateInfo" class="selected-date-detail" :class="selectedDateInfo.type">
+                    <div class="detail-header">
+                      <i :class="'fas ' + (selectedDateInfo.icon || 'fa-info-circle')"></i>
+                      <span class="detail-date">{{ selectedDateInfo.formattedDate }}</span>
+                    </div>
+                    <div class="detail-content">
+                      <span class="detail-title">{{ selectedDateInfo.title }}</span>
+                      <span v-if="selectedDateInfo.type === 'holiday'" class="detail-badge">假期</span>
+                    </div>
+                  </div>
+                  <div v-else class="selected-date-empty">
+                    <p>点击日期查看活动详情</p>
+                  </div>
+                </transition>
               </div>
 
             </div>
@@ -2044,12 +2061,30 @@ export default {
     
     // Special dates configuration (can be loaded from API)
     const specialDates = ref({
-      '2025-12-13': { type: 'exam', title: '模拟考试', icon: 'fa-file-alt' },
-      '2025-12-14': { type: 'exam', title: '模拟考试', icon: 'fa-file-alt' },
+      // 2025年剩余重要日期
+      '2025-12-13': { type: 'exam', title: '模拟考试 (第一轮)', icon: 'fa-file-alt' },
+      '2025-12-14': { type: 'exam', title: '模拟考试 (第二轮)', icon: 'fa-file-alt' },
       '2025-12-25': { type: 'holiday', title: '圣诞节', icon: 'fa-gift' },
-      '2025-12-26': { type: 'important', title: '考研冲刺', icon: 'fa-star' },
-      '2026-01-01': { type: 'holiday', title: '元旦', icon: 'fa-calendar-day' },
+      '2025-12-26': { type: 'important', title: '考研冲刺阶段', icon: 'fa-star' },
+      '2025-12-31': { type: 'important', title: '跨年总结', icon: 'fa-hourglass-end' },
+      
+      // 2026年重要日期
+      '2026-01-01': { type: 'holiday', title: '元旦节 假期', icon: 'fa-calendar-day' },
+      '2026-01-28': { type: 'holiday', title: '除夕 假期', icon: 'fa-firecracker' },
+      '2026-01-29': { type: 'holiday', title: '春节 假期', icon: 'fa-dragon' },
+      '2026-02-14': { type: 'holiday', title: '情人节', icon: 'fa-heart' },
+      '2026-03-05': { type: 'important', title: '开学复习周', icon: 'fa-book-open' },
+      '2026-04-04': { type: 'holiday', title: '清明节 假期', icon: 'fa-leaf' },
+      '2026-05-01': { type: 'holiday', title: '劳动节 假期', icon: 'fa-tools' },
+      '2026-06-01': { type: 'holiday', title: '儿童节', icon: 'fa-child' },
+      '2026-06-19': { type: 'holiday', title: '端午节 假期', icon: 'fa-ship' },
+      '2026-09-10': { type: 'important', title: '教师节', icon: 'fa-apple-alt' },
+      '2026-09-25': { type: 'holiday', title: '中秋节 假期', icon: 'fa-moon' },
+      '2026-10-01': { type: 'holiday', title: '国庆节 假期', icon: 'fa-flag' },
+      '2026-12-21': { type: 'exam', title: '2027年全国硕士研究生招生考试', icon: 'fa-university' },
     })
+
+    const selectedDateInfo = ref(null)
     
     // Helper: Get full date string in YYYY-MM-DD format
     const getFullDate = (year, month, day) => {
@@ -2156,7 +2191,7 @@ export default {
     
     // Calendar navigation with 5-year range limit
     const minYear = 2020  // Allow going back 5 years from 2025
-    const maxYear = new Date().getFullYear()  // Current year
+    const maxYear = new Date().getFullYear() + 1  // Allow navigation to the next year
     
     const prevMonth = () => {
       console.log('prevMonth clicked, current:', currentCalendarYear.value, currentCalendarMonth.value)
@@ -2188,10 +2223,19 @@ export default {
     
     const selectDate = (day) => {
       if (day.specialDate) {
-        alert(`${day.specialDate.title} - ${day.fullDate}`)
+        selectedDateInfo.value = {
+          ...day.specialDate,
+          formattedDate: day.fullDate
+        }
       } else if (day.isCurrentMonth) {
-        console.log('Selected date:', day.date)
-        // TODO: Show activities for this date
+        selectedDateInfo.value = {
+          type: 'none',
+          title: '暂无安排',
+          icon: 'fa-calendar-check',
+          formattedDate: day.fullDate
+        }
+      } else {
+        selectedDateInfo.value = null
       }
     }
     
@@ -9995,6 +10039,73 @@ body {
   color: #64748b;
   font-weight: 500;
 }
+
+/* Selected Date Details Styling */
+.selected-date-detail {
+  margin-top: 1.5rem;
+  padding: 1.2rem;
+  border-radius: 1rem;
+  background: white;
+  border: 1px solid #edf2f7;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+  animation: slideUp 0.3s ease-out;
+}
+
+.selected-date-detail.exam { border-left: 4px solid #0ea5e9; background: #f0f9ff; }
+.selected-date-detail.holiday { border-left: 4px solid #fbbf24; background: #fffbeb; }
+.selected-date-detail.important { border-left: 4px solid #ec4899; background: #fdf2f8; }
+.selected-date-detail.none { border-left: 4px solid #cbd5e1; background: #f8fafc; }
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.6rem;
+  color: #475569;
+}
+
+.detail-header i { font-size: 1.2rem; }
+.detail-date { font-size: 0.9rem; font-weight: 600; }
+
+.detail-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.detail-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.detail-badge {
+  background: #f59e0b;
+  color: white;
+  padding: 0.2rem 0.6rem;
+  border-radius: 2rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.selected-date-empty {
+  margin-top: 1.5rem;
+  padding: 1.2rem;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  border: 1px dashed #e2e8f0;
+  border-radius: 1rem;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 
 </style>
 
